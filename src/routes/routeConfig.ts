@@ -20,6 +20,7 @@ import {
   VpnKeyOutlined,
   HistoryOutlined,
   SpaOutlined,
+  MapOutlined,
 } from '@mui/icons-material'
 type IconComponent = FC<SvgIconProps>
 export type NavLeaf = {
@@ -68,6 +69,13 @@ export const navConfig: NavSection[] = [
         path: '/reports',
         icon: AssessmentOutlined,
         permission: 'reports:read',
+      },
+      {
+        type: 'leaf',
+        label: 'Hartă fermă',
+        path: '/map',
+        icon: MapOutlined,
+        permission: 'map:read',
       },
       {
         type: 'leaf',

@@ -16,6 +16,7 @@ describe('routeConfig', () => {
     expect(findNavLabel('/admin/resource-types')).toBe('Categorii de resurse')
     expect(findNavLabel('/resources')).toBe('Resurse și stocuri')
     expect(findNavLabel('/weather-map')).toBe('Hartă meteo')
+    expect(findNavLabel('/map')).toBe('Hartă fermă')
     expect(findNavLabel('/necunoscut')).toBeUndefined()
   })
 
