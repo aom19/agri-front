@@ -16,6 +16,7 @@ const ResourceTypesPage = lazy(() => import('../../pages/resource-types/Resource
 const ImplementsPage = lazy(() => import('../../pages/implements/ImplementsPage'))
 const FieldsPage = lazy(() => import('../../pages/fields/FieldsPage'))
 const WeatherMapPage = lazy(() => import('../../pages/weather/WeatherMapPage'))
+const MapPage = lazy(() => import('../../pages/map/MapPage'))
 const OperatorsPage = lazy(() => import('../../pages/operators/OperatorsPage'))
 const AssignmentsPage = lazy(() => import('../../pages/assignments/AssignmentsPage'))
 const OperationTemplatesPage = lazy(() => import('../../pages/operations/OperationTemplatesPage'))
@@ -101,6 +102,16 @@ const PrivateRoutes = () => {
           }
         />
 
+        <Route
+          path="/map"
+          element={
+            <RequirePermission permission="map:read">
+              <Suspense fallback={<PageLoader />}>
+                <MapPage />
+              </Suspense>
+            </RequirePermission>
+          }
+        />
         <Route
           path="/weather-map"
           element={
