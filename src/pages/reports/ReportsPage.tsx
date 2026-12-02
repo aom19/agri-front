@@ -1,18 +1,23 @@
 import { useMemo } from 'react'
-import { Box, Button, GlobalStyles, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { Box, Button, GlobalStyles, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material'
 import {
   AgricultureOutlined,
+  BalanceOutlined,
   BuildOutlined,
   DashboardOutlined,
   GrassOutlined,
   LandscapeOutlined,
   PeopleOutlined,
   PrintOutlined,
+  SendOutlined,
   WarehouseOutlined,
   WbSunnyOutlined,
 } from '@mui/icons-material'
 import { useSearchParams } from 'react-router-dom'
 import type { ReportFilters as ReportFilterParams } from '../../api/reports.api'
+import { useEmailReportSummary } from '../../hooks/useReports'
+import { useNotificationStore } from '../../store/notification.store'
+import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import ReportFilters from './components/ReportFilters'
 import { defaultReportFilterState, type ReportFilterState } from './reportFilterState'
 import SummaryTab from './tabs/SummaryTab'
@@ -23,7 +28,8 @@ import OperatorsTab from './tabs/OperatorsTab'
 import StocksTab from './tabs/StocksTab'
 import CropsTab from './tabs/CropsTab'
 import WeatherTab from './tabs/WeatherTab'
-import ReportSubscriptionCard from './components/ReportSubscriptionCard'
+import CompareTab from './tabs/CompareTab'
+import { isOperationType } from '../../schemas/operation.schema'
 
 const TABS = [
   { key: 'summary', label: 'Sumar', icon: DashboardOutlined },
@@ -36,19 +42,23 @@ const TABS = [
   { key: 'weather', label: 'Meteo', icon: WbSunnyOutlined },
 ] as const
 
-type TabKey = (typeof TABS)[number]['key']
+// Comparația nu e un tab, ci o vedere deschisă din butonul de lângă „Trimite pe e-mail”.
+type TabKey = (typeof TABS)[number]['key'] | 'compare'
+
+// Alegerea din comparație (tip, cele două entități) supraviețuiește resetării filtrelor.
+const COMPARE_PARAMS = ['tab', 'cmp', 'a', 'b']
 
 const PARAM_NAMES: Record<keyof ReportFilterState, string> = {
   from: 'from',
   to: 'to',
   fieldId: 'field_id',
-  operationTypeId: 'operation_type_id',
+  operationType: 'operation_type',
   machineId: 'machine_id',
   operatorId: 'operator_id',
 }
 
 function isTabKey(value: string | null): value is TabKey {
-  return TABS.some((tab) => tab.key === value)
+  return value === 'compare' || TABS.some((tab) => tab.key === value)
 }
 
 function toNumberOrUndefined(value: string) {
@@ -59,6 +69,8 @@ function toNumberOrUndefined(value: string) {
 export default function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const defaults = useMemo(() => defaultReportFilterState(), [])
+  const show = useNotificationStore((state) => state.show)
+  const emailSummary = useEmailReportSummary()
 
   const tab: TabKey = isTabKey(searchParams.get('tab'))
     ? (searchParams.get('tab') as TabKey)
@@ -67,7 +79,7 @@ export default function ReportsPage() {
     from: searchParams.get(PARAM_NAMES.from) ?? defaults.from,
     to: searchParams.get(PARAM_NAMES.to) ?? defaults.to,
     fieldId: searchParams.get(PARAM_NAMES.fieldId) ?? '',
-    operationTypeId: searchParams.get(PARAM_NAMES.operationTypeId) ?? '',
+    operationType: searchParams.get(PARAM_NAMES.operationType) ?? '',
     machineId: searchParams.get(PARAM_NAMES.machineId) ?? '',
     operatorId: searchParams.get(PARAM_NAMES.operatorId) ?? '',
   }
@@ -93,8 +105,10 @@ export default function ReportsPage() {
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams()
-        const currentTab = previous.get('tab')
-        if (currentTab) next.set('tab', currentTab)
+        for (const param of COMPARE_PARAMS) {
+          const value = previous.get(param)
+          if (value) next.set(param, value)
+        }
         return next
       },
       { replace: true }
@@ -113,16 +127,27 @@ export default function ReportsPage() {
     )
   }
 
+  const sendSummaryByEmail = () => {
+    emailSummary.mutate(
+      { from: state.from, to: state.to },
+      {
+        onSuccess: (result) => show(result.message, 'success'),
+        onError: (error) =>
+          show(getApiErrorMessage(error, 'Nu am putut trimite raportul.'), 'error'),
+      }
+    )
+  }
+
   const filters: ReportFilterParams = useMemo(
     () => ({
       from: state.from,
       to: state.to,
       field_id: state.fieldId || undefined,
-      operation_type_id: toNumberOrUndefined(state.operationTypeId),
+      operation_type: isOperationType(state.operationType) ? state.operationType : undefined,
       machine_id: toNumberOrUndefined(state.machineId),
       operator_id: toNumberOrUndefined(state.operatorId),
     }),
-    [state.from, state.to, state.fieldId, state.operationTypeId, state.machineId, state.operatorId]
+    [state.from, state.to, state.fieldId, state.operationType, state.machineId, state.operatorId]
   )
 
   return (
@@ -159,15 +184,43 @@ export default function ReportsPage() {
             din datele fermei · {state.from} – {state.to}
           </Typography>
         </Box>
-        <Button
+        <Stack
           className="no-print"
-          variant="outlined"
-          startIcon={<PrintOutlined />}
-          onClick={() => window.print()}
-          sx={{ flexShrink: 0 }}
+          direction="row"
+          spacing={1}
+          useFlexGap
+          // pe telefon butoanele umplu rândul, fără margini rămase de la spacing la rândul nou
+          sx={{
+            flexShrink: 0,
+            flexWrap: 'wrap',
+            '& > *': { flex: { xs: '1 1 auto', sm: '0 0 auto' } },
+          }}
         >
-          Export PDF
-        </Button>
+          <Tooltip
+            describeChild
+            title="Trimite pe e-mailul tău sumarul perioadei alese, fără celelalte filtre"
+          >
+            <Button
+              variant="outlined"
+              startIcon={<SendOutlined />}
+              onClick={sendSummaryByEmail}
+              disabled={emailSummary.isPending}
+            >
+              {emailSummary.isPending ? 'Se trimite...' : 'Trimite pe e-mail'}
+            </Button>
+          </Tooltip>
+          <Button
+            variant={tab === 'compare' ? 'contained' : 'outlined'}
+            startIcon={<BalanceOutlined />}
+            onClick={() => changeTab(tab === 'compare' ? 'summary' : 'compare')}
+            aria-pressed={tab === 'compare'}
+          >
+            Comparație
+          </Button>
+          <Button variant="outlined" startIcon={<PrintOutlined />} onClick={() => window.print()}>
+            Export PDF
+          </Button>
+        </Stack>
       </Stack>
 
       <Box className="no-print">
@@ -175,7 +228,7 @@ export default function ReportsPage() {
       </Box>
 
       <Tabs
-        value={tab}
+        value={tab === 'compare' ? false : tab}
         onChange={(_, value: TabKey) => changeTab(value)}
         variant="scrollable"
         allowScrollButtonsMobile
@@ -205,10 +258,7 @@ export default function ReportsPage() {
       {tab === 'stocks' && <StocksTab filters={filters} />}
       {tab === 'crops' && <CropsTab filters={filters} />}
       {tab === 'weather' && <WeatherTab filters={filters} />}
-
-      <Box sx={{ mt: 2.5 }}>
-        <ReportSubscriptionCard />
-      </Box>
+      {tab === 'compare' && <CompareTab filters={filters} />}
     </Box>
   )
 }

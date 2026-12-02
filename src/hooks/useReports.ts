@@ -1,9 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import {
   reportsApi,
+  reportsCompareApi,
   reportsExtraApi,
+  type ReportCompareParams,
   type ReportFilters,
-  type ReportSubscriptionPayload,
 } from '../api/reports.api'
 import { useAuthStore } from '../store/auth.store'
 
@@ -33,6 +34,9 @@ export const useReportSummary = (filters: ReportFilters) =>
 export const useReportOperations = (filters: ReportFilters) =>
   useReportQuery('operations', filters, reportsApi.getOperations)
 
+export const useMyReportOperations = (filters: ReportFilters) =>
+  useReportQuery('my-operations', filters, reportsApi.getMyOperations)
+
 export const useReportFields = (filters: ReportFilters) =>
   useReportQuery('fields', filters, reportsApi.getFields)
 
@@ -61,36 +65,23 @@ export function useReportCrops(seasonId: number | undefined, fieldId: string | u
   })
 }
 
-export const REPORT_SUBSCRIPTION_KEY = ['report-subscription']
+export function useEmailReportSummary() {
+  return useMutation({
+    mutationFn: (period: Pick<ReportFilters, 'from' | 'to'>) =>
+      reportsExtraApi.emailSummary(period),
+  })
+}
 
-export function useReportSubscription() {
+/** Comparația a două entități; `params` null cât timp nu sunt alese amândouă. */
+export function useReportCompare(params: ReportCompareParams | null) {
   const initialized = useAuthStore((s) => s.initialized)
   const accessToken = useAuthStore((s) => s.accessToken)
 
   return useQuery({
-    queryKey: [...REPORT_SUBSCRIPTION_KEY, accessToken],
-    queryFn: reportsExtraApi.getSubscription,
-    enabled: initialized && !!accessToken,
+    queryKey: [...REPORTS_KEY, 'compare', accessToken, params],
+    queryFn: () => reportsCompareApi.compare(params!),
+    enabled: initialized && !!accessToken && params != null,
+    placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
   })
-}
-
-export function useSaveReportSubscription() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: ReportSubscriptionPayload) => reportsExtraApi.saveSubscription(payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: REPORT_SUBSCRIPTION_KEY }),
-  })
-}
-
-export function useDeleteReportSubscription() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => reportsExtraApi.deleteSubscription(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: REPORT_SUBSCRIPTION_KEY }),
-  })
-}
-
-export function useSendReportNow() {
-  return useMutation({ mutationFn: () => reportsExtraApi.sendNow() })
 }

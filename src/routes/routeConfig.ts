@@ -12,15 +12,14 @@ import {
   PeopleOutlined,
   WarehouseOutlined,
   TuneOutlined,
-  CategoryOutlined,
   AccountTreeOutlined,
-  Inventory2Outlined,
   LabelOutlined,
   AdminPanelSettingsOutlined,
   PeopleAltOutlined,
   SecurityOutlined,
   VpnKeyOutlined,
   HistoryOutlined,
+  SpaOutlined,
 } from '@mui/icons-material'
 type IconComponent = FC<SvgIconProps>
 export type NavLeaf = {
@@ -29,6 +28,10 @@ export type NavLeaf = {
   path: string
   icon: IconComponent
   permission?: string
+  /** Role codes (lowercase) for which the entry is hidden even if the permission is granted. */
+  hiddenForRoles?: string[]
+  /** Role codes (lowercase) that alone see the entry; others don't, whatever their permissions. */
+  onlyForRoles?: string[]
 }
 
 export type NavGroup = {
@@ -36,6 +39,7 @@ export type NavGroup = {
   label: string
   icon: IconComponent
   children: NavLeaf[]
+  hiddenForRoles?: string[]
 }
 
 export type NavItem = NavLeaf | NavGroup
@@ -65,6 +69,14 @@ export const navConfig: NavSection[] = [
         icon: AssessmentOutlined,
         permission: 'reports:read',
       },
+      {
+        type: 'leaf',
+        label: 'Rapoartele mele',
+        path: '/my-reports',
+        icon: AssessmentOutlined,
+        permission: 'field_operations:read',
+        onlyForRoles: ['operator'],
+      },
     ],
   },
   {
@@ -82,7 +94,7 @@ export const navConfig: NavSection[] = [
         label: 'Alocări',
         path: '/assignments',
         icon: AssignmentOutlined,
-        permission: 'assignments:read',
+        permission: 'field_operations:read',
       },
       {
         type: 'leaf',
@@ -90,6 +102,15 @@ export const navConfig: NavSection[] = [
         path: '/crops',
         icon: GrassOutlined,
         permission: 'crops:read',
+        hiddenForRoles: ['operator'],
+      },
+      {
+        type: 'leaf',
+        label: 'Sezoane',
+        path: '/seasons',
+        icon: EventNoteOutlined,
+        permission: 'crops:read',
+        hiddenForRoles: ['operator'],
       },
     ],
   },
@@ -126,10 +147,10 @@ export const navConfig: NavSection[] = [
       },
       {
         type: 'leaf',
-        label: 'Stocuri',
-        path: '/stocks',
+        label: 'Resurse și stocuri',
+        path: '/resources',
         icon: WarehouseOutlined,
-        permission: 'stock.view',
+        permission: 'resources:read',
       },
     ],
   },
@@ -140,13 +161,14 @@ export const navConfig: NavSection[] = [
         type: 'group',
         label: 'Nomenclatoare',
         icon: TuneOutlined,
+        hiddenForRoles: ['operator'],
         children: [
           {
             type: 'leaf',
-            label: 'Tipuri operațiuni',
-            path: '/operation-types',
-            icon: CategoryOutlined,
-            permission: 'operations:read',
+            label: 'Catalog culturi',
+            path: '/crop-catalog',
+            icon: SpaOutlined,
+            permission: 'crops:read',
           },
           {
             type: 'leaf',
@@ -154,13 +176,6 @@ export const navConfig: NavSection[] = [
             path: '/operation-templates',
             icon: AccountTreeOutlined,
             permission: 'operations:read',
-          },
-          {
-            type: 'leaf',
-            label: 'Resurse',
-            path: '/resources',
-            icon: Inventory2Outlined,
-            permission: 'resources:read',
           },
           {
             type: 'leaf',
@@ -195,7 +210,7 @@ export const navConfig: NavSection[] = [
             label: 'Permisiuni',
             path: '/admin/permissions',
             icon: VpnKeyOutlined,
-            permission: 'permissions:read',
+            permission: 'roles:read',
           },
           {
             type: 'leaf',

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { SearchOutlined } from '@mui/icons-material'
 import { Box, CircularProgress, InputAdornment, TextField } from '@mui/material'
 import { ModalConfirmAction } from '../../components'
@@ -8,8 +8,8 @@ import {
   useDeleteOperator,
   useDisableOperator,
   useEnableOperator,
-  useOperators,
   useUpdateOperator,
+  OPERATOR_KEY,
 } from '../../hooks/useOperators'
 import type { Operator } from '../../api/operator.api'
 import { useNotificationStore } from '../../store/notification.store'
@@ -19,26 +19,30 @@ import {
   type OperatorFormErrors,
   type OperatorFormValues,
 } from '../../schemas/operator.schema'
-import type { MachineTypeValue } from '../../schemas/machine.schema'
 import { OperatorFormModal, OperatorsPageHeader, OperatorsTable } from './components'
+import { usePagedQuery } from '../../hooks/usePagedQuery'
+import { usePagination } from '../../hooks/usePagination'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import TablePaginationBar from '../../components/TablePaginationBar'
+import { operatorApi } from '../../api/operator.api'
 
 type FormMode = 'create' | 'edit' | 'view'
 
 const initialFormState: OperatorFormValues = {
-  name: '',
+  first_name: '',
+  last_name: '',
   phone: '',
   email: '',
   notes: '',
-  allowed_machine_types: [],
 }
 
 function mapOperatorToFormState(operator: Operator): OperatorFormValues {
   return {
-    name: operator.name,
+    first_name: operator.first_name ?? '',
+    last_name: operator.last_name ?? '',
     phone: operator.phone ?? '',
     email: operator.email ?? '',
     notes: operator.notes ?? '',
-    allowed_machine_types: (operator.allowed_machine_types ?? []) as MachineTypeValue[],
   }
 }
 
@@ -54,10 +58,18 @@ export default function OperatorsPage() {
 
   const show = useNotificationStore((state) => state.show)
   const canWrite = useHasPermission('operators:write')
-  const canDelete = useHasPermission('operators:delete')
-  const canDisable = useHasPermission('operators:disable')
 
-  const { data: operators, isPending } = useOperators()
+  // căutarea și paginarea se fac în API; la o căutare nouă tabelul revine la prima pagină
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const pagination = usePagination(debouncedSearch)
+  const { data: operatorsPage, isPending } = usePagedQuery(
+    OPERATOR_KEY,
+    operatorApi.getOperatorsPage,
+    {
+      q: debouncedSearch,
+      ...pagination.params,
+    }
+  )
   const createOperator = useCreateOperator()
   const updateOperator = useUpdateOperator()
   const deleteOperator = useDeleteOperator()
@@ -67,19 +79,7 @@ export default function OperatorsPage() {
   const submitting = createOperator.isPending || updateOperator.isPending
   const deleting = deleteOperator.isPending
 
-  const filteredOperators = useMemo(() => {
-    const value = search.trim().toLowerCase()
-    return [...(operators ?? [])]
-      .filter((operator) => {
-        if (!value) return true
-        return (
-          operator.name.toLowerCase().includes(value) ||
-          operator.phone?.toLowerCase().includes(value) ||
-          operator.email?.toLowerCase().includes(value)
-        )
-      })
-      .sort((a, b) => a.name.localeCompare(b.name, 'ro'))
-  }, [operators, search])
+  const filteredOperators = operatorsPage?.items ?? []
 
   const openCreateDialog = () => {
     setSelectedOperator(null)
@@ -128,7 +128,7 @@ export default function OperatorsPage() {
       const fieldErrors = validation.error.flatten().fieldErrors
       const nextErrors: OperatorFormErrors = {}
 
-      if (fieldErrors.name?.[0]) nextErrors.name = fieldErrors.name[0]
+      if (fieldErrors.first_name?.[0]) nextErrors.first_name = fieldErrors.first_name[0]
       if (fieldErrors.phone?.[0]) nextErrors.phone = fieldErrors.phone[0]
       if (fieldErrors.email?.[0]) nextErrors.email = fieldErrors.email[0]
       if (fieldErrors.notes?.[0]) nextErrors.notes = fieldErrors.notes[0]
@@ -141,11 +141,11 @@ export default function OperatorsPage() {
     setFormErrors({})
     const parsedValues = validation.data
     const payload = {
-      name: parsedValues.name,
+      first_name: parsedValues.first_name,
+      last_name: parsedValues.last_name,
       phone: parsedValues.phone,
       email: parsedValues.email,
       notes: parsedValues.notes,
-      allowed_machine_types: parsedValues.allowed_machine_types,
     }
 
     try {
@@ -167,7 +167,7 @@ export default function OperatorsPage() {
 
     try {
       await deleteOperator.mutateAsync(String(operatorToDelete.id))
-      show('Operatorul a fost șters.', 'success')
+      show('Operatorul a fost șters, iar contul lui a fost dezactivat.', 'success')
       closeDeleteDialog()
     } catch (error) {
       show(getApiErrorMessage(error, 'Nu am putut șterge operatorul.'), 'error')
@@ -223,9 +223,10 @@ export default function OperatorsPage() {
         <OperatorsTable
           operators={filteredOperators}
           isLoading={isPending}
+          footer={<TablePaginationBar pagination={pagination} total={operatorsPage?.total} />}
           canWrite={canWrite}
-          canDelete={canDelete}
-          canDisable={canDisable}
+          canDelete={canWrite}
+          canDisable={canWrite}
           onView={openViewDialog}
           onEdit={openEditDialog}
           onDelete={openDeleteDialog}
@@ -249,7 +250,9 @@ export default function OperatorsPage() {
         open={deleteOpen}
         title="Șterge operator"
         description={
-          operatorToDelete ? `Confirmi ștergerea operatorului „${operatorToDelete.name}"?` : ''
+          operatorToDelete
+            ? `Confirmi ștergerea operatorului „${operatorToDelete.name}"? Contul lui se dezactivează, iar lucrările îl păstrează ca operator.`
+            : ''
         }
         confirmText="Șterge"
         loading={deleting}

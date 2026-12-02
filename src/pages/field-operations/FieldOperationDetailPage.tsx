@@ -27,6 +27,7 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   LinearProgress,
   Paper,
@@ -34,22 +35,17 @@ import {
   Typography,
 } from '@mui/material'
 import type { LatLngBoundsExpression, LatLngTuple } from 'leaflet'
-import type {
-  FieldOperation,
-  FieldOperationChecklistPayload,
-  FieldOperationStatus,
-} from '../../api/fieldOperation.api'
+import type { FieldOperation, FieldOperationStatus } from '../../api/fieldOperation.api'
 import type { GeoJSONPolygon } from '../../api/fields.api'
-import {
-  useFieldOperation,
-  useStartFieldOperation,
-  useUpdateFieldOperationChecklist,
-} from '../../hooks/useFieldOperations'
+import { useFieldOperation, useStartFieldOperation } from '../../hooks/useFieldOperations'
 import { useHasPermission } from '../../hooks/usePermissions'
 import { useNotificationStore } from '../../store/notification.store'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import { FieldMapModal } from '../fields/components'
 import CompleteOperationDialog from './components/CompleteOperationDialog'
+import { formatDateTime, formatTime } from '../../utils/dateFormat'
+import OperationConflictChip from './components/OperationConflictChip'
+import { conflictResourcesLabel } from './conflict.helpers'
 
 const DEFAULT_CENTER: LatLngTuple = [46.2297953, 28.3231304]
 
@@ -73,13 +69,6 @@ const statusLabels: Record<FieldOperationStatus, string> = {
   completed: 'Finalizată',
   canceled: 'Anulată',
 }
-
-const checklistItems: { key: keyof FieldOperationChecklistPayload; label: string }[] = [
-  { key: 'machine_status', label: 'Verifică starea mașinii' },
-  { key: 'implement_status', label: 'Verifică starea echipamentului' },
-  { key: 'field_area', label: 'Verifică terenul și suprafața' },
-  { key: 'notes_confirmed', label: 'Confirmă instrucțiunile din note' },
-]
 
 function statusTone(status: FieldOperationStatus) {
   if (status === 'in_progress') return { color: '#92400e', bg: '#fef3c7' }
@@ -113,29 +102,6 @@ function getResourceIssue(
 ): ResourceIssue | null {
   if (!status || status === 'active') return null
   return { resource, status, statusLabel: assetStatusLabel(status) }
-}
-
-function formatDate(value: string | null | undefined) {
-  if (!value) return 'Neplanificat'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Neplanificat'
-  return new Intl.DateTimeFormat('ro-RO', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date)
-}
-
-function formatShortTime(value: string | null | undefined) {
-  if (!value) return '--:--'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '--:--'
-  return new Intl.DateTimeFormat('ro-RO', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date)
 }
 
 function formatDuration(
@@ -304,26 +270,20 @@ export default function FieldOperationDetailPage() {
   const navigate = useNavigate()
   const { show } = useNotificationStore()
   const canWrite = useHasPermission('field_operations:write')
-  const canComplete = useHasPermission('field_operations:complete')
+  // pornirea și finalizarea țin de aceeași permisiune: operatorul execută lucrarea, nu o planifică
+  const canExecute = useHasPermission('field_operations:execute')
   const id = params.id ? Number(params.id) : null
   const { data: operation, isPending, isError } = useFieldOperation(Number.isFinite(id) ? id : null)
-  const updateChecklist = useUpdateFieldOperationChecklist()
   const startOperation = useStartFieldOperation()
+  // Confirmarea de dinainte de start nu se salvează: mașina și echipamentul sunt verificate
+  // oricum de API la pornire.
+  const [startConfirmed, setStartConfirmed] = useState(false)
   const [selectedResource, setSelectedResource] = useState<ResourceDialogData | null>(null)
   const [fieldMapOpen, setFieldMapOpen] = useState(false)
   const [completeOpen, setCompleteOpen] = useState(false)
 
   const progress = getProgress(operation)
   const tone = statusTone(operation?.status ?? 'planned')
-  const checklistState: FieldOperationChecklistPayload = {
-    machine_status: operation?.checklist?.machine_status ?? false,
-    implement_status: operation?.checklist?.implement_status ?? false,
-    field_area: operation?.checklist?.field_area ?? false,
-    notes_confirmed: operation?.checklist?.notes_confirmed ?? false,
-  }
-  const completedChecklistItems = checklistItems.filter((item) => checklistState[item.key]).length
-  const checklistProgress = Math.round((completedChecklistItems / checklistItems.length) * 100)
-  const checklistComplete = completedChecklistItems === checklistItems.length
   const fieldGeometry = operation?.field_geometry
   const operationFieldPoints = useMemo(
     () => (fieldGeometry ? geoJSONToPoints(fieldGeometry) : []),
@@ -352,22 +312,12 @@ export default function FieldOperationDetailPage() {
   const resourceIssues = [machineIssue, implementIssue].filter((issue): issue is ResourceIssue =>
     Boolean(issue)
   )
-  const startBlocked = resourceIssues.length > 0
+  // o lucrare în lucru care folosește aceleași resurse blochează pornirea (API-ul o refuză cu 409)
+  const busyConflicts = (operation?.conflicts ?? []).filter((c) => c.status === 'in_progress')
+  const startBlocked = resourceIssues.length > 0 || busyConflicts.length > 0
+  const operationPlanned = operation?.status === 'planned'
   const operationStarted = operation?.status === 'in_progress'
-
-  const toggleChecklistItem = (key: keyof FieldOperationChecklistPayload) => {
-    if (!operation) return
-
-    const next = { ...checklistState, [key]: !checklistState[key] }
-    updateChecklist.mutate(
-      { id: operation.id, payload: next },
-      {
-        onError: (error) => {
-          show(getApiErrorMessage(error, 'Nu am putut salva checklistul.'), 'error')
-        },
-      }
-    )
-  }
+  const showActions = (operationPlanned || operationStarted) && canExecute
 
   const openResourceDialog = (resource: ResourceDialogData) => {
     setSelectedResource(resource)
@@ -457,17 +407,23 @@ export default function FieldOperationDetailPage() {
             sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' } }}
           >
             <Box>
-              <Chip
-                label={statusLabels[operation.status]}
-                sx={{ bgcolor: tone.bg, color: tone.color, fontWeight: 800, mb: 1.5 }}
-              />
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
+                <Chip
+                  label={statusLabels[operation.status]}
+                  sx={{ bgcolor: tone.bg, color: tone.color, fontWeight: 800 }}
+                />
+                <Box sx={{ bgcolor: '#fff', borderRadius: '16px' }}>
+                  <OperationConflictChip conflicts={operation.conflicts} />
+                </Box>
+              </Stack>
               <Typography
                 sx={{ fontWeight: 900, fontSize: { xs: '2rem', md: '3.2rem' }, lineHeight: 1.05 }}
               >
                 {operation.field_name}
               </Typography>
               <Typography sx={{ color: 'rgba(255,255,255,0.86)', mt: 1, fontSize: '1.05rem' }}>
-                {operation.operation_type_name} · {formatDate(operation.planned_start_at)}
+                {operation.operation_type_name} ·{' '}
+                {formatDateTime(operation.planned_start_at, 'Neplanificat')}
               </Typography>
             </Box>
             <Paper
@@ -480,8 +436,7 @@ export default function FieldOperationDetailPage() {
                 {formatDuration(operation.planned_start_at, operation.planned_end_at)}
               </Typography>
               <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
-                {formatShortTime(operation.planned_start_at)} -{' '}
-                {formatShortTime(operation.planned_end_at)}
+                {formatTime(operation.planned_start_at)} - {formatTime(operation.planned_end_at)}
               </Typography>
             </Paper>
           </Stack>
@@ -544,7 +499,7 @@ export default function FieldOperationDetailPage() {
                   label: 'Tip lucrare',
                   title: operation.operation_type_name,
                   details: [
-                    { label: 'Cod', value: operation.operation_type_code },
+                    { label: 'Cod', value: operation.operation_type },
                     {
                       label: 'Template',
                       value: operation.operation_template_name ?? 'Fără template',
@@ -593,7 +548,7 @@ export default function FieldOperationDetailPage() {
                             : []),
                           {
                             label: 'Interval',
-                            value: `${formatShortTime(operation.planned_start_at)} - ${formatShortTime(operation.planned_end_at)}`,
+                            value: `${formatTime(operation.planned_start_at)} - ${formatTime(operation.planned_end_at)}`,
                           },
                           { label: 'Atașată lucrării', value: operation.operation_type_name },
                           ...(machineIssue
@@ -696,7 +651,7 @@ export default function FieldOperationDetailPage() {
               <Box sx={{ flex: 1, p: 1.5, borderRadius: '16px', bgcolor: '#f1f8f3' }}>
                 <Typography sx={{ color: 'text.secondary', fontSize: '0.72rem' }}>Start</Typography>
                 <Typography sx={{ fontWeight: 900, fontSize: '1.25rem' }}>
-                  {formatShortTime(operation.planned_start_at)}
+                  {formatTime(operation.planned_start_at)}
                 </Typography>
               </Box>
               <Box sx={{ flex: 1, p: 1.5, borderRadius: '16px', bgcolor: '#fff4de' }}>
@@ -704,7 +659,7 @@ export default function FieldOperationDetailPage() {
                   Sfârșit
                 </Typography>
                 <Typography sx={{ fontWeight: 900, fontSize: '1.25rem' }}>
-                  {formatShortTime(operation.planned_end_at)}
+                  {formatTime(operation.planned_end_at)}
                 </Typography>
               </Box>
             </Stack>
@@ -717,8 +672,14 @@ export default function FieldOperationDetailPage() {
               </Typography>
               <Stack spacing={1}>
                 {[
-                  { label: 'Pornită la', value: formatDate(operation.actual_start_at) },
-                  { label: 'Finalizată la', value: formatDate(operation.actual_end_at) },
+                  {
+                    label: 'Pornită la',
+                    value: formatDateTime(operation.actual_start_at, 'Neplanificat'),
+                  },
+                  {
+                    label: 'Finalizată la',
+                    value: formatDateTime(operation.actual_end_at, 'Neplanificat'),
+                  },
                   {
                     label: 'Durată reală',
                     value: formatMinutes(operation.actual_duration_minutes),
@@ -751,102 +712,84 @@ export default function FieldOperationDetailPage() {
             </Paper>
           )}
 
-          <Paper
-            sx={{
-              p: 2.5,
-              borderRadius: '24px',
-              boxShadow: 'none',
-              border: '1px solid rgba(24,63,45,0.08)',
-            }}
-          >
-            <Stack
-              direction="row"
-              sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}
+          {showActions && (
+            <Paper
+              sx={{
+                p: 2.5,
+                borderRadius: '24px',
+                boxShadow: 'none',
+                border: '1px solid rgba(24,63,45,0.08)',
+              }}
             >
-              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', mb: 1.5 }}>
                 <CheckCircleOutlineOutlined color="primary" />
                 <Typography sx={{ fontWeight: 900, fontSize: '1.1rem' }}>
-                  Checklist plecare
+                  {operationStarted ? 'Lucrare în curs' : 'Pornire lucrare'}
                 </Typography>
               </Stack>
-              <Typography sx={{ fontWeight: 900, color: '#1a5c38' }}>
-                {checklistProgress}%
-              </Typography>
-            </Stack>
-            <LinearProgress
-              variant="determinate"
-              value={checklistProgress}
-              sx={{
-                height: 6,
-                borderRadius: 3,
-                mb: 1.5,
-                bgcolor: '#e0e6e2',
-                '& .MuiLinearProgress-bar': { bgcolor: '#1a5c38' },
-              }}
-            />
-            {startBlocked && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  gap: 1,
-                  p: 1.5,
-                  mb: 1.5,
-                  borderRadius: '16px',
-                  bgcolor: '#fff7ed',
-                  border: '1px solid #fed7aa',
-                  color: '#7c2d12',
-                }}
-              >
-                <WarningAmberOutlined sx={{ fontSize: 20, mt: 0.2, flexShrink: 0 }} />
-                <Box>
-                  <Typography sx={{ fontWeight: 900, fontSize: '0.9rem' }}>
-                    Lucrarea nu poate fi pornită.
-                  </Typography>
-                  {resourceIssues.map((issue) => (
-                    <Typography key={issue.resource} sx={{ fontSize: '0.82rem' }}>
-                      {issue.resource}: {issue.statusLabel}. Necesită modificări.
+              {operationPlanned && startBlocked && (
+                <Box
+                  sx={{
+                    display: 'flex',
+                    gap: 1,
+                    p: 1.5,
+                    mb: 1.5,
+                    borderRadius: '16px',
+                    bgcolor: '#fff7ed',
+                    border: '1px solid #fed7aa',
+                    color: '#7c2d12',
+                  }}
+                >
+                  <WarningAmberOutlined sx={{ fontSize: 20, mt: 0.2, flexShrink: 0 }} />
+                  <Box>
+                    <Typography sx={{ fontWeight: 900, fontSize: '0.9rem' }}>
+                      Lucrarea nu poate fi pornită.
                     </Typography>
-                  ))}
+                    {resourceIssues.map((issue) => (
+                      <Typography key={issue.resource} sx={{ fontSize: '0.82rem' }}>
+                        {issue.resource}: {issue.statusLabel}. Necesită modificări.
+                      </Typography>
+                    ))}
+                    {busyConflicts.map((conflict) => (
+                      <Typography key={conflict.operation_id} sx={{ fontSize: '0.82rem' }}>
+                        Lucrarea #{conflict.operation_id} ({conflict.operation_type_name} –{' '}
+                        {conflict.field_name}) e în lucru și folosește{' '}
+                        {conflictResourcesLabel(conflict.resources)}. Finalizeaz-o întâi.
+                      </Typography>
+                    ))}
+                  </Box>
                 </Box>
-              </Box>
-            )}
-            <Stack spacing={0.75}>
-              {checklistItems.map((item) => (
-                <Stack key={item.key} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <Checkbox
-                    checked={checklistState[item.key]}
-                    onChange={() => toggleChecklistItem(item.key)}
-                    disabled={updateChecklist.isPending}
-                    size="small"
+              )}
+              {operationPlanned && canExecute && (
+                <>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={startConfirmed}
+                        onChange={(event) => setStartConfirmed(event.target.checked)}
+                        disabled={startBlocked}
+                        size="small"
+                      />
+                    }
+                    label="Am verificat utilajul și terenul"
                   />
-                  <Typography
-                    sx={{ color: checklistState[item.key] ? 'text.secondary' : '#173327' }}
+                  <Button
+                    fullWidth
+                    variant="contained"
+                    startIcon={<PlayArrowOutlined />}
+                    disabled={!startConfirmed || startBlocked || startOperation.isPending}
+                    onClick={startFieldOperation}
+                    sx={{ mt: 1, borderRadius: '14px', py: 1.1, fontWeight: 900 }}
                   >
-                    {item.label}
-                  </Typography>
-                </Stack>
-              ))}
-            </Stack>
-            {checklistComplete && (
-              <Button
-                fullWidth
-                variant="contained"
-                startIcon={<PlayArrowOutlined />}
-                disabled={operationStarted || startBlocked || startOperation.isPending}
-                onClick={startFieldOperation}
-                sx={{ mt: 2, borderRadius: '14px', py: 1.1, fontWeight: 900 }}
-              >
-                {startBlocked
-                  ? 'Resurse indisponibile'
-                  : operationStarted
-                    ? 'Lucrare pornită'
-                    : startOperation.isPending
-                      ? 'Se pornește...'
-                      : 'Start lucrare'}
-              </Button>
-            )}
-            {canComplete &&
-              (operation.status === 'planned' || operation.status === 'in_progress') && (
+                    {startBlocked
+                      ? 'Resurse indisponibile'
+                      : startOperation.isPending
+                        ? 'Se pornește...'
+                        : 'Start lucrare'}
+                  </Button>
+                </>
+              )}
+              {canExecute && (
                 <Button
                   fullWidth
                   variant="outlined"
@@ -857,7 +800,8 @@ export default function FieldOperationDetailPage() {
                   Finalizează lucrarea
                 </Button>
               )}
-          </Paper>
+            </Paper>
+          )}
         </Box>
       </Stack>
 

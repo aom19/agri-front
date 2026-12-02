@@ -25,7 +25,6 @@ import {
   MenuItem,
   Select,
   Stack,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -51,6 +50,7 @@ import {
 } from '../../schemas/resourceType.schema'
 import { useNotificationStore } from '../../store/notification.store'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
+import ResponsiveTable from '../../components/ResponsiveTable'
 
 type FormMode = 'create' | 'edit' | 'view'
 
@@ -84,7 +84,6 @@ export default function ResourceTypesPage() {
 
   const show = useNotificationStore((state) => state.show)
   const canWrite = useHasPermission('resources:write')
-  const canDelete = useHasPermission('resources:delete')
 
   const { data: resourceTypesData, isPending } = useResourceTypes()
   const createResourceType = useCreateResourceType()
@@ -256,7 +255,7 @@ export default function ResourceTypesPage() {
       ) : (
         <Card>
           <CardContent>
-            <Table>
+            <ResponsiveTable>
               <TableHead>
                 <TableRow>
                   <TableCell>
@@ -308,7 +307,7 @@ export default function ResourceTypesPage() {
                           </IconButton>
                         </Tooltip>
                       )}
-                      {canDelete && (
+                      {canWrite && (
                         <Tooltip title="Șterge categoria">
                           <IconButton
                             size="small"
@@ -333,7 +332,7 @@ export default function ResourceTypesPage() {
                   </TableRow>
                 )}
               </TableBody>
-            </Table>
+            </ResponsiveTable>
           </CardContent>
         </Card>
       )}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   BlockOutlined,
   CheckCircleOutlineOutlined,
@@ -11,7 +12,6 @@ import {
   CardContent,
   Chip,
   IconButton,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -20,6 +20,7 @@ import {
   Typography,
 } from '@mui/material'
 import type { User } from '../../../../api/users.api'
+import ResponsiveTable from '../../../../components/ResponsiveTable'
 
 type UsersTableProps = {
   users: User[]
@@ -33,6 +34,8 @@ type UsersTableProps = {
   onEdit: (user: User) => void
   onDisable: (user: User) => void
   onEnable: (user: User) => void
+  /** Sub tabel, în același card (ex. paginarea). */
+  footer?: ReactNode
 }
 
 export default function UsersTable({
@@ -47,11 +50,12 @@ export default function UsersTable({
   onEdit,
   onDisable,
   onEnable,
+  footer,
 }: UsersTableProps) {
   return (
     <Card>
       <CardContent>
-        <Table>
+        <ResponsiveTable>
           <TableHead>
             <TableRow>
               <TableCell>
@@ -183,7 +187,8 @@ export default function UsersTable({
               </TableRow>
             )}
           </TableBody>
-        </Table>
+        </ResponsiveTable>
+        {footer}
       </CardContent>
     </Card>
   )
