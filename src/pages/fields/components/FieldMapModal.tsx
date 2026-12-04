@@ -1,52 +1,70 @@
-import { useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
-import { Marker, Polygon, TileLayer, MapContainer, useMap } from 'react-leaflet'
-import { divIcon } from 'leaflet'
-import type { LatLngBoundsExpression, LatLngTuple } from 'leaflet'
+import type { PathOptions } from 'leaflet'
+import type { GeoJSONPolygon } from '../../../api/fields.api'
+import type { MapFeature } from '../../../api/map.api'
+import ParcelMap, { type ParcelProperties } from '../../map/components/ParcelMap'
+import { SELECTED_PARCEL_STYLE } from '../../map/mapStyles'
 
-const FIELD_POLYGON_COLOR = '#8b5cf6'
-const FIELD_POLYGON_FILL = 'rgba(139, 92, 246, 0.22)'
-const DEFAULT_CENTER: LatLngTuple = [46.2297953, 28.3231304]
+const FIELD_COLOR = '#8b5cf6'
 
-type MapField = {
+/** Un teren de pus pe hartă: doar conturul și numele lui. */
+export type MapField = {
   id: string
   name: string
-  points: LatLngTuple[]
-  center: LatLngTuple
+  geometry: GeoJSONPolygon | null | undefined
 }
 
-function MapBoundsSetter({ bounds }: { bounds: LatLngBoundsExpression | null }) {
-  const map = useMap()
-
-  useEffect(() => {
-    if (!bounds) return
-    map.fitBounds(bounds, { padding: [32, 32] })
-  }, [bounds, map])
-
-  return null
+function fieldStyle(_properties: ParcelProperties, selected: boolean): PathOptions {
+  return {
+    color: FIELD_COLOR,
+    fillColor: FIELD_COLOR,
+    fillOpacity: 0.22,
+    weight: 2,
+    ...(selected ? SELECTED_PARCEL_STYLE : {}),
+  }
 }
+
+const fieldTooltip = (properties: ParcelProperties) => ({ title: properties.name, lines: [] })
 
 type FieldMapModalProps = {
   open: boolean
   fields: MapField[]
-  bounds: LatLngBoundsExpression | null
   title?: string
   description?: string
   onClose: () => void
 }
 
+/**
+ * Terenurile pe hartă, cu aceeași hartă ca pagina Hartă fermă (`ParcelMap`): doar contururile,
+ * numele apare la hover, iar clicul selectează terenul.
+ */
 export default function FieldMapModal({
   open,
   fields,
-  bounds,
   title = 'Toate terenurile pe hartă',
   description,
   onClose,
 }: FieldMapModalProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const features = useMemo<MapFeature<ParcelProperties>[]>(
+    () =>
+      fields
+        .filter((field) => (field.geometry?.coordinates[0]?.length ?? 0) > 0)
+        .map((field) => ({
+          type: 'Feature',
+          geometry: field.geometry as GeoJSONPolygon,
+          properties: { field_id: field.id, name: field.name },
+        })),
+    [fields]
+  )
+  const selected = features.find((feature) => feature.properties.field_id === selectedId)
+
   const contentDescription =
     description ??
-    (fields.length > 0
-      ? 'Terenurile sunt afișate în violet, iar numele lor apare direct pe hartă.'
+    (features.length > 0
+      ? 'Treci cu mouse-ul peste un teren ca să-i vezi numele; clic ca să-l selectezi.'
       : 'Nu există terenuri adăugate încă.')
 
   return (
@@ -54,67 +72,21 @@ export default function FieldMapModal({
       <DialogTitle>{title}</DialogTitle>
       <DialogContent sx={{ pt: 0 }}>
         <Box sx={{ mb: 2, color: 'text.secondary' }}>{contentDescription}</Box>
-        <Box
-          sx={{
-            borderRadius: 2,
-            overflow: 'hidden',
-            border: '1px solid',
-            borderColor: 'divider',
-            height: 560,
-          }}
-        >
-          <MapContainer center={DEFAULT_CENTER} zoom={13} style={{ height: '100%', width: '100%' }}>
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-            <MapBoundsSetter bounds={bounds} />
-            {fields.map((field) => {
-              if (field.points.length === 0) return null
-
-              const labelIcon = divIcon({
-                className: 'field-label-marker',
-                html: `
-                  <div style="
-                    transform: translate(-50%, -50%);
-                    background: rgba(139, 92, 246, 0.95);
-                    color: #fff;
-                    border: 1px solid rgba(255,255,255,0.7);
-                    border-radius: 999px;
-                    padding: 6px 10px;
-                    font-size: 12px;
-                    font-weight: 700;
-                    box-shadow: 0 8px 18px rgba(139, 92, 246, 0.28);
-                    white-space: nowrap;
-                  ">${field.name}</div>
-                `,
-                iconSize: [1, 1],
-                iconAnchor: [0, 0],
-              })
-
-              return (
-                <>
-                  <Polygon
-                    key={field.id}
-                    positions={field.points}
-                    pathOptions={{
-                      color: FIELD_POLYGON_COLOR,
-                      fillColor: FIELD_POLYGON_FILL,
-                      fillOpacity: 0.22,
-                      weight: 2,
-                    }}
-                  />
-                  <Marker
-                    key={`${field.id}-label`}
-                    position={field.center}
-                    icon={labelIcon}
-                    interactive={false}
-                  />
-                </>
-              )
-            })}
-          </MapContainer>
+        <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+          <ParcelMap
+            features={features}
+            getStyle={fieldStyle}
+            getTooltip={fieldTooltip}
+            selectedId={selectedId}
+            onSelect={(properties) => setSelectedId(properties.field_id)}
+            emptyText="Nu există terenuri cu contur pe hartă."
+          />
         </Box>
+        {selected && (
+          <Box sx={{ mt: 1.5, fontWeight: 700 }} aria-live="polite">
+            Teren selectat: {selected.properties.name}
+          </Box>
+        )}
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} variant="contained">

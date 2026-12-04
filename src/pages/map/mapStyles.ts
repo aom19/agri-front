@@ -33,7 +33,7 @@ export function darken(hex: string, amount = 0.35) {
   return `#${channel(16)}${channel(8)}${channel(0)}`
 }
 
-const SELECTED: PathOptions = { color: '#0d1f17', weight: 4 }
+export const SELECTED_PARCEL_STYLE: PathOptions = { color: '#0d1f17', weight: 4 }
 
 export function cropStyle(properties: MapCropProperties, selected: boolean): PathOptions {
   const fill = properties.color ?? NO_CROP_COLOR
@@ -42,7 +42,7 @@ export function cropStyle(properties: MapCropProperties, selected: boolean): Pat
     fillOpacity: properties.color ? 0.6 : 0.35,
     color: darken(fill),
     weight: 2,
-    ...(selected ? SELECTED : {}),
+    ...(selected ? SELECTED_PARCEL_STYLE : {}),
   }
 }
 
@@ -56,7 +56,7 @@ export function workStyle(properties: MapWorkProperties, selected: boolean): Pat
     // lucrarea în desfășurare iese în evidență printr-un contur gros, întrerupt
     weight: inProgress ? 4 : 2,
     dashArray: inProgress ? '8 5' : undefined,
-    ...(selected ? SELECTED : {}),
+    ...(selected ? SELECTED_PARCEL_STYLE : {}),
   }
 }
 

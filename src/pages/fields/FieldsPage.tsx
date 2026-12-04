@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { MapOutlined } from '@mui/icons-material'
 import { Box, CircularProgress, InputAdornment, TextField } from '@mui/material'
-import type { LatLngBoundsExpression, LatLngTuple } from 'leaflet'
+import type { LatLngTuple } from 'leaflet'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import { ModalConfirmAction } from '../../components'
 import { useNotificationStore } from '../../store/notification.store'
@@ -30,36 +30,6 @@ import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import TablePaginationBar from '../../components/TablePaginationBar'
-
-const DEFAULT_CENTER: LatLngTuple = [46.2297953, 28.3231304]
-
-function polygonCenter(points: LatLngTuple[]): LatLngTuple {
-  if (points.length === 0) return DEFAULT_CENTER
-
-  const total = points.reduce(
-    (accumulator, point) => {
-      accumulator.lat += point[0]
-      accumulator.lng += point[1]
-      return accumulator
-    },
-    { lat: 0, lng: 0 }
-  )
-
-  return [total.lat / points.length, total.lng / points.length]
-}
-
-function getMapBounds(fields: Field[]): LatLngBoundsExpression | null {
-  const allPoints = fields.flatMap((field) => geoJSONToPoints(field.geometry))
-  if (allPoints.length === 0) return null
-
-  const latitudes = allPoints.map((point) => point[0])
-  const longitudes = allPoints.map((point) => point[1])
-
-  return [
-    [Math.min(...latitudes), Math.min(...longitudes)],
-    [Math.max(...latitudes), Math.max(...longitudes)],
-  ]
-}
 
 function geoJSONToPoints(geometry: GeoJSONPolygon): LatLngTuple[] {
   const outerRing = geometry.coordinates[0] ?? []
@@ -169,23 +139,11 @@ export default function FieldsPage() {
   const filteredSortedFields = fieldsPage?.items ?? []
   const totalFilteredArea = fieldsPage?.total_area_ha ?? 0
 
-  const allFieldsBounds = useMemo(() => getMapBounds(fields ?? []), [fields])
-
-  const allFieldsMapMarkers = useMemo(
+  const mapFields = useMemo(
     () =>
-      (fields ?? []).map((field) => {
-        const points = geoJSONToPoints(field.geometry)
-        return {
-          id: field.id,
-          name: field.name,
-          points,
-          center: polygonCenter(points),
-        }
-      }),
+      (fields ?? []).map((field) => ({ id: field.id, name: field.name, geometry: field.geometry })),
     [fields]
   )
-
-  const mapFields = allFieldsMapMarkers
 
   const activeFilterCount =
     Number(Boolean(nameFilter.trim())) +
@@ -436,12 +394,7 @@ export default function FieldsPage() {
         onConfirm={confirmDelete}
       />
 
-      <FieldMapModal
-        open={mapViewOpen}
-        fields={mapFields}
-        bounds={allFieldsBounds}
-        onClose={closeMapView}
-      />
+      <FieldMapModal open={mapViewOpen} fields={mapFields} onClose={closeMapView} />
 
       <FieldFormModal
         open={dialogOpen}
