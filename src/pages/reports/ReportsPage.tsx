@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Box, Button, GlobalStyles, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material'
+import { Box, Button, GlobalStyles, Stack, Tab, Tabs, Typography } from '@mui/material'
 import {
   AgricultureOutlined,
   AutoAwesomeOutlined,
@@ -10,15 +10,11 @@ import {
   LandscapeOutlined,
   PeopleOutlined,
   PrintOutlined,
-  SendOutlined,
   WarehouseOutlined,
   WbSunnyOutlined,
 } from '@mui/icons-material'
 import { useSearchParams } from 'react-router-dom'
 import type { ReportFilters as ReportFilterParams } from '../../api/reports.api'
-import { useEmailReportSummary } from '../../hooks/useReports'
-import { useNotificationStore } from '../../store/notification.store'
-import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import ReportFilters from './components/ReportFilters'
 import { defaultReportFilterState, type ReportFilterState } from './reportFilterState'
 import SummaryTab from './tabs/SummaryTab'
@@ -74,8 +70,6 @@ function toNumberOrUndefined(value: string) {
 export default function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const defaults = useMemo(() => defaultReportFilterState(), [])
-  const show = useNotificationStore((state) => state.show)
-  const emailSummary = useEmailReportSummary()
 
   const canSeeAi = useHasPermission('ai_analysis:read')
   const visibleTabs = TABS.filter((item) => item.key !== 'ai' || canSeeAi)
@@ -131,17 +125,6 @@ export default function ReportsPage() {
         return next
       },
       { replace: true }
-    )
-  }
-
-  const sendSummaryByEmail = () => {
-    emailSummary.mutate(
-      { from: state.from, to: state.to },
-      {
-        onSuccess: (result) => show(result.message, 'success'),
-        onError: (error) =>
-          show(getApiErrorMessage(error, 'Nu am putut trimite raportul.'), 'error'),
-      }
     )
   }
 
@@ -203,19 +186,6 @@ export default function ReportsPage() {
             '& > *': { flex: { xs: '1 1 auto', sm: '0 0 auto' } },
           }}
         >
-          <Tooltip
-            describeChild
-            title="Trimite pe e-mailul tău sumarul perioadei alese, fără celelalte filtre"
-          >
-            <Button
-              variant="outlined"
-              startIcon={<SendOutlined />}
-              onClick={sendSummaryByEmail}
-              disabled={emailSummary.isPending}
-            >
-              {emailSummary.isPending ? 'Se trimite...' : 'Trimite pe e-mail'}
-            </Button>
-          </Tooltip>
           <Button
             variant={tab === 'compare' ? 'contained' : 'outlined'}
             startIcon={<BalanceOutlined />}
