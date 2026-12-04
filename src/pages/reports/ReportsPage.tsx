@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Box, Button, GlobalStyles, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material'
 import {
   AgricultureOutlined,
+  AutoAwesomeOutlined,
   BalanceOutlined,
   BuildOutlined,
   DashboardOutlined,
@@ -29,6 +30,8 @@ import StocksTab from './tabs/StocksTab'
 import CropsTab from './tabs/CropsTab'
 import WeatherTab from './tabs/WeatherTab'
 import CompareTab from './tabs/CompareTab'
+import AiAnalysisTab from './tabs/AiAnalysisTab'
+import { useHasPermission } from '../../hooks/usePermissions'
 import { isOperationType } from '../../schemas/operation.schema'
 
 const TABS = [
@@ -40,6 +43,8 @@ const TABS = [
   { key: 'stocks', label: 'Stocuri', icon: WarehouseOutlined },
   { key: 'crops', label: 'Culturi', icon: GrassOutlined },
   { key: 'weather', label: 'Meteo', icon: WbSunnyOutlined },
+  // T24: doar cu ai_analysis:read (vezi visibleTabs)
+  { key: 'ai', label: 'Analiză AI', icon: AutoAwesomeOutlined },
 ] as const
 
 // Comparația nu e un tab, ci o vedere deschisă din butonul de lângă „Trimite pe e-mail”.
@@ -72,9 +77,11 @@ export default function ReportsPage() {
   const show = useNotificationStore((state) => state.show)
   const emailSummary = useEmailReportSummary()
 
-  const tab: TabKey = isTabKey(searchParams.get('tab'))
-    ? (searchParams.get('tab') as TabKey)
-    : 'summary'
+  const canSeeAi = useHasPermission('ai_analysis:read')
+  const visibleTabs = TABS.filter((item) => item.key !== 'ai' || canSeeAi)
+  const requestedTab = searchParams.get('tab')
+  const tab: TabKey =
+    isTabKey(requestedTab) && (requestedTab !== 'ai' || canSeeAi) ? requestedTab : 'summary'
   const state: ReportFilterState = {
     from: searchParams.get(PARAM_NAMES.from) ?? defaults.from,
     to: searchParams.get(PARAM_NAMES.to) ?? defaults.to,
@@ -223,9 +230,12 @@ export default function ReportsPage() {
         </Stack>
       </Stack>
 
-      <Box className="no-print">
-        <ReportFilters value={state} onChange={updateFilters} onReset={resetFilters} />
-      </Box>
+      {/* analiza AI lucrează pe sezon, nu pe perioadă */}
+      {tab !== 'ai' && (
+        <Box className="no-print">
+          <ReportFilters value={state} onChange={updateFilters} onReset={resetFilters} />
+        </Box>
+      )}
 
       <Tabs
         value={tab === 'compare' ? false : tab}
@@ -235,7 +245,7 @@ export default function ReportsPage() {
         className="no-print"
         sx={{ mb: 2.5, borderBottom: '1px solid #e0e6e2' }}
       >
-        {TABS.map((item) => {
+        {visibleTabs.map((item) => {
           const Icon = item.icon
           return (
             <Tab
@@ -259,6 +269,7 @@ export default function ReportsPage() {
       {tab === 'crops' && <CropsTab filters={filters} />}
       {tab === 'weather' && <WeatherTab filters={filters} />}
       {tab === 'compare' && <CompareTab filters={filters} />}
+      {tab === 'ai' && <AiAnalysisTab />}
     </Box>
   )
 }
