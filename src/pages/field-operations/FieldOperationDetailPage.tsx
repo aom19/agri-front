@@ -34,9 +34,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
-import type { LatLngBoundsExpression, LatLngTuple } from 'leaflet'
 import type { FieldOperation, FieldOperationStatus } from '../../api/fieldOperation.api'
-import type { GeoJSONPolygon } from '../../api/fields.api'
 import { useFieldOperation, useStartFieldOperation } from '../../hooks/useFieldOperations'
 import { useHasPermission } from '../../hooks/usePermissions'
 import { useNotificationStore } from '../../store/notification.store'
@@ -46,8 +44,6 @@ import CompleteOperationDialog from './components/CompleteOperationDialog'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
 import OperationConflictChip from './components/OperationConflictChip'
 import { conflictResourcesLabel } from './conflict.helpers'
-
-const DEFAULT_CENTER: LatLngTuple = [46.2297953, 28.3231304]
 
 function formatMinutes(minutes: number | null | undefined) {
   if (minutes == null || minutes <= 0) return '-'
@@ -129,49 +125,6 @@ function getProgress(operation: FieldOperation | undefined) {
   const end = new Date(operation.planned_end_at).getTime()
   if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return 0
   return Math.min(100, Math.max(0, Math.round(((Date.now() - start) / (end - start)) * 100)))
-}
-
-function polygonCenter(points: LatLngTuple[]): LatLngTuple {
-  if (points.length === 0) return DEFAULT_CENTER
-
-  const total = points.reduce(
-    (accumulator, point) => {
-      accumulator.lat += point[0]
-      accumulator.lng += point[1]
-      return accumulator
-    },
-    { lat: 0, lng: 0 }
-  )
-
-  return [total.lat / points.length, total.lng / points.length]
-}
-
-function geoJSONToPoints(geometry: GeoJSONPolygon): LatLngTuple[] {
-  const outerRing = geometry.coordinates[0] ?? []
-  if (outerRing.length === 0) return []
-
-  const withoutClosure = [...outerRing]
-  if (outerRing.length > 1) {
-    const first = outerRing[0]
-    const last = outerRing[outerRing.length - 1]
-    if (first[0] === last[0] && first[1] === last[1]) {
-      withoutClosure.pop()
-    }
-  }
-
-  return withoutClosure.map((coordinate) => [coordinate[1], coordinate[0]])
-}
-
-function getMapBounds(points: LatLngTuple[]): LatLngBoundsExpression | null {
-  if (points.length === 0) return null
-
-  const latitudes = points.map((point) => point[0])
-  const longitudes = points.map((point) => point[1])
-
-  return [
-    [Math.min(...latitudes), Math.min(...longitudes)],
-    [Math.max(...latitudes), Math.max(...longitudes)],
-  ]
 }
 
 type ResourceDialogData = {
@@ -285,27 +238,12 @@ export default function FieldOperationDetailPage() {
   const progress = getProgress(operation)
   const tone = statusTone(operation?.status ?? 'planned')
   const fieldGeometry = operation?.field_geometry
-  const operationFieldPoints = useMemo(
-    () => (fieldGeometry ? geoJSONToPoints(fieldGeometry) : []),
-    [fieldGeometry]
-  )
   const operationMapFields = useMemo(
     () =>
-      operation && operationFieldPoints.length > 0
-        ? [
-            {
-              id: operation.field_id,
-              name: operation.field_name,
-              points: operationFieldPoints,
-              center: polygonCenter(operationFieldPoints),
-            },
-          ]
+      operation && fieldGeometry
+        ? [{ id: operation.field_id, name: operation.field_name, geometry: fieldGeometry }]
         : [],
-    [operation, operationFieldPoints]
-  )
-  const operationMapBounds = useMemo(
-    () => getMapBounds(operationFieldPoints),
-    [operationFieldPoints]
+    [operation, fieldGeometry]
   )
   const machineIssue = getResourceIssue('Mașină', operation?.machine_status)
   const implementIssue = getResourceIssue('Echipament', operation?.implement_status)
@@ -859,7 +797,6 @@ export default function FieldOperationDetailPage() {
       <FieldMapModal
         open={fieldMapOpen}
         fields={operationMapFields}
-        bounds={operationMapBounds}
         title={`${operation.field_name} pe hartă`}
         description={
           operationMapFields.length > 0
