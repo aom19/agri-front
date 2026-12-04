@@ -6,7 +6,7 @@ import babel from '@rolldown/plugin-babel'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd())
   // API-ul e servit prin același port ca aplicația: merge și de pe telefon (din rețea), fără CORS.
-  const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:8080'
+  const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:8090'
   const proxy = {
     '/api': apiTarget,
     '/uploads': apiTarget,
