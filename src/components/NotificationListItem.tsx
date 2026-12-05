@@ -1,5 +1,6 @@
 import { Box, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/material'
 import {
+  AssignmentIndOutlined,
   CheckOutlined,
   Inventory2Outlined,
   NotificationsActiveOutlined,
@@ -8,6 +9,7 @@ import {
   TimerOffOutlined,
   WarningAmberOutlined,
   TaskAltOutlined,
+  PersonRemoveOutlined,
 } from '@mui/icons-material'
 import type { UserNotification } from '../api/notifications.api'
 import { formatDateTime } from '../utils/dateFormat'
@@ -34,6 +36,24 @@ function notificationMeta(notification: UserNotification) {
       accent: '#1a5c38',
       tint: '#eef7f1',
       ring: 'rgba(26, 92, 56, 0.18)',
+    }
+  }
+  if (type === 'operation_assigned') {
+    return {
+      label: 'Lucrare nouă',
+      Icon: AssignmentIndOutlined,
+      accent: '#2563eb',
+      tint: '#eff6ff',
+      ring: 'rgba(37, 99, 235, 0.18)',
+    }
+  }
+  if (type === 'operation_unassigned') {
+    return {
+      label: 'Realocare',
+      Icon: PersonRemoveOutlined,
+      accent: '#64748b',
+      tint: '#f8fafc',
+      ring: 'rgba(100, 116, 139, 0.18)',
     }
   }
   if (text.includes('echipament') && text.includes('activat') && !text.includes('dezactivat')) {

@@ -31,6 +31,8 @@ describe('NotificationListItem', () => {
   it.each([
     ['operation_overdue', 'Oricare', '', 'Timp estimat depășit'],
     ['operation_completed', 'Oricare', '', 'Lucrare finalizată'],
+    ['operation_assigned', 'Lucrare nouă alocată', 'Semănat - Lot 1, cu stoc', 'Lucrare nouă'],
+    ['operation_unassigned', 'Lucrare realocată', '', 'Realocare'],
     ['resource_issue', 'Echipament activat', '', 'Activare echipament'],
     ['resource_issue', 'Echipament dezactivat', '', 'Status echipament'],
     ['resource_issue', 'Echipament', 'este indisponibil', 'Status echipament'],

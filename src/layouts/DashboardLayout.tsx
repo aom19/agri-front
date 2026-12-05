@@ -47,11 +47,10 @@ import {
 } from '../hooks/useNotifications'
 import { useNotificationSocket } from '../hooks/useNotificationSocket'
 import {
-  navConfig,
+  visibleNavSections,
   findNavLabel,
   isNavPathActive,
   type NavGroup,
-  type NavItem,
   type NavLeaf,
 } from '../routes/routeConfig'
 import NotificationListItem from '../components/NotificationListItem'
@@ -190,9 +189,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const isMenuLoading = Boolean(accessToken) && permissionsPending
   const can = (perm?: string) => !perm || permSet.has(perm)
   const role = (profile?.role_code ?? profile?.role ?? user?.role)?.toLowerCase()
-  const hiddenForRole = (item: { hiddenForRoles?: string[]; onlyForRoles?: string[] }) =>
-    Boolean(role && item.hiddenForRoles?.includes(role)) ||
-    Boolean(item.onlyForRoles && !(role && item.onlyForRoles.includes(role)))
+  const navSections = useMemo(() => visibleNavSections(permSet, role), [permSet, role])
   const canOpenWeather = !isMenuLoading && can('fields:read')
 
   const handleNav = (path: string) => {
@@ -227,15 +224,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             ))}
           </Stack>
         ) : (
-          navConfig.map((section, sectionIndex) => {
-            // Drop items the user can't see; a section with nothing left is hidden entirely.
-            const visibleItems = section.items.flatMap((item): NavItem[] => {
-              if (hiddenForRole(item)) return []
-              if (item.type === 'leaf') return can(item.permission) ? [item] : []
-              const children = item.children.filter((c) => can(c.permission) && !hiddenForRole(c))
-              return children.length > 0 ? [{ ...item, children }] : []
-            })
-            if (visibleItems.length === 0) return null
+          navSections.map((section, sectionIndex) => {
+            const visibleItems = section.items
 
             return (
               <Box key={section.label ?? sectionIndex} component="li" sx={{ listStyle: 'none' }}>
