@@ -93,6 +93,8 @@ export type FieldOperation = {
   actual_duration_minutes?: number | null
   area_completed_ha?: number | null
   fuel_used_l?: number | null
+  /** Litrii alimentați azi utilajului principal; null fără utilaj, 0 = fără alimentare azi. */
+  refueled_today_l?: number | null
   machine_hours?: number | null
   completion_notes: string
   /** Suprapuneri cu alte lucrări pe operator, mașină sau echipament (doar avertisment). */

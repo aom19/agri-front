@@ -18,6 +18,7 @@ import {
   RouteOutlined,
   TaskAltOutlined,
   WarningAmberOutlined,
+  LocalGasStationOutlined,
 } from '@mui/icons-material'
 import {
   Box,
@@ -47,6 +48,7 @@ import OperationConflictChip from './components/OperationConflictChip'
 import { conflictSharedLabel } from './conflict.helpers'
 import { CREW_ROLE_LABELS, crewOfOperator, operationCrews, type CrewView } from './crews'
 import { useProfile } from '../../hooks/useProfile'
+import { formatStockQuantity } from '../../utils/stockMovements'
 
 function formatMinutes(minutes: number | null | undefined) {
   if (minutes == null || minutes <= 0) return '-'
@@ -414,6 +416,18 @@ export default function FieldOperationDetailPage() {
                 <Box sx={{ bgcolor: '#fff', borderRadius: '16px' }}>
                   <OperationConflictChip conflicts={operation.conflicts} />
                 </Box>
+                {operation.refueled_today_l != null &&
+                  (operation.status === 'planned' || operation.status === 'in_progress') && (
+                    <Chip
+                      icon={<LocalGasStationOutlined />}
+                      label={
+                        operation.refueled_today_l > 0
+                          ? `Alimentat azi: ${formatStockQuantity(operation.refueled_today_l)} L`
+                          : 'Fără alimentare azi'
+                      }
+                      sx={{ bgcolor: '#fff', fontWeight: 600 }}
+                    />
+                  )}
               </Stack>
               <Typography
                 sx={{ fontWeight: 900, fontSize: { xs: '2rem', md: '3.2rem' }, lineHeight: 1.05 }}
