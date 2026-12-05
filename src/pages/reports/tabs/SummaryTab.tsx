@@ -22,6 +22,7 @@ import {
   formatIsoDay,
   formatPercent,
 } from '../reportUtils'
+import { sumByOperationGroup } from '../operationGroups'
 
 type SummaryTabProps = {
   filters: ReportFilters
@@ -52,9 +53,9 @@ export default function SummaryTab({ filters }: SummaryTabProps) {
       color: OPERATION_STATUS_META[status.key]?.color ?? NEUTRAL_INK,
     }))
   const areaByType = foldSeries(
-    (operations?.by_type ?? [])
-      .filter((type) => type.area_ha > 0)
-      .map((type) => ({ label: type.operation_type_name, value: type.area_ha }))
+    sumByOperationGroup(operations?.by_type ?? [])
+      .filter((group) => group.area_ha > 0)
+      .map((group) => ({ label: group.operation_group_name, value: group.area_ha }))
   )
   const usage = [
     { label: 'Terenuri lucrate', used: current.fields_worked, total: inventory.total_fields },
@@ -228,7 +229,7 @@ export default function SummaryTab({ filters }: SummaryTabProps) {
         </Grid>
         <Grid size={{ xs: 12, md: 5 }}>
           <ChartCard
-            title="Hectare planificate pe tip de operațiune"
+            title="Hectare planificate pe grupe de lucrări"
             subtitle="Suprafața planificată în perioada selectată"
             isEmpty={areaByType.length === 0}
           >

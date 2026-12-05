@@ -10,7 +10,8 @@ import type { Machine } from '../../../api/machine.api'
 import type { Implement } from '../../../api/implement.api'
 import type { Operator } from '../../../api/operator.api'
 import type { OperationTemplate } from '../../../api/operation.api'
-import { operationTypeOptions, type OperationTypeValue } from '../../../schemas/operation.schema'
+import { type OperationTypeValue } from '../../../schemas/operation.schema'
+import { operationTypeMenuItems } from '../../../components/operationTypeMenuItems'
 import type { FieldCrop } from '../../../api/crops.api'
 import { useFieldOperationConflicts } from '../../../hooks/useFieldOperations'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
@@ -234,11 +235,7 @@ export default function FieldOperationForm({
             helperText={errors.operation_type}
             disabled={readOnly}
           >
-            {operationTypeOptions.map((t) => (
-              <MenuItem key={t.value} value={t.value}>
-                {t.label}
-              </MenuItem>
-            ))}
+            {operationTypeMenuItems()}
           </TextField>
         </Stack>
 

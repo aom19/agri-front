@@ -2,19 +2,21 @@ import { useMemo } from 'react'
 import { Box, Grid, Stack, Typography } from '@mui/material'
 import { BarChart } from '@mui/x-charts/BarChart'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type {
-  ReportFilters,
-  ReportOperationRow,
-  ReportOperationTypeStat,
-} from '../../api/reports.api'
+import type { ReportFilters, ReportOperationRow } from '../../api/reports.api'
 import { useMyReportOperations } from '../../hooks/useReports'
-import { isOperationType } from '../../schemas/operation.schema'
+import { operationFilterParams } from '../../schemas/operation.schema'
 import ChartCard from '../reports/components/ChartCard'
 import ReportFilterBar from '../reports/components/ReportFilterBar'
 import { ReportError, ReportLoading } from '../reports/components/ReportStates'
 import ReportTable, { type ReportColumn } from '../reports/components/ReportTable'
 import StatTile from '../reports/components/StatTile'
 import StatusChip from '../reports/components/StatusChip'
+import {
+  operationStatNameColumn,
+  operationStatRows,
+  sumByOperationGroup,
+  type OperationStatRow,
+} from '../reports/operationGroups'
 import { defaultReportFilterState, type ReportFilterState } from '../reports/reportFilterState'
 import {
   OPERATION_STATUS_META,
@@ -40,8 +42,8 @@ const PARAM_NAMES: Record<FilterKey, string> = {
 
 const STATUS_KEYS = ['planned', 'in_progress', 'completed', 'canceled'] as const
 
-const typeColumns: ReportColumn<ReportOperationTypeStat>[] = [
-  { key: 'name', label: 'Tip operațiune', render: (row) => row.operation_type_name },
+const typeColumns: ReportColumn<OperationStatRow>[] = [
+  operationStatNameColumn,
   { key: 'total', label: 'Lucrări', align: 'right', render: (row) => formatInt(row.total) },
   {
     key: 'completed',
@@ -147,11 +149,12 @@ export default function MyReportsPage() {
     () => ({
       from: state.from,
       to: state.to,
-      operation_type: isOperationType(state.operationType) ? state.operationType : undefined,
+      ...operationFilterParams(state.operationType),
     }),
     [state.from, state.to, state.operationType]
   )
   const { data, isPending, isError, refetch } = useMyReportOperations(filters)
+  const byGroup = useMemo(() => sumByOperationGroup(data?.by_type ?? []), [data])
 
   return (
     <Box>
@@ -247,23 +250,23 @@ export default function MyReportsPage() {
             </Grid>
             <Grid size={{ xs: 12, lg: 4 }}>
               <ChartCard
-                title="Pe tip de operațiune"
+                title="Pe grupe de lucrări"
                 subtitle="Număr de lucrări din perioada selectată"
-                isEmpty={data.by_type.length === 0}
+                isEmpty={byGroup.length === 0}
               >
                 <BarChart
                   layout="horizontal"
                   yAxis={[
                     {
                       scaleType: 'band',
-                      data: data.by_type.map((type) => type.operation_type_name),
+                      data: byGroup.map((group) => group.operation_group_name),
                       width: 120,
                     },
                   ]}
                   xAxis={[{ valueFormatter: (value: number) => formatInt(value), tickMinStep: 1 }]}
                   series={[
                     {
-                      data: data.by_type.map((type) => type.total),
+                      data: byGroup.map((group) => group.total),
                       label: 'Lucrări',
                       color: SERIES_COLORS[0],
                       valueFormatter: (value) => `${formatInt(value ?? 0)} lucrări`,
@@ -272,7 +275,7 @@ export default function MyReportsPage() {
                   hideLegend
                   borderRadius={4}
                   grid={{ vertical: true }}
-                  height={Math.max(220, data.by_type.length * 40 + 48)}
+                  height={Math.max(220, byGroup.length * 40 + 48)}
                   margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
                 />
               </ChartCard>
@@ -280,10 +283,10 @@ export default function MyReportsPage() {
           </Grid>
 
           <ReportTable
-            title="Sinteză pe tip de operațiune"
+            title="Sinteză pe grupe și lucrări"
             columns={typeColumns}
-            rows={data.by_type}
-            rowKey={(row) => row.operation_type}
+            rows={operationStatRows(data.by_type)}
+            rowKey={(row) => row.key}
             csvName="lucrarile-mele-pe-tip"
             maxHeight={320}
           />

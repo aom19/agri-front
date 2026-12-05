@@ -28,7 +28,7 @@ import WeatherTab from './tabs/WeatherTab'
 import CompareTab from './tabs/CompareTab'
 import AiAnalysisTab from './tabs/AiAnalysisTab'
 import { useHasPermission } from '../../hooks/usePermissions'
-import { isOperationType } from '../../schemas/operation.schema'
+import { operationFilterParams } from '../../schemas/operation.schema'
 
 const TABS = [
   { key: 'summary', label: 'Sumar', icon: DashboardOutlined },
@@ -133,7 +133,7 @@ export default function ReportsPage() {
       from: state.from,
       to: state.to,
       field_id: state.fieldId || undefined,
-      operation_type: isOperationType(state.operationType) ? state.operationType : undefined,
+      ...operationFilterParams(state.operationType),
       machine_id: toNumberOrUndefined(state.machineId),
       operator_id: toNumberOrUndefined(state.operatorId),
     }),

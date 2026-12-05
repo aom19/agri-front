@@ -6,7 +6,7 @@ import { Box, Button, Card, Chip, MenuItem, Stack, TextField } from '@mui/materi
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import { DatePicker } from '@mui/x-date-pickers/DatePicker'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
-import { operationTypeOptions } from '../../../schemas/operation.schema'
+import { operationFilterMenuItems } from '../../../components/operationTypeMenuItems'
 import { REPORT_PRESETS, type ReportFilterState } from '../reportFilterState'
 
 type ReportFilterBarProps = {
@@ -90,11 +90,7 @@ export default function ReportFilterBar({
               onChange={(event) => onChange({ operationType: event.target.value })}
             >
               <MenuItem value="">Toate tipurile</MenuItem>
-              {operationTypeOptions.map((type) => (
-                <MenuItem key={type.value} value={type.value}>
-                  {type.label}
-                </MenuItem>
-              ))}
+              {operationFilterMenuItems()}
             </TextField>
             {children}
             <Button
