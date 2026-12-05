@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react'
-import { DeleteOutlined, EditOutlined, VisibilityOutlined } from '@mui/icons-material'
+import {
+  DeleteOutlined,
+  EditOutlined,
+  LocalGasStationOutlined,
+  VisibilityOutlined,
+} from '@mui/icons-material'
+import { Link as RouterLink } from 'react-router-dom'
 import {
   Box,
   Card,
@@ -132,6 +138,19 @@ export default function MachinesTable({
                       <VisibilityOutlined fontSize="small" />
                     </IconButton>
                   </Tooltip>
+
+                  {machine.fuel_type !== 'electric' && (
+                    <Tooltip title="Alimentările mașinii">
+                      <IconButton
+                        size="small"
+                        component={RouterLink}
+                        to={`/refuels?machine_id=${machine.id}`}
+                        aria-label="Alimentările mașinii"
+                      >
+                        <LocalGasStationOutlined fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
 
                   {canWrite && (
                     <Tooltip title="Editează mașina">

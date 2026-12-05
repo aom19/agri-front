@@ -22,6 +22,7 @@ import {
   SpaOutlined,
   MapOutlined,
   SettingsOutlined,
+  LocalGasStationOutlined,
 } from '@mui/icons-material'
 type IconComponent = FC<SvgIconProps>
 export type NavLeaf = {
@@ -104,6 +105,14 @@ export const navConfig: NavSection[] = [
         path: '/assignments',
         icon: AssignmentOutlined,
         permission: 'field_operations:read',
+      },
+      {
+        type: 'leaf',
+        label: 'Alimentări',
+        path: '/refuels',
+        icon: LocalGasStationOutlined,
+        permission: 'machines:read',
+        hiddenForRoles: ['operator'],
       },
       {
         type: 'leaf',
