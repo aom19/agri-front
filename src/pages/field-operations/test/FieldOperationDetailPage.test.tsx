@@ -4,11 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { fieldOperationsApi, type FieldOperation } from '../../../api/fieldOperation.api'
 import { permissionsApi, type Permission } from '../../../api/permissions.api'
+import { profileApi, type UserProfile } from '../../../api/profile.api'
+import type { AxiosResponse } from 'axios'
 import { renderWithProviders, setAuth } from '../../../test/utils'
 import FieldOperationDetailPage from '../FieldOperationDetailPage'
 
 vi.mock('../../../api/fieldOperation.api')
 vi.mock('../../../api/permissions.api')
+vi.mock('../../../api/profile.api')
 
 const planned = {
   id: 7,
@@ -88,5 +91,69 @@ describe('FieldOperationDetailPage – pornirea lucrării', { timeout: 20000 }, 
     await waitFor(() => expect(permissionsApi.getMyPermissions).toHaveBeenCalled())
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start lucrare' })).not.toBeInTheDocument()
+  })
+})
+
+// T55: operatorul de transport vede lucrarea și echipajele, dar n-o pornește.
+describe('FieldOperationDetailPage – echipaje', { timeout: 20000 }, () => {
+  const harvest = {
+    ...planned,
+    operation_type_name: 'Recoltare',
+    machine_name: 'Combină',
+    operator_id: 7,
+    operator_name: 'Ion',
+    support_crews: [
+      {
+        id: 50,
+        role: 'transport',
+        machine_name: 'Fendt',
+        machine_status: 'active',
+        operator_id: 1,
+        operator_name: 'Ana',
+      },
+      {
+        id: 51,
+        role: 'transport',
+        machine_name: 'JD',
+        machine_status: 'active',
+        operator_id: 9,
+        operator_name: 'Mihai',
+      },
+    ],
+  } as FieldOperation
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setAuth()
+    // utilizatorul curent (din profil) e Ana, pe primul tractor de transport
+    vi.mocked(profileApi.get).mockResolvedValue({
+      data: { user_id: 1 } as UserProfile,
+    } as AxiosResponse<UserProfile>)
+    vi.mocked(permissionsApi.getMyPermissions).mockResolvedValue(
+      permissions('field_operations:read', 'field_operations:execute')
+    )
+  })
+
+  it('arată toate echipajele și ascunde pornirea pentru echipajul de sprijin', async () => {
+    vi.mocked(fieldOperationsApi.getById).mockResolvedValue(harvest)
+    renderPage()
+
+    expect(await screen.findByText('Echipaje (3)')).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('Ești în echipajul de transport, cu Fendt.')
+    expect(screen.queryByRole('button', { name: 'Start lucrare' })).not.toBeInTheDocument()
+  })
+
+  it('un tractor de transport în service blochează pornirea', async () => {
+    vi.mocked(fieldOperationsApi.getById).mockResolvedValue({
+      ...harvest,
+      operator_id: 1,
+      support_crews: [
+        { id: 51, role: 'transport', machine_name: 'JD', machine_status: 'maintenance' },
+      ],
+    } as FieldOperation)
+    renderPage()
+
+    expect(await screen.findByText('Lucrarea nu poate fi pornită.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resurse indisponibile' })).toBeDisabled()
   })
 })

@@ -49,6 +49,7 @@ import { formatDateTime } from '../../../utils/dateFormat'
 import { ACTIVE_STATUSES } from '../filters'
 import { estimatedWorkTime, formatHoursAndMinutes, getOverdueMs } from '../schedule'
 import { statusLabels } from '../status'
+import { CREW_ROLE_LABELS, supportCrewsLabel } from '../crews'
 import OperationConflictChip from './OperationConflictChip'
 
 type Props = {
@@ -150,7 +151,19 @@ function ResourceLine({ icon, text }: { icon: ReactNode; text?: string | null })
   )
 }
 
-/** Mașina și operatorul; echipamentul doar când lucrarea are unul. */
+/** „Transport: Fendt 724 (Ana); Aprovizionare: Ion” */
+function supportCrewsTooltip(item: FieldOperation) {
+  return (item.support_crews ?? [])
+    .map((crew) => {
+      const what = [crew.machine_name, crew.operator_name && `(${crew.operator_name})`]
+        .filter(Boolean)
+        .join(' ')
+      return `${CREW_ROLE_LABELS[crew.role]}: ${what || '-'}`
+    })
+    .join('; ')
+}
+
+/** Mașina și operatorul echipajului principal; echipamentul doar când lucrarea are unul; câte echipaje de sprijin are. */
 function Resources({
   item,
   direction = 'column',
@@ -166,6 +179,16 @@ function Resources({
       <ResourceLine icon={<AgricultureOutlined />} text={item.machine_name} />
       <ResourceLine icon={<PersonOutlined />} text={item.operator_name} />
       {item.implement_name && <ResourceLine icon={<BuildOutlined />} text={item.implement_name} />}
+      {supportCrewsLabel(item) && (
+        <Tooltip title={supportCrewsTooltip(item)}>
+          <Typography
+            component="span"
+            sx={{ fontSize: '0.75rem', color: '#1a5c38', fontWeight: 700, width: 'fit-content' }}
+          >
+            {supportCrewsLabel(item)}
+          </Typography>
+        </Tooltip>
+      )}
     </Stack>
   )
 }

@@ -1,5 +1,26 @@
-import type { FieldOperation, FieldOperationPayload } from '../../api/fieldOperation.api'
+import type {
+  FieldOperation,
+  FieldOperationPayload,
+  SupportCrewRole,
+} from '../../api/fieldOperation.api'
 import type { OperationTypeValue } from '../../schemas/operation.schema'
+
+/** Un echipaj de sprijin în formular; `key` îl identifică în listă, `id` e al celui salvat. */
+export type SupportCrewFormState = {
+  key: string
+  id?: number
+  role: SupportCrewRole
+  machine_id: string
+  implement_id: string
+  operator_id: string
+}
+
+let crewKey = 0
+/** Un echipaj de sprijin nou, gol, cu rolul dat. */
+export function newSupportCrew(role: SupportCrewRole = 'transport'): SupportCrewFormState {
+  crewKey += 1
+  return { key: `new-${crewKey}`, role, machine_id: '', implement_id: '', operator_id: '' }
+}
 
 export type FieldOperationFormState = {
   field_id: string
@@ -9,6 +30,8 @@ export type FieldOperationFormState = {
   machine_id: string
   implement_id: string
   operator_id: string
+  /** Echipajele de sprijin (transport, aprovizionare); câmpurile de mai sus sunt ale celui principal. */
+  support_crews: SupportCrewFormState[]
   planned_start_at: string
   planned_end_at: string
   area_planned_ha: string
@@ -29,6 +52,7 @@ export const initialFieldOperationFormState: FieldOperationFormState = {
   machine_id: '',
   implement_id: '',
   operator_id: '',
+  support_crews: [],
   planned_start_at: '',
   planned_end_at: '',
   area_planned_ha: '',
@@ -59,6 +83,14 @@ export function fieldOperationToFormState(item: FieldOperation): FieldOperationF
     machine_id: item.machine_id ? String(item.machine_id) : '',
     implement_id: item.implement_id ? String(item.implement_id) : '',
     operator_id: item.operator_id ? String(item.operator_id) : '',
+    support_crews: (item.support_crews ?? []).map((crew) => ({
+      key: `crew-${crew.id}`,
+      id: crew.id,
+      role: crew.role,
+      machine_id: crew.machine_id ? String(crew.machine_id) : '',
+      implement_id: crew.implement_id ? String(crew.implement_id) : '',
+      operator_id: crew.operator_id ? String(crew.operator_id) : '',
+    })),
     planned_start_at: toDateTimeLocal(item.planned_start_at),
     planned_end_at: toDateTimeLocal(item.planned_end_at),
     area_planned_ha: item.area_planned_ha != null ? String(item.area_planned_ha) : '',
@@ -76,6 +108,13 @@ export function formStateToPayload(state: FieldOperationFormState): FieldOperati
     machine_id: state.machine_id ? Number(state.machine_id) : null,
     implement_id: state.implement_id ? Number(state.implement_id) : null,
     operator_id: state.operator_id ? Number(state.operator_id) : null,
+    support_crews: state.support_crews.map((crew) => ({
+      ...(crew.id ? { id: crew.id } : {}),
+      role: crew.role,
+      machine_id: crew.machine_id ? Number(crew.machine_id) : null,
+      implement_id: crew.implement_id ? Number(crew.implement_id) : null,
+      operator_id: crew.operator_id ? Number(crew.operator_id) : null,
+    })),
     planned_start_at: toIsoOrNull(state.planned_start_at),
     planned_end_at: toIsoOrNull(state.planned_end_at),
     area_planned_ha: state.area_planned_ha ? Number(state.area_planned_ha) : null,
@@ -98,5 +137,42 @@ export function validateFieldOperation(state: FieldOperationFormState): FieldOpe
       errors.planned_end_at = 'Sfârșitul trebuie să fie după start.'
     }
   }
+  if (Object.keys(supportCrewProblems(state)).length > 0) {
+    errors.support_crews = 'Verifică echipajele de sprijin.'
+  }
   return errors
+}
+
+/**
+ * Problemele echipajelor de sprijin, pe cheia echipajului: un echipaj fără utilaj și fără
+ * operator, sau un utilaj, echipament ori operator ales deja în alt echipaj al lucrării.
+ */
+export function supportCrewProblems(state: FieldOperationFormState): Record<string, string> {
+  const problems: Record<string, string> = {}
+  const used = {
+    machine: new Set(state.machine_id ? [state.machine_id] : []),
+    implement: new Set(state.implement_id ? [state.implement_id] : []),
+    operator: new Set(state.operator_id ? [state.operator_id] : []),
+  }
+  const labels = { machine: 'Utilajul', implement: 'Echipamentul', operator: 'Operatorul' }
+  for (const crew of state.support_crews) {
+    if (!crew.machine_id && !crew.operator_id && !crew.implement_id) {
+      problems[crew.key] = 'Alege cel puțin un utilaj sau un operator.'
+      continue
+    }
+    const picks = {
+      machine: crew.machine_id,
+      implement: crew.implement_id,
+      operator: crew.operator_id,
+    } as const
+    for (const kind of ['machine', 'implement', 'operator'] as const) {
+      const value = picks[kind]
+      if (!value) continue
+      if (used[kind].has(value)) {
+        problems[crew.key] ??= `${labels[kind]} e deja în alt echipaj al lucrării.`
+      }
+      used[kind].add(value)
+    }
+  }
+  return problems
 }

@@ -138,4 +138,27 @@ describe('CompleteOperationDialog', { timeout: 20000 }, () => {
       resources: [],
     })
   })
+
+  it('trimite doar orele corectate ale echipajelor de sprijin', async () => {
+    const harvest = {
+      ...operation,
+      support_crews: [
+        { id: 50, role: 'transport', machine_id: 4, machine_name: 'Fendt' },
+        { id: 51, role: 'supply', operator_id: 9, operator_name: 'Mihai' },
+      ],
+    } as FieldOperation
+    renderWithProviders(<CompleteOperationDialog open operation={harvest} onClose={vi.fn()} />)
+    await screen.findByLabelText('Cantitate consumată Uree')
+
+    // doar echipajul cu utilaj are ore de corectat
+    expect(screen.getByRole('region', { name: 'Orele echipajelor de sprijin' })).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Ore Fendt'), '6,5')
+    expect(screen.queryByLabelText('Ore utilaj')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Finalizează lucrarea' }))
+    await waitFor(() => expect(fieldOperationsApi.complete).toHaveBeenCalled())
+    expect(vi.mocked(fieldOperationsApi.complete).mock.calls[0][1]).toMatchObject({
+      crew_hours: [{ crew_id: 50, machine_hours: 6.5 }],
+    })
+  })
 })

@@ -1,5 +1,14 @@
 import { useEffect, useMemo } from 'react'
-import { Alert, Chip, ListSubheader, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import {
+  Alert,
+  Box,
+  Chip,
+  ListSubheader,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material'
 import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
@@ -16,14 +25,16 @@ import type { FieldCrop } from '../../../api/crops.api'
 import { useFieldOperationConflicts } from '../../../hooks/useFieldOperations'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { conflictParamsFromForm, describeConflict } from '../conflict.helpers'
+import SupportCrewsEditor from './SupportCrewsEditor'
 import {
   FIELD_OPERATION_STATUSES,
   type FieldOperationStatus,
 } from '../../../api/fieldOperation.api'
-import type {
-  FieldOperationFormErrors,
-  FieldOperationFormMode,
-  FieldOperationFormState,
+import {
+  supportCrewProblems,
+  type FieldOperationFormErrors,
+  type FieldOperationFormMode,
+  type FieldOperationFormState,
 } from '../formState'
 
 type Props = {
@@ -75,9 +86,15 @@ export default function FieldOperationForm({
       state.operator_id,
       state.machine_id,
       state.implement_id,
+      state.support_crews,
       state.planned_start_at,
       state.planned_end_at,
     ]
+  )
+  // problemele echipajelor se arată după prima încercare de salvare (errors.support_crews)
+  const crewProblems = useMemo(
+    () => (errors.support_crews ? supportCrewProblems(state) : {}),
+    [errors.support_crews, state]
   )
   const conflictParams = useDebouncedValue(conflictParamsNow, 400)
   const { data: conflicts } = useFieldOperationConflicts(conflictParams)
@@ -358,6 +375,13 @@ export default function FieldOperationForm({
           </Typography>
         ) : null}
 
+        <Box>
+          <Typography sx={{ fontWeight: 800, fontSize: '0.95rem' }}>Echipajul principal</Typography>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+            Utilajul, echipamentul și operatorul care fac lucrarea propriu-zisă.
+          </Typography>
+        </Box>
+
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <TextField
             select
@@ -427,6 +451,16 @@ export default function FieldOperationForm({
             slotProps={{ htmlInput: { min: 0, step: '0.01' } }}
           />
         </Stack>
+
+        <SupportCrewsEditor
+          crews={state.support_crews}
+          machines={machines}
+          implementItems={implementItems}
+          operators={operators}
+          problems={crewProblems}
+          readOnly={readOnly}
+          onChange={(support_crews) => patch('support_crews', support_crews)}
+        />
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <DateTimePicker

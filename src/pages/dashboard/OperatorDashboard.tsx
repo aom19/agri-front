@@ -6,6 +6,7 @@ import {
   BuildOutlined,
   CheckCircleOutlineOutlined,
   EventAvailableOutlined,
+  GroupsOutlined,
   MapOutlined,
   PendingActionsOutlined,
   PrecisionManufacturingOutlined,
@@ -26,6 +27,8 @@ import {
 import { useNavigate } from 'react-router-dom'
 import type { FieldOperation } from '../../api/fieldOperation.api'
 import { useFieldOperations } from '../../hooks/useFieldOperations'
+import { useProfile } from '../../hooks/useProfile'
+import { CREW_ROLE_LABELS, crewOfOperator } from '../field-operations/crews'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
 
 type OperatorDashboardProps = {
@@ -149,6 +152,12 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
   const nextOperations = activeOperations
     .filter((operation) => operation.id !== nextOperation?.id)
     .slice(0, 4)
+  // operatorul poate fi în echipajul principal sau doar pe transport / aprovizionare:
+  // îi arătăm utilajul lui și rolul, nu pe ale combinei
+  const { data: profile } = useProfile()
+  const userId = profile?.user_id
+  const myCrew = nextOperation ? crewOfOperator(nextOperation, userId) : null
+  const crewOf = (operation: FieldOperation) => crewOfOperator(operation, userId)
   const progress = getProgress(nextOperation)
   const nextTone = statusTone(nextOperation?.status ?? 'planned')
   const operatorName = displayName.trim() || 'Operator'
@@ -320,15 +329,26 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
                     label="Lucrare"
                     value={nextOperation.operation_type_name}
                   />
+                  {myCrew && myCrew.role !== 'main' && (
+                    <DetailItem
+                      icon={GroupsOutlined}
+                      label="Rolul tău"
+                      value={`${CREW_ROLE_LABELS[myCrew.role]} · lângă ${nextOperation.machine_name ?? 'echipajul principal'}`}
+                    />
+                  )}
                   <DetailItem
                     icon={PrecisionManufacturingOutlined}
                     label="Mașină"
-                    value={nextOperation.machine_name ?? 'Neatribuită'}
+                    value={
+                      (myCrew ? myCrew.machineName : nextOperation.machine_name) ?? 'Neatribuită'
+                    }
                   />
                   <DetailItem
                     icon={MapOutlined}
                     label="Echipament"
-                    value={nextOperation.implement_name ?? 'Neatribuit'}
+                    value={
+                      (myCrew ? myCrew.implementName : nextOperation.implement_name) ?? 'Neatribuit'
+                    }
                   />
                   <DetailItem
                     icon={AccessTimeOutlined}
@@ -406,6 +426,7 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
             {(todayOperations.length > 0 ? todayOperations : activeOperations.slice(0, 4)).map(
               (operation) => {
                 const tone = statusTone(operation.status)
+                const crew = crewOf(operation)
                 return (
                   <Stack
                     key={operation.id}
@@ -436,7 +457,9 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
                       </Typography>
                       <Typography sx={{ color: 'text.secondary', fontSize: '0.82rem' }} noWrap>
                         {operation.operation_type_name} ·{' '}
-                        {operation.machine_name ?? 'Mașină neatribuită'}
+                        {crew && crew.role !== 'main'
+                          ? `${CREW_ROLE_LABELS[crew.role]} · ${crew.machineName ?? 'fără utilaj'}`
+                          : (operation.machine_name ?? 'Mașină neatribuită')}
                       </Typography>
                     </Box>
                     <Chip
@@ -489,9 +512,7 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
                 <PendingActionsOutlined sx={{ color: '#fcd34d' }} />
                 <Typography>În lucru</Typography>
               </Stack>
-              <Typography sx={{ fontWeight: 900 }}>
-                {inProgressOperations.length}
-              </Typography>
+              <Typography sx={{ fontWeight: 900 }}>{inProgressOperations.length}</Typography>
             </Stack>
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Stack direction="row" spacing={1.2} sx={{ alignItems: 'center' }}>
