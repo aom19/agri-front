@@ -10,13 +10,14 @@ export type ResourceCategory =
   | 'harvest'
   | 'other'
 
-// Resursa are stocul ei: cantitatea se modifică doar prin mișcări de stoc.
+// Resursa are stocul ei: cantitatea și prețul mediu se modifică doar prin mișcări de stoc.
 export type Resource = {
   id: number
   name: string
   category: ResourceCategory
   /** Unitatea stocului: L, kg, t, m3, buc (resursele de recoltă iau unitatea culturii). */
   unit: string
+  /** Prețul mediu ponderat (lei / unitate), calculat din achiziții. */
   price_per_unit: number
   quantity: number
   minimum_quantity: number
@@ -25,19 +26,13 @@ export type Resource = {
   updated_at: string
 }
 
-// La editare cantitatea lipsește: corecțiile se fac prin mișcări de stoc.
+// Cantitatea și prețul lipsesc: stocul vine din mișcări, iar prețul mediu din achiziții.
 export type ResourcePayload = {
   name: string
   category: ResourceCategory
   unit: string
-  price_per_unit: number
   minimum_quantity: number
   notes: string | null
-}
-
-// La creare, cantitatea inițială se înregistrează ca ajustare de inventar.
-export type ResourceCreatePayload = ResourcePayload & {
-  quantity: number
 }
 
 /** Filtrul de listare aplicat în API (SQL): categoria resursei și text în nume/categorie/unitate. */
@@ -70,7 +65,7 @@ export const resourceApi = {
 
   getResourceById: (id: string) => api.get<Resource>(`/resources/${id}`).then((r) => r.data),
 
-  createResource: (payload: ResourceCreatePayload) =>
+  createResource: (payload: ResourcePayload) =>
     api.post<Resource>('/resources', payload).then((r) => r.data),
 
   updateResource: (id: string, payload: ResourcePayload) =>

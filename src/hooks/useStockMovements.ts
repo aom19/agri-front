@@ -20,15 +20,31 @@ export function useStockMovements(filter: StockMovementFilter, enabled = true) {
   })
 }
 
-export function useCreateStockMovement() {
+function useInvalidateStock() {
   const queryClient = useQueryClient()
+  return () => {
+    queryClient.invalidateQueries({ queryKey: STOCK_MOVEMENTS_KEY })
+    queryClient.invalidateQueries({ queryKey: ['resources'] })
+    queryClient.invalidateQueries({ queryKey: ['reports'] })
+  }
+}
+
+export function useCreateStockMovement() {
+  const invalidate = useInvalidateStock()
 
   return useMutation({
     mutationFn: (payload: StockMovementPayload) => stockMovementsApi.create(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: STOCK_MOVEMENTS_KEY })
-      queryClient.invalidateQueries({ queryKey: ['resources'] })
-      queryClient.invalidateQueries({ queryKey: ['reports'] })
-    },
+    onSuccess: invalidate,
+  })
+}
+
+/** Anulează o achiziție sau o vânzare (mișcare inversă). */
+export function useReverseStockMovement() {
+  const invalidate = useInvalidateStock()
+
+  return useMutation({
+    mutationFn: ({ id, notes }: { id: number; notes?: string }) =>
+      stockMovementsApi.reverse(id, notes),
+    onSuccess: invalidate,
   })
 }

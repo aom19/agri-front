@@ -1,10 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  resourceApi,
-  type ResourceCreatePayload,
-  type ResourceListFilter,
-  type ResourcePayload,
-} from '../api/resource.api'
+import { resourceApi, type ResourceListFilter, type ResourcePayload } from '../api/resource.api'
 import { useAuthStore } from '../store/auth.store'
 
 export const RESOURCES_KEY = ['resources']
@@ -26,6 +21,19 @@ export function useResources(filter: ResourceListFilter = {}) {
   })
 }
 
+/** O resursă după id (ex. una nou creată, care nu e pe pagina curentă). */
+export function useResource(id: number | null, enabled = true) {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...RESOURCES_KEY, 'detail', id],
+    queryFn: () => resourceApi.getResourceById(String(id)),
+    enabled: enabled && id != null && initialized && !!accessToken,
+    staleTime: 30 * 1000,
+  })
+}
+
 /** Numărul de resurse pe categorie, pentru butoanele de filtrare. */
 export function useResourceCategoryCounts() {
   const initialized = useAuthStore((s) => s.initialized)
@@ -43,7 +51,7 @@ export function useCreateResource() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: ResourceCreatePayload) => resourceApi.createResource(payload),
+    mutationFn: (payload: ResourcePayload) => resourceApi.createResource(payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: RESOURCES_KEY }),
   })
 }

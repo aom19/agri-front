@@ -72,18 +72,8 @@ export const resourceFormSchema = z.object({
   name: z.string().trim().min(1, 'Numele resursei este obligatoriu.'),
   category: z.enum(resourceCategoryValues, { message: 'Alege categoria resursei.' }),
   unit: z.enum(resourceUnitValues, { message: 'Alege unitatea.' }),
-  pricePerUnit: z
-    .string()
-    .trim()
-    .min(1, 'Prețul per unitate este obligatoriu.')
-    .refine((value) => !Number.isNaN(Number(value)), {
-      message: 'Prețul per unitate trebuie să fie numeric.',
-    })
-    .refine((value) => Number(value) >= 0, {
-      message: 'Prețul per unitate trebuie să fie >= 0.',
-    }),
-  // Cantitatea se trimite doar la creare, ca stoc inițial; apoi se schimbă prin mișcări.
-  quantity: nonNegativeNumber('Cantitatea'),
+  // Cantitatea și prețul nu sunt pe formular: stocul vine din mișcări, iar prețul mediu se
+  // calculează din achiziții (T50).
   minimumQuantity: nonNegativeNumber('Cantitatea minimă'),
   notes: z.string().trim(),
 })
