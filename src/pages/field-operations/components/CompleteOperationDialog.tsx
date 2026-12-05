@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { CloseOutlined, TaskAltOutlined } from '@mui/icons-material'
 import {
   Alert,
+  Box,
   Button,
   Checkbox,
   Chip,
@@ -31,6 +32,7 @@ import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 import { defaultFuelResourceId, formatQuantity, toNumber } from '../completion.helpers'
+import { CREW_ROLE_LABELS } from '../crews'
 
 type CompleteOperationDialogProps = {
   open: boolean
@@ -71,6 +73,9 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
   const [notes, setNotes] = useState('')
   const [consume, setConsume] = useState(true)
   const [overrides, setOverrides] = useState<Record<number, string>>({})
+  // orele utilajelor de sprijin, pe id-ul echipajului; gol = orele lucrării
+  const [crewHours, setCrewHours] = useState<Record<number, string>>({})
+  const crewsWithMachine = (operation.support_crews ?? []).filter((crew) => crew.machine_id)
   const [error, setError] = useState<string | null>(null)
 
   const areaValue = toNumber(area)
@@ -119,6 +124,16 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
       setError('Orele de mașină trebuie să fie un număr pozitiv.')
       return
     }
+    const crewHoursPayload: { crew_id: number; machine_hours: number }[] = []
+    for (const [crewId, value] of Object.entries(crewHours)) {
+      if (value.trim() === '') continue
+      const crewValue = toNumber(value)
+      if (crewValue == null || crewValue < 0) {
+        setError('Orele utilajelor de sprijin trebuie să fie numere pozitive.')
+        return
+      }
+      crewHoursPayload.push({ crew_id: Number(crewId), machine_hours: crewValue })
+    }
     const resources: FieldOperationResourceUsage[] = []
     if (consume) {
       for (const [resourceId, value] of Object.entries(overrides)) {
@@ -143,6 +158,7 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
           notes,
           resources,
           consume_from_template: consume,
+          ...(crewHoursPayload.length > 0 ? { crew_hours: crewHoursPayload } : {}),
         },
       },
       {
@@ -204,6 +220,40 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
               helperText={operation.machine_id ? 'Se adaugă la orele mașinii' : undefined}
             />
           </Stack>
+          {crewsWithMachine.length > 0 && (
+            <Stack spacing={1} component="section" aria-label="Orele echipajelor de sprijin">
+              <Typography sx={{ fontWeight: 800, fontSize: '0.9rem' }}>
+                Orele utilajelor de sprijin
+              </Typography>
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem', mt: '0 !important' }}>
+                Implicit au orele lucrării. Completează doar dacă un utilaj a lucrat mai puțin sau
+                mai mult.
+              </Typography>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gap: 1.5,
+                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                }}
+              >
+                {crewsWithMachine.map((crew) => (
+                  <TextField
+                    key={crew.id}
+                    label={`Ore ${crew.machine_name ?? 'utilaj'}`}
+                    value={crewHours[crew.id] ?? ''}
+                    onChange={(event) =>
+                      setCrewHours((current) => ({ ...current, [crew.id]: event.target.value }))
+                    }
+                    placeholder={hours.trim() !== '' ? hours : undefined}
+                    size="small"
+                    fullWidth
+                    slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+                    helperText={`${CREW_ROLE_LABELS[crew.role]}${crew.operator_name ? ` · ${crew.operator_name}` : ''}`}
+                  />
+                ))}
+              </Box>
+            </Stack>
+          )}
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             <TextField
               label={`Combustibil consumat (${fuelResourceUnit})`}

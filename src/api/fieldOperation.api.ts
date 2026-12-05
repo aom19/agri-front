@@ -8,6 +8,35 @@ export type FieldOperationStatus = (typeof FIELD_OPERATION_STATUSES)[number]
 
 export type ConflictResource = 'operator' | 'machine' | 'implement'
 
+/** Rolul unui echipaj de sprijin: duce recolta de pe teren sau aduce materialele pe teren. */
+export const SUPPORT_CREW_ROLES = ['transport', 'supply'] as const
+export type SupportCrewRole = (typeof SUPPORT_CREW_ROLES)[number]
+
+/** Un echipaj de sprijin al lucrării, cu numele și starea resurselor lui. */
+export type FieldOperationCrew = {
+  id: number
+  role: SupportCrewRole
+  machine_id?: number | null
+  machine_name?: string | null
+  machine_status?: string | null
+  implement_id?: number | null
+  implement_name?: string | null
+  implement_status?: string | null
+  operator_id?: number | null
+  operator_name?: string | null
+  /** Orele utilajului corectate la finalizare; lipsă = orele lucrării. */
+  machine_hours?: number | null
+}
+
+/** Echipajul de sprijin trimis la salvare; cu id-ul unui echipaj existent își păstrează orele. */
+export type SupportCrewPayload = {
+  id?: number
+  role: SupportCrewRole
+  machine_id?: number | null
+  implement_id?: number | null
+  operator_id?: number | null
+}
+
 /** Altă lucrare planificată sau în lucru care ține ocupată, în același interval, o resursă a lucrării. */
 export type FieldOperationConflict = {
   operation_id: number
@@ -17,13 +46,16 @@ export type FieldOperationConflict = {
   start_at: string
   end_at: string
   resources: ConflictResource[]
+  /** Resursele comune, cu nume: operatorul Ion Pop, mașina JD 6R. */
+  shared?: { kind: ConflictResource; name: string }[]
 }
 
+/** Resursele tuturor echipajelor, ca liste separate prin virgulă („4,7”). */
 export type FieldOperationConflictParams = {
   exclude_id?: number
-  operator_id?: number
-  machine_id?: number
-  implement_id?: number
+  operator_id?: string
+  machine_id?: string
+  implement_id?: string
   planned_start_at: string
   planned_end_at?: string
 }
@@ -46,6 +78,8 @@ export type FieldOperation = {
   implement_status?: string | null
   operator_id?: number | null
   operator_name?: string | null
+  /** Echipajele de sprijin (transport, aprovizionare); machine_*, implement_*, operator_* sunt ale echipajului principal. */
+  support_crews?: FieldOperationCrew[]
   planned_start_at?: string | null
   planned_end_at?: string | null
   area_planned_ha?: number | null
@@ -83,6 +117,8 @@ export type FieldOperationCompletionPayload = {
   /** Cu consume_from_template, corectează consumul calculat din normele șablonului. */
   resources?: FieldOperationResourceUsage[]
   consume_from_template?: boolean
+  /** Orele utilajelor din echipajele de sprijin, când diferă de ale lucrării. */
+  crew_hours?: { crew_id: number; machine_hours: number }[]
 }
 
 export type ConsumptionEstimateItem = {
@@ -128,6 +164,8 @@ export type FieldOperationPayload = {
   machine_id?: number | null
   implement_id?: number | null
   operator_id?: number | null
+  /** Lipsă: echipajele de sprijin rămân neschimbate; [] le șterge. */
+  support_crews?: SupportCrewPayload[]
   planned_start_at?: string | null
   planned_end_at?: string | null
   area_planned_ha?: number | null

@@ -17,6 +17,12 @@ export function conflictResourcesLabel(resources: ConflictResource[]) {
   return resources.map((r) => RESOURCE_LABELS[r]).join(' și ')
 }
 
+/** Resursele comune, cu nume când le avem: „operatorul Ion Pop și mașina JD 6R”. */
+export function conflictSharedLabel(conflict: FieldOperationConflict) {
+  if (!conflict.shared?.length) return conflictResourcesLabel(conflict.resources)
+  return conflict.shared.map((item) => `${RESOURCE_LABELS[item.kind]} ${item.name}`).join(' și ')
+}
+
 /** Intervalul ocupat de cealaltă lucrare: „20.10.2026 08:00 – 12:00”. */
 export function conflictInterval(conflict: FieldOperationConflict) {
   const sameDay =
@@ -28,12 +34,21 @@ export function conflictInterval(conflict: FieldOperationConflict) {
 /** „#12 Pregătire sol – Tarla Mare (în lucru), 20.10.2026 08:00 – 12:00: operatorul și mașina” */
 export function describeConflict(conflict: FieldOperationConflict) {
   const status = conflict.status === 'in_progress' ? ' (în lucru)' : ''
-  return `#${conflict.operation_id} ${conflict.operation_type_name} – ${conflict.field_name}${status}, ${conflictInterval(conflict)}: ${conflictResourcesLabel(conflict.resources)}`
+  return `#${conflict.operation_id} ${conflict.operation_type_name} – ${conflict.field_name}${status}, ${conflictInterval(conflict)}: ${conflictSharedLabel(conflict)}`
+}
+
+/** Valorile alese în toate echipajele, fără goluri și fără dubluri, separate prin virgulă. */
+function crewValues(
+  state: FieldOperationFormState,
+  key: 'operator_id' | 'machine_id' | 'implement_id'
+) {
+  const values = [state[key], ...state.support_crews.map((crew) => crew[key])].filter(Boolean)
+  return [...new Set(values)].join(',')
 }
 
 /**
- * Parametrii verificării din formular; null când nu e nimic de verificat (fără dată de început,
- * fără resurse sau lucrare închisă).
+ * Parametrii verificării din formular, cu resursele tuturor echipajelor; null când nu e nimic de
+ * verificat (fără dată de început, fără resurse sau lucrare închisă).
  */
 export function conflictParamsFromForm(
   state: FieldOperationFormState,
@@ -41,14 +56,17 @@ export function conflictParamsFromForm(
 ): FieldOperationConflictParams | null {
   if (state.status !== 'planned' && state.status !== 'in_progress') return null
   const start = toIsoOrNull(state.planned_start_at)
-  if (!start || (!state.operator_id && !state.machine_id && !state.implement_id)) return null
+  const operators = crewValues(state, 'operator_id')
+  const machines = crewValues(state, 'machine_id')
+  const implementsIds = crewValues(state, 'implement_id')
+  if (!start || (!operators && !machines && !implementsIds)) return null
   const end = toIsoOrNull(state.planned_end_at)
   return {
     planned_start_at: start,
     ...(end ? { planned_end_at: end } : {}),
     ...(operationId ? { exclude_id: operationId } : {}),
-    ...(state.operator_id ? { operator_id: Number(state.operator_id) } : {}),
-    ...(state.machine_id ? { machine_id: Number(state.machine_id) } : {}),
-    ...(state.implement_id ? { implement_id: Number(state.implement_id) } : {}),
+    ...(operators ? { operator_id: operators } : {}),
+    ...(machines ? { machine_id: machines } : {}),
+    ...(implementsIds ? { implement_id: implementsIds } : {}),
   }
 }

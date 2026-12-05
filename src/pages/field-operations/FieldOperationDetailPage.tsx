@@ -10,6 +10,7 @@ import {
   EngineeringOutlined,
   EventOutlined,
   GrassOutlined,
+  GroupsOutlined,
   Inventory2Outlined,
   NotesOutlined,
   PlayArrowOutlined,
@@ -43,7 +44,9 @@ import { FieldMapModal } from '../fields/components'
 import CompleteOperationDialog from './components/CompleteOperationDialog'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
 import OperationConflictChip from './components/OperationConflictChip'
-import { conflictResourcesLabel } from './conflict.helpers'
+import { conflictSharedLabel } from './conflict.helpers'
+import { CREW_ROLE_LABELS, crewOfOperator, operationCrews, type CrewView } from './crews'
+import { useProfile } from '../../hooks/useProfile'
 
 function formatMinutes(minutes: number | null | undefined) {
   if (minutes == null || minutes <= 0) return '-'
@@ -218,6 +221,53 @@ function InfoTile({
   )
 }
 
+/** Un rând din lista echipajelor: rolul, utilajul cu echipamentul și operatorul. */
+function CrewRow({ crew }: { crew: CrewView }) {
+  const assets = [crew.machineName, crew.implementName].filter(Boolean).join(' + ')
+  const issues = [
+    getResourceIssue('Utilaj', crew.machineStatus),
+    getResourceIssue('Echipament', crew.implementStatus),
+  ].filter((issue): issue is ResourceIssue => Boolean(issue))
+  return (
+    <Stack
+      direction={{ xs: 'column', sm: 'row' }}
+      spacing={{ xs: 0.5, sm: 1.5 }}
+      sx={{
+        p: 1.25,
+        borderRadius: '14px',
+        bgcolor: crew.role === 'main' ? '#eef7f1' : '#f5f8f5',
+        alignItems: { xs: 'flex-start', sm: 'center' },
+      }}
+    >
+      <Chip
+        size="small"
+        label={CREW_ROLE_LABELS[crew.role]}
+        color={crew.role === 'main' ? 'success' : 'default'}
+        sx={{ fontWeight: 800, minWidth: 104 }}
+      />
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: '0.9rem' }}>
+          {assets || 'Fără utilaj'}
+        </Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+          {crew.operatorName ?? 'Operator neatribuit'}
+        </Typography>
+      </Box>
+      {issues.map((issue) => {
+        const issueTone = assetStatusTone(issue.status)
+        return (
+          <Chip
+            key={issue.resource}
+            size="small"
+            label={`${issue.resource}: ${issue.statusLabel}`}
+            sx={{ bgcolor: issueTone.bg, color: issueTone.color, fontWeight: 800 }}
+          />
+        )
+      })}
+    </Stack>
+  )
+}
+
 export default function FieldOperationDetailPage() {
   const params = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -247,15 +297,26 @@ export default function FieldOperationDetailPage() {
   )
   const machineIssue = getResourceIssue('Mașină', operation?.machine_status)
   const implementIssue = getResourceIssue('Echipament', operation?.implement_status)
-  const resourceIssues = [machineIssue, implementIssue].filter((issue): issue is ResourceIssue =>
-    Boolean(issue)
+  // utilajele de sprijin pornesc odată cu lucrarea, deci și ele trebuie să fie active
+  const supportIssues = (operation?.support_crews ?? []).flatMap((crew) => [
+    getResourceIssue(`Utilaj ${crew.machine_name ?? ''}`.trim(), crew.machine_status),
+    getResourceIssue(`Echipament ${crew.implement_name ?? ''}`.trim(), crew.implement_status),
+  ])
+  const resourceIssues = [machineIssue, implementIssue, ...supportIssues].filter(
+    (issue): issue is ResourceIssue => Boolean(issue)
   )
+  const { data: profile } = useProfile()
+  const userId = profile?.user_id
+  const crews = operation ? operationCrews(operation) : []
+  const myCrew = operation ? crewOfOperator(operation, userId) : null
+  // operatorul unui echipaj de sprijin vede lucrarea, dar n-o pornește și n-o finalizează
+  const supportOnly = myCrew != null && myCrew.role !== 'main'
   // o lucrare în lucru care folosește aceleași resurse blochează pornirea (API-ul o refuză cu 409)
   const busyConflicts = (operation?.conflicts ?? []).filter((c) => c.status === 'in_progress')
   const startBlocked = resourceIssues.length > 0 || busyConflicts.length > 0
   const operationPlanned = operation?.status === 'planned'
   const operationStarted = operation?.status === 'in_progress'
-  const showActions = (operationPlanned || operationStarted) && canExecute
+  const showActions = (operationPlanned || operationStarted) && canExecute && !supportOnly
 
   const openResourceDialog = (resource: ResourceDialogData) => {
     setSelectedResource(resource)
@@ -547,6 +608,31 @@ export default function FieldOperationDetailPage() {
             />
           </Box>
 
+          {crews.length > 1 && (
+            <Paper
+              aria-label="Echipaje"
+              sx={{
+                p: 2.5,
+                mb: 2.5,
+                borderRadius: '24px',
+                boxShadow: 'none',
+                border: '1px solid rgba(24,63,45,0.08)',
+              }}
+            >
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', mb: 1.5 }}>
+                <GroupsOutlined color="primary" />
+                <Typography sx={{ fontWeight: 900, fontSize: '1.1rem' }}>
+                  Echipaje ({crews.length})
+                </Typography>
+              </Stack>
+              <Stack spacing={1}>
+                {crews.map((crew) => (
+                  <CrewRow key={crew.key} crew={crew} />
+                ))}
+              </Stack>
+            </Paper>
+          )}
+
           <Paper
             sx={{
               p: 2.5,
@@ -650,6 +736,29 @@ export default function FieldOperationDetailPage() {
             </Paper>
           )}
 
+          {supportOnly && myCrew && (operationPlanned || operationStarted) && (
+            <Paper
+              role="note"
+              sx={{
+                p: 2.5,
+                mb: 2.5,
+                borderRadius: '24px',
+                boxShadow: 'none',
+                border: '1px solid #bae6fd',
+                bgcolor: '#f0f9ff',
+              }}
+            >
+              <Typography sx={{ fontWeight: 900 }}>
+                Ești în echipajul de {CREW_ROLE_LABELS[myCrew.role].toLowerCase()}
+                {myCrew.machineName ? `, cu ${myCrew.machineName}` : ''}.
+              </Typography>
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem', mt: 0.5 }}>
+                Lucrarea o pornește și o finalizează{' '}
+                {operation.operator_name ?? 'echipajul principal'} sau managerul.
+              </Typography>
+            </Paper>
+          )}
+
           {showActions && (
             <Paper
               sx={{
@@ -692,7 +801,7 @@ export default function FieldOperationDetailPage() {
                       <Typography key={conflict.operation_id} sx={{ fontSize: '0.82rem' }}>
                         Lucrarea #{conflict.operation_id} ({conflict.operation_type_name} –{' '}
                         {conflict.field_name}) e în lucru și folosește{' '}
-                        {conflictResourcesLabel(conflict.resources)}. Finalizeaz-o întâi.
+                        {conflictSharedLabel(conflict)}. Finalizeaz-o întâi.
                       </Typography>
                     ))}
                   </Box>
