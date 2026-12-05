@@ -29,7 +29,7 @@ import {
   type FieldOperationsFilterState,
 } from './filters'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
-import { isOperationType } from '../../schemas/operation.schema'
+import { operationFilterParams } from '../../schemas/operation.schema'
 import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
 import TablePaginationBar from '../../components/TablePaginationBar'
@@ -72,7 +72,7 @@ export default function FieldOperationsPage() {
     () => ({
       q: debouncedQ || undefined,
       status: status || undefined,
-      operation_type: isOperationType(operationType) ? operationType : undefined,
+      ...operationFilterParams(operationType),
       field_id: fieldId || undefined,
       machine_id: Number(machineId) || undefined,
       operator_id: Number(operatorId) || undefined,

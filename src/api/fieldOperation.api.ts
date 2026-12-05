@@ -1,6 +1,6 @@
 import { api } from './axios'
 import type { GeoJSONPolygon } from './fields.api'
-import type { OperationTypeValue } from '../schemas/operation.schema'
+import type { OperationGroupValue, OperationTypeValue } from '../schemas/operation.schema'
 import { listParams, type PageParams, type Paginated } from './pagination'
 
 export const FIELD_OPERATION_STATUSES = ['planned', 'in_progress', 'completed', 'canceled'] as const
@@ -152,6 +152,8 @@ export type FieldOperationsFilter = {
   status?: FieldOperationStatus | string
   field_id?: string
   operation_type?: OperationTypeValue
+  /** Toate lucrările unei grupe. */
+  operation_group?: OperationGroupValue
   machine_id?: number
   operator_id?: number
   /** Începutul planificat în [planned_from, planned_to), ISO 8601. */

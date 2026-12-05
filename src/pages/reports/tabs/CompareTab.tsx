@@ -44,6 +44,7 @@ import {
   formatInt,
   granularityLabel,
 } from '../reportUtils'
+import { sumByOperationGroup } from '../operationGroups'
 
 type CompareTabProps = {
   filters: ReportFilters
@@ -338,11 +339,15 @@ function CompareResult({
 }) {
   const rows = METRIC_ROWS.filter((row) => !row.kinds || row.kinds.includes(data.kind))
 
-  const typeNames = Array.from(
-    new Set([...data.a.by_type, ...data.b.by_type].map((t) => t.operation_type_name))
+  // pe grupe de lucrări, în ordinea dintr-un sezon
+  const groupsA = sumByOperationGroup(data.a.by_type)
+  const groupsB = sumByOperationGroup(data.b.by_type)
+  const typeNames = sumByOperationGroup([...data.a.by_type, ...data.b.by_type]).map(
+    (group) => group.operation_group_name
   )
   const typeCount = (side: ReportCompareSide, name: string) =>
-    side.by_type.find((t) => t.operation_type_name === name)?.total ?? 0
+    (side === data.a ? groupsA : groupsB).find((group) => group.operation_group_name === name)
+      ?.total ?? 0
 
   const cropNames = Array.from(
     new Set([...(data.a.by_crop ?? []), ...(data.b.by_crop ?? [])].map((c) => c.crop_name))
@@ -401,7 +406,7 @@ function CompareResult({
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, lg: data.kind === 'seasons' ? 6 : 5 }}>
           <ChartCard
-            title="Lucrări pe tip de operațiune"
+            title="Lucrări pe grupe"
             subtitle="Număr de lucrări, unul lângă altul"
             isEmpty={typeNames.length === 0}
           >

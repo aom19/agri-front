@@ -1,13 +1,15 @@
 import { api } from './axios'
 import type { GeoJSONPolygon } from './fields.api'
 import type { FieldCrop, Season } from './crops.api'
-import type { OperationTypeValue } from '../schemas/operation.schema'
+import type { OperationGroupValue, OperationTypeValue } from '../schemas/operation.schema'
 
 export type ReportFilters = {
   from?: string
   to?: string
   field_id?: string
   operation_type?: OperationTypeValue
+  /** Toate lucrările unei grupe (de ex. Recoltare = recoltat, cosit, greblat, balotat). */
+  operation_group?: OperationGroupValue
   machine_id?: number
   operator_id?: number
 }
@@ -76,7 +78,10 @@ export type ReportTimeBucket = {
 export type ReportNamedCount = { key: string; count: number }
 export type ReportNamedValue = { key: string; value: number }
 
+/** Un rând din raportul pe lucrări: o lucrare, cu grupa ei. */
 export type ReportOperationTypeStat = {
+  operation_group: OperationGroupValue
+  operation_group_name: string
   operation_type: OperationTypeValue
   operation_type_name: string
   total: number

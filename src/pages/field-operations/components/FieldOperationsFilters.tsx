@@ -26,7 +26,8 @@ import { useFields } from '../../../hooks/useFields'
 import { useMachines } from '../../../hooks/useMachines'
 import { useOperators } from '../../../hooks/useOperators'
 import { useHasPermission } from '../../../hooks/usePermissions'
-import { operationTypeOptions } from '../../../schemas/operation.schema'
+import { operationFilterLabel } from '../../../schemas/operation.schema'
+import { operationFilterMenuItems } from '../../../components/operationTypeMenuItems'
 import { formatIsoDay } from '../../../utils/dateFormat'
 import type { FieldOperationsFilterState } from '../filters'
 
@@ -123,13 +124,17 @@ function MoreFilters({ value, onChange }: Pick<Props, 'value' | 'onChange'>) {
 
   return (
     <Stack spacing={2}>
-      <SelectField
+      <TextField
+        select
+        fullWidth
+        size="small"
         label="Tip operațiune"
-        allLabel="Toate tipurile"
-        value={value.operationType}
-        onChange={(operationType) => onChange({ operationType })}
-        options={operationTypeOptions.map((t) => ({ value: t.value, label: t.label }))}
-      />
+        value={operationFilterLabel(value.operationType) ? value.operationType : ''}
+        onChange={(e) => onChange({ operationType: e.target.value })}
+      >
+        <MenuItem value="">Toate tipurile</MenuItem>
+        {operationFilterMenuItems()}
+      </TextField>
       {canSeeFields && (
         <FieldOptions
           render={(options) => (
@@ -222,7 +227,7 @@ function EntityChip({
 function ActiveFilterChips({ value, onChange, onReset }: Props) {
   const { canSeeFields, canSeeMachines, canSeeOperators } = useEntityOptions()
   const year = selectedYear(value.from, value.to)
-  const typeLabel = operationTypeOptions.find((t) => t.value === value.operationType)?.label
+  const typeLabel = operationFilterLabel(value.operationType)
   const chips: ReactNode[] = []
 
   if (value.q) {

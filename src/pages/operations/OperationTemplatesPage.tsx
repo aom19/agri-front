@@ -50,8 +50,9 @@ import { useResources } from '../../hooks/useResources'
 import { useCrops } from '../../hooks/useCrops'
 import {
   operationTemplateFormSchema,
+  operationGroupLabel,
+  operationTypeGroup,
   operationTypeLabel,
-  operationTypeOptions,
   type OperationTemplateFormErrors,
   type OperationTemplateFormValues,
   type OperationTypeValue,
@@ -63,6 +64,7 @@ import { usePagination } from '../../hooks/usePagination'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import TablePaginationBar from '../../components/TablePaginationBar'
 import ResponsiveTable from '../../components/ResponsiveTable'
+import { operationTypeMenuItems } from '../../components/operationTypeMenuItems'
 
 type FormMode = 'create' | 'edit' | 'view'
 
@@ -364,7 +366,17 @@ export default function OperationTemplatesPage() {
                 {filtered.map((item) => (
                   <TableRow key={item.id} hover>
                     <TableCell>{item.name}</TableCell>
-                    <TableCell>{operationTypeLabel(item.operation_type) || '—'}</TableCell>
+                    <TableCell>
+                      {operationTypeLabel(item.operation_type) || '—'}
+                      {operationTypeGroup(item.operation_type) && (
+                        <Typography
+                          component="div"
+                          sx={{ fontSize: '0.75rem', color: 'text.secondary' }}
+                        >
+                          {operationGroupLabel(operationTypeGroup(item.operation_type))}
+                        </Typography>
+                      )}
+                    </TableCell>
                     <TableCell>{item.unit}</TableCell>
                     <TableCell>
                       {item.crop_name ? (
@@ -479,11 +491,7 @@ export default function OperationTemplatesPage() {
                   }
                   disabled={submitting || isView}
                 >
-                  {operationTypeOptions.map((ot) => (
-                    <MenuItem key={ot.value} value={ot.value}>
-                      {ot.label}
-                    </MenuItem>
-                  ))}
+                  {operationTypeMenuItems()}
                 </Select>
                 {formErrors.operationType && (
                   <FormHelperText>{formErrors.operationType}</FormHelperText>
