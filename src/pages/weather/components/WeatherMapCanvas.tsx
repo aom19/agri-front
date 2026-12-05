@@ -2,7 +2,8 @@ import { Box, CircularProgress } from '@mui/material'
 import { MapContainer, TileLayer } from 'react-leaflet'
 import type { LatLngBoundsExpression } from 'leaflet'
 import type { CurrentWeather } from '../../../api/weather.api'
-import { DEFAULT_CENTER, RADAR_ZOOM } from '../constants/weather.constants'
+import { RADAR_ZOOM } from '../constants/weather.constants'
+import { useMapDefaults } from '../../../hooks/useFarmSettings'
 import { WeatherFieldsLayer } from './WeatherFieldsLayer'
 import { LayerLegend, RadarLegend } from './WeatherLegends'
 import { MapBoundsSetter, RadarZoomLock } from './WeatherMapControllers'
@@ -27,6 +28,7 @@ export function WeatherMapCanvas({
   radarEnabled,
   rainViewerTileUrl,
 }: WeatherMapCanvasProps) {
+  const mapDefaults = useMapDefaults()
   return (
     <Box
       sx={{
@@ -53,7 +55,7 @@ export function WeatherMapCanvas({
           <CircularProgress />
         </Box>
       )}
-      <MapContainer center={DEFAULT_CENTER} zoom={12} style={{ height: '100%', width: '100%' }}>
+      <MapContainer center={mapDefaults.center} zoom={12} style={{ height: '100%', width: '100%' }}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

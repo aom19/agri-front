@@ -33,6 +33,7 @@ const RolesPage = lazy(() => import('../../pages/admin/roles/RolesPage'))
 const PermissionsPage = lazy(() => import('../../pages/admin/permissions/PermissionsPage'))
 const NotificationsPage = lazy(() => import('../../pages/notifications/NotificationsPage'))
 const AuditLogPage = lazy(() => import('../../pages/admin/audit/AuditLogPage'))
+const FarmSettingsPage = lazy(() => import('../../pages/farm-settings/FarmSettingsPage'))
 const ReportsPage = lazy(() => import('../../pages/reports/ReportsPage'))
 const MyReportsPage = lazy(() => import('../../pages/my-reports/MyReportsPage'))
 const FieldCropsPage = lazy(() => import('../../pages/crops/FieldCropsPage'))
@@ -294,6 +295,16 @@ const PrivateRoutes = () => {
             <RequirePermission permission="notifications:read">
               <Suspense fallback={<PageLoader />}>
                 <NotificationsPage />
+              </Suspense>
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/farm-settings"
+          element={
+            <RequirePermission permission="settings:write">
+              <Suspense fallback={<PageLoader />}>
+                <FarmSettingsPage />
               </Suspense>
             </RequirePermission>
           }

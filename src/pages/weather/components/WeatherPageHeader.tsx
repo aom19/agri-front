@@ -18,8 +18,8 @@ export function WeatherPageHeader({ weather }: { weather?: CurrentWeather }) {
           </Typography>
         </Stack>
         <Typography sx={{ color: 'text.secondary', maxWidth: 720 }}>
-          Terenurile tale sunt afișate peste harta OpenStreetMap, cu vremea curentă pentru zona
-          Cantemir și strat radar gratuit RainViewer.
+          Terenurile tale sunt afișate peste harta OpenStreetMap, cu vremea curentă pentru locația
+          fermei (din Setări fermă) și strat radar gratuit RainViewer.
         </Typography>
       </Box>
 

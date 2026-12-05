@@ -40,6 +40,7 @@ import { useLogout } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { usePermissions } from '../hooks/usePermissions'
 import { useCurrentWeather } from '../hooks/useWeather'
+import { useFarmSettings } from '../hooks/useFarmSettings'
 import {
   useNotificationCount,
   useNotifications,
@@ -184,6 +185,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   // Explicit open/closed state per group; groups never toggled fall back to "open if active".
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const { data: weather } = useCurrentWeather()
+  const { data: farmSettings } = useFarmSettings()
 
   const permSet = useMemo(() => new Set(permissions?.map((p) => p.name) ?? []), [permissions])
   const isMenuLoading = Boolean(accessToken) && permissionsPending
@@ -202,6 +204,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       {/* Logo */}
       <Box sx={{ px: 2.5, py: 3 }}>
         <AppLogo color="white" />
+        {farmSettings?.farm_name && (
+          <Typography sx={{ color: '#a8bdb4', fontSize: '0.75rem', mt: 0.75 }} noWrap>
+            {farmSettings.farm_name}
+          </Typography>
+        )}
       </Box>
 
       <Divider sx={{ borderColor: 'rgba(255,255,255,0.08)', mx: 2 }} />
@@ -319,7 +326,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <Typography sx={{ color: '#a8bdb4', fontSize: '0.7rem' }} noWrap>
             {weather
               ? `${weatherIconSymbols[weather.icon]} ${weather.location} ${weather.temperature_c}°C • ${weather.condition}`
-              : 'Cantemir • Meteo indisponibil'}
+              : `${farmSettings?.weather.name ?? 'Meteo'} • Meteo indisponibil`}
           </Typography>
         </Box>
       </Box>

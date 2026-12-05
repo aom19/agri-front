@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { Box, Grid, Stack, Typography } from '@mui/material'
 import { BarChart } from '@mui/x-charts/BarChart'
-import { latLngBounds, type LatLngBoundsExpression, type LatLngTuple } from 'leaflet'
+import { latLngBounds, type LatLngBoundsExpression } from 'leaflet'
 import { MapContainer, Polygon, TileLayer, Tooltip as LeafletTooltip, useMap } from 'react-leaflet'
 import type { ReportFieldRow, ReportFilters } from '../../../api/reports.api'
 import { useReportFields } from '../../../hooks/useReports'
@@ -21,12 +21,11 @@ import {
   geoJSONToPoints,
   sequentialColor,
 } from '../reportUtils'
+import { useMapDefaults } from '../../../hooks/useFarmSettings'
 
 type FieldsTabProps = {
   filters: ReportFilters
 }
-
-const DEFAULT_CENTER: LatLngTuple = [46.05, 28.2]
 
 function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
   const map = useMap()
@@ -80,6 +79,7 @@ const columns: ReportColumn<ReportFieldRow>[] = [
 ]
 
 export default function FieldsTab({ filters }: FieldsTabProps) {
+  const mapDefaults = useMapDefaults()
   const { data, isPending, isError, refetch } = useReportFields(filters)
 
   const polygons = useMemo(() => {
@@ -143,7 +143,7 @@ export default function FieldsTab({ filters }: FieldsTabProps) {
           >
             <Box sx={{ height: 400, borderRadius: '12px', overflow: 'hidden' }}>
               <MapContainer
-                center={DEFAULT_CENTER}
+                center={mapDefaults.center}
                 zoom={11}
                 scrollWheelZoom={false}
                 style={{ height: '100%', width: '100%' }}

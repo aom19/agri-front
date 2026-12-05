@@ -12,8 +12,7 @@ import {
 } from '@mui/material'
 import { MapContainer, Polygon, Polyline, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import type { LatLngTuple } from 'leaflet'
-
-const DEFAULT_CENTER: LatLngTuple = [46.2297953, 28.3231304]
+import { useMapDefaults } from '../../../hooks/useFarmSettings'
 
 export type EditableField = {
   id: string | null
@@ -81,6 +80,8 @@ export default function FieldFormModal({
   onClearPolygon,
 }: FieldFormModalProps) {
   const isViewMode = mode === 'view'
+  // terenul nou se desenează pornind de la centrul fermei (Setări fermă)
+  const mapDefaults = useMapDefaults()
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
@@ -132,8 +133,8 @@ export default function FieldFormModal({
             }}
           >
             <MapContainer
-              center={DEFAULT_CENTER}
-              zoom={13}
+              center={mapDefaults.center}
+              zoom={mapDefaults.zoom}
               style={{ height: '100%', width: '100%' }}
             >
               <TileLayer
