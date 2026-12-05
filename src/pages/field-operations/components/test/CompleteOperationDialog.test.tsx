@@ -75,7 +75,6 @@ describe('CompleteOperationDialog', { timeout: 20000 }, () => {
       area_completed_ha: 10,
       fuel_used_l: null,
       fuel_resource_id: null,
-      machine_hours: null,
       notes: '',
       resources: [],
       consume_from_template: true,
@@ -142,6 +141,7 @@ describe('CompleteOperationDialog', { timeout: 20000 }, () => {
   it('trimite doar orele corectate ale echipajelor de sprijin', async () => {
     const harvest = {
       ...operation,
+      worked_hours: 14.5,
       support_crews: [
         { id: 50, role: 'transport', machine_id: 4, machine_name: 'Fendt' },
         { id: 51, role: 'supply', operator_id: 9, operator_name: 'Mihai' },
@@ -150,7 +150,9 @@ describe('CompleteOperationDialog', { timeout: 20000 }, () => {
     renderWithProviders(<CompleteOperationDialog open operation={harvest} onClose={vi.fn()} />)
     await screen.findByLabelText('Cantitate consumată Uree')
 
-    // doar echipajul cu utilaj are ore de corectat
+    // orele de mașină nu se mai tastează (T61); doar echipajul cu utilaj are ore de corectat
+    expect(screen.queryByLabelText('Ore de mașină')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Ore Fendt')).toHaveAttribute('placeholder', '14.5')
     expect(screen.getByRole('region', { name: 'Orele echipajelor de sprijin' })).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Ore Fendt'), '6,5')
     expect(screen.queryByLabelText('Ore utilaj')).not.toBeInTheDocument()

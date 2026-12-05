@@ -162,6 +162,8 @@ export type ReportMachineRow = {
   active_assignments: number
   fuel_used_l: number
   hours_in_period: number
+  // orele de pe bord în perioadă, din citirile de la alimentări (T61); lipsesc sub două citiri
+  meter_hours?: number | null
 }
 
 export type ReportImplementRow = {
@@ -197,12 +199,15 @@ export type ReportOperatorRow = {
   overdue_count: number
   planned_area_ha: number
   active_assignments: number
+  // orele din zilele de lucru (T61)
+  hours_worked: number
 }
 
 export type ReportOperators = {
   period: ReportPeriod
   total_operators: number
   active_operators: number
+  total_hours: number
   items: ReportOperatorRow[]
 }
 

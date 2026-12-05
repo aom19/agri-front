@@ -75,6 +75,13 @@ const columns: ReportColumn<ReportOperatorRow>[] = [
     render: (row) => formatInt(row.planned_count),
   },
   {
+    key: 'hours',
+    label: 'Ore lucrate',
+    align: 'right',
+    render: (row) => formatDecimal(row.hours_worked, 1),
+    csv: (row) => row.hours_worked,
+  },
+  {
     key: 'area',
     label: 'Ha planificate',
     align: 'right',
@@ -120,9 +127,9 @@ export default function OperatorsTab({ filters }: OperatorsTabProps) {
         </Grid>
         <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
           <StatTile
-            label="Operatori cu lucrări"
-            value={formatInt(withOperations.length)}
-            hint={`${formatInt(totalOperations)} lucrări alocate în perioadă`}
+            label="Ore lucrate"
+            value={`${formatDecimal(data.total_hours, 1)} h`}
+            hint={`${formatInt(withOperations.length)} operatori cu ${formatInt(totalOperations)} lucrări, din zilele de lucru`}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, lg: 3 }}>

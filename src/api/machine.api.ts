@@ -13,6 +13,8 @@ export type Machine = {
   fuel_type: string | null
   status: string
   notes: string | null
+  // contorul utilajului: ultima citire de pe bord plus orele lucrate de atunci (T61)
+  operating_hours?: number | null
 }
 export const machineApi = {
   /** O pagină de mașini; căutarea `q` e în nume, cod, tip, marcă, model, înmatriculare. */

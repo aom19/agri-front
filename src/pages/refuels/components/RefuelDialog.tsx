@@ -227,6 +227,11 @@ export default function RefuelDialog({ open, onClose, initialMachineId }: Props)
               value={hourMeter}
               onChange={(event) => setHourMeter(event.target.value)}
               slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+              helperText={
+                machine?.operating_hours != null
+                  ? `Contor estimat: ${Math.round(machine.operating_hours)} h`
+                  : 'Dau orele exacte ale utilajului'
+              }
               sx={{ flex: 1 }}
             />
             <TextField
