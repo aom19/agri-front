@@ -1,18 +1,31 @@
 import { api } from './axios'
 import type { GeoJSONPolygon } from './fields.api'
+import type { OperationGroupValue, OperationTypeValue } from '../schemas/operation.schema'
+import { listParams, type PageParams, type Paginated } from './pagination'
 
 export const FIELD_OPERATION_STATUSES = ['planned', 'in_progress', 'completed', 'canceled'] as const
 export type FieldOperationStatus = (typeof FIELD_OPERATION_STATUSES)[number]
 
-export type FieldOperationChecklistPayload = {
-  machine_status: boolean
-  implement_status: boolean
-  field_area: boolean
-  notes_confirmed: boolean
+export type ConflictResource = 'operator' | 'machine' | 'implement'
+
+/** Altă lucrare planificată sau în lucru care ține ocupată, în același interval, o resursă a lucrării. */
+export type FieldOperationConflict = {
+  operation_id: number
+  field_name: string
+  operation_type_name: string
+  status: FieldOperationStatus
+  start_at: string
+  end_at: string
+  resources: ConflictResource[]
 }
 
-export type FieldOperationChecklist = FieldOperationChecklistPayload & {
-  updated_at?: string | null
+export type FieldOperationConflictParams = {
+  exclude_id?: number
+  operator_id?: number
+  machine_id?: number
+  implement_id?: number
+  planned_start_at: string
+  planned_end_at?: string
 }
 
 export type FieldOperation = {
@@ -20,8 +33,8 @@ export type FieldOperation = {
   field_id: string
   field_name: string
   field_geometry?: GeoJSONPolygon | null
-  operation_type_id: number
-  operation_type_code: string
+  // tipul efectiv: al template-ului, sau tipul propriu când operațiunea nu are template
+  operation_type: OperationTypeValue
   operation_type_name: string
   operation_template_id?: number | null
   operation_template_name?: string | null
@@ -38,7 +51,6 @@ export type FieldOperation = {
   area_planned_ha?: number | null
   notes: string
   status: FieldOperationStatus
-  checklist: FieldOperationChecklist
   field_crop_id?: number | null
   crop_name?: string | null
   season_name?: string | null
@@ -49,6 +61,8 @@ export type FieldOperation = {
   fuel_used_l?: number | null
   machine_hours?: number | null
   completion_notes: string
+  /** Suprapuneri cu alte lucrări pe operator, mașină sau echipament (doar avertisment). */
+  conflicts?: FieldOperationConflict[]
   created_at: string
   updated_at: string
 }
@@ -61,11 +75,37 @@ export type FieldOperationResourceUsage = {
 export type FieldOperationCompletionPayload = {
   actual_end_at?: string | null
   area_completed_ha?: number | null
+  /** Combustibilul raportat; se scade din stocul resursei fuel_resource_id. */
   fuel_used_l?: number | null
+  fuel_resource_id?: number | null
   machine_hours?: number | null
   notes?: string
+  /** Cu consume_from_template, corectează consumul calculat din normele șablonului. */
   resources?: FieldOperationResourceUsage[]
   consume_from_template?: boolean
+}
+
+export type ConsumptionEstimateItem = {
+  resource_id: number
+  resource_name: string
+  category: string
+  unit: string
+  quantity_per_unit: number
+  quantity: number
+}
+
+export type FuelStock = {
+  resource_id: number
+  resource_name: string
+  unit: string
+  quantity: number
+}
+
+/** Consumul estimat la finalizare, calculat de server (normă × suprafață). */
+export type ConsumptionEstimate = {
+  area_ha: number
+  items: ConsumptionEstimateItem[]
+  fuel_resources: FuelStock[]
 }
 
 export type FieldOperationCompletionResult = {
@@ -82,7 +122,8 @@ export type FieldOperationCompletionResult = {
 
 export type FieldOperationPayload = {
   field_id: string
-  operation_type_id: number
+  // cu template, tipul vine din el; dacă e trimis, trebuie să fie același
+  operation_type?: OperationTypeValue | null
   operation_template_id?: number | null
   machine_id?: number | null
   implement_id?: number | null
@@ -95,19 +136,59 @@ export type FieldOperationPayload = {
   field_crop_id?: number | null
 }
 
+export type FieldOperationSort =
+  | 'planned_asc'
+  | 'planned_desc'
+  | 'area_asc'
+  | 'area_desc'
+  | 'field_asc'
+  | 'field_desc'
+
+/** Numărul lucrărilor pe status, pentru aceleași filtre ca lista (fără status). */
+export type FieldOperationStatusCounts = Record<FieldOperationStatus | 'total', number>
+
 export type FieldOperationsFilter = {
-  status?: FieldOperationStatus
+  /** Un status sau o listă separată prin virgulă (planned,in_progress). */
+  status?: FieldOperationStatus | string
   field_id?: string
-  operation_type_id?: number
+  operation_type?: OperationTypeValue
+  /** Toate lucrările unei grupe. */
+  operation_group?: OperationGroupValue
   machine_id?: number
   operator_id?: number
+  /** Începutul planificat în [planned_from, planned_to), ISO 8601. */
+  planned_from?: string
+  planned_to?: string
+  /** Ordonarea; implicit cele mai recente primele. */
+  sort?: FieldOperationSort
+}
+
+export type FieldOperationsPageFilter = FieldOperationsFilter & {
+  /** Căutare text: teren, template, mașină, echipament, operator, cultură, note. */
+  q?: string
 }
 
 export const fieldOperationsApi = {
+  /** O pagină de lucrări; `status` poate fi o listă separată prin virgulă (planned,in_progress). */
+  getPage: (params: FieldOperationsPageFilter & PageParams) =>
+    api
+      .get<Paginated<FieldOperation>>('/field-operations', { params: listParams(params) })
+      .then((r) => r.data),
+  getStatusCounts: (params: Omit<FieldOperationsPageFilter, 'status' | 'sort'>) =>
+    api
+      .get<FieldOperationStatusCounts>('/field-operations/status-counts', {
+        params: listParams(params),
+      })
+      .then((r) => r.data),
   getAll: (filter?: FieldOperationsFilter) =>
     api.get<FieldOperation[]>('/field-operations', { params: filter }).then((r) => r.data),
 
   getById: (id: number) => api.get<FieldOperation>(`/field-operations/${id}`).then((r) => r.data),
+
+  getConflicts: (params: FieldOperationConflictParams) =>
+    api
+      .get<FieldOperationConflict[]>('/field-operations/conflicts', { params })
+      .then((r) => r.data),
 
   create: (payload: FieldOperationPayload) =>
     api.post<FieldOperation>('/field-operations', payload).then((r) => r.data),
@@ -115,8 +196,12 @@ export const fieldOperationsApi = {
   update: (id: number, payload: FieldOperationPayload) =>
     api.patch<FieldOperation>(`/field-operations/${id}`, payload).then((r) => r.data),
 
-  updateChecklist: (id: number, payload: FieldOperationChecklistPayload) =>
-    api.patch<FieldOperation>(`/field-operations/${id}/checklist`, payload).then((r) => r.data),
+  getConsumptionEstimate: (id: number, areaHa?: number | null) =>
+    api
+      .get<ConsumptionEstimate>(`/field-operations/${id}/consumption-estimate`, {
+        params: areaHa != null ? { area_ha: areaHa } : undefined,
+      })
+      .then((r) => r.data),
 
   complete: (id: number, payload: FieldOperationCompletionPayload) =>
     api

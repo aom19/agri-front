@@ -1,9 +1,10 @@
 import { lazy, Suspense } from 'react'
-import { Route } from 'react-router-dom'
+import { Navigate, Route } from 'react-router-dom'
 import { DashboardPage } from '../../pages/dashboard'
 import { ProfilePage } from '../../pages/profile/ProfilePage'
 import SettingsPage from '../../pages/settings/SettingsPage'
-import { ProtectedRoute } from '../../components/RouteGuards'
+import { CHANGE_PASSWORD_PATH, ProtectedRoute } from '../../components/RouteGuards'
+import ChangePasswordPage from '../../pages/auth/ChangePasswordPage'
 import { RequirePermission } from '../../components/RequirePermission'
 import DashboardLayout from '../../layouts/DashboardLayout'
 import ForbiddenPage from '../../pages/ForbiddenPage'
@@ -11,14 +12,13 @@ import PageLoader from './PageLoader'
 
 const MachinesPage = lazy(() => import('../../pages/machines/MachinesPage'))
 const ResourcesPage = lazy(() => import('../../pages/resources/ResourcesPage'))
-const StocksPage = lazy(() => import('../../pages/stocks/StocksPage'))
 const ResourceTypesPage = lazy(() => import('../../pages/resource-types/ResourceTypesPage'))
 const ImplementsPage = lazy(() => import('../../pages/implements/ImplementsPage'))
 const FieldsPage = lazy(() => import('../../pages/fields/FieldsPage'))
 const WeatherMapPage = lazy(() => import('../../pages/weather/WeatherMapPage'))
+const MapPage = lazy(() => import('../../pages/map/MapPage'))
 const OperatorsPage = lazy(() => import('../../pages/operators/OperatorsPage'))
 const AssignmentsPage = lazy(() => import('../../pages/assignments/AssignmentsPage'))
-const OperationTypesPage = lazy(() => import('../../pages/operations/OperationTypesPage'))
 const OperationTemplatesPage = lazy(() => import('../../pages/operations/OperationTemplatesPage'))
 const FieldOperationsPage = lazy(() => import('../../pages/field-operations/FieldOperationsPage'))
 const FieldOperationDetailPage = lazy(
@@ -33,12 +33,17 @@ const PermissionsPage = lazy(() => import('../../pages/admin/permissions/Permiss
 const NotificationsPage = lazy(() => import('../../pages/notifications/NotificationsPage'))
 const AuditLogPage = lazy(() => import('../../pages/admin/audit/AuditLogPage'))
 const ReportsPage = lazy(() => import('../../pages/reports/ReportsPage'))
-const CropsPage = lazy(() => import('../../pages/crops/CropsPage'))
+const MyReportsPage = lazy(() => import('../../pages/my-reports/MyReportsPage'))
+const FieldCropsPage = lazy(() => import('../../pages/crops/FieldCropsPage'))
+const SeasonsPage = lazy(() => import('../../pages/crops/SeasonsPage'))
+const CropCatalogPage = lazy(() => import('../../pages/crops/CropCatalogPage'))
 
 // ─── Private Routes ─────────────────────────────────────────────────────────────
 const PrivateRoutes = () => {
   return (
     <Route element={<ProtectedRoute />}>
+      {/* parolă provizorie: fără meniu, doar formularul de schimbare */}
+      <Route path={CHANGE_PASSWORD_PATH} element={<ChangePasswordPage />} />
       <Route element={<DashboardLayout />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/profile" element={<ProfilePage />} />
@@ -50,7 +55,27 @@ const PrivateRoutes = () => {
           element={
             <RequirePermission permission="crops:read">
               <Suspense fallback={<PageLoader />}>
-                <CropsPage />
+                <FieldCropsPage />
+              </Suspense>
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/seasons"
+          element={
+            <RequirePermission permission="crops:read">
+              <Suspense fallback={<PageLoader />}>
+                <SeasonsPage />
+              </Suspense>
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/crop-catalog"
+          element={
+            <RequirePermission permission="crops:read">
+              <Suspense fallback={<PageLoader />}>
+                <CropCatalogPage />
               </Suspense>
             </RequirePermission>
           }
@@ -66,6 +91,27 @@ const PrivateRoutes = () => {
           }
         />
 
+        <Route
+          path="/my-reports"
+          element={
+            <RequirePermission permission="field_operations:read">
+              <Suspense fallback={<PageLoader />}>
+                <MyReportsPage />
+              </Suspense>
+            </RequirePermission>
+          }
+        />
+
+        <Route
+          path="/map"
+          element={
+            <RequirePermission permission="map:read">
+              <Suspense fallback={<PageLoader />}>
+                <MapPage />
+              </Suspense>
+            </RequirePermission>
+          }
+        />
         <Route
           path="/weather-map"
           element={
@@ -97,16 +143,8 @@ const PrivateRoutes = () => {
             </RequirePermission>
           }
         />
-        <Route
-          path="/stocks"
-          element={
-            <RequirePermission permission="stock.view">
-              <Suspense fallback={<PageLoader />}>
-                <StocksPage />
-              </Suspense>
-            </RequirePermission>
-          }
-        />
+        {/* Stocurile sunt pe pagina resurselor (T12); vechiul link duce acolo. */}
+        <Route path="/stocks" element={<Navigate to="/resources" replace />} />
         <Route
           path="/admin/resource-types"
           element={
@@ -150,19 +188,9 @@ const PrivateRoutes = () => {
         <Route
           path="/assignments"
           element={
-            <RequirePermission permission="assignments:read">
+            <RequirePermission permission="field_operations:read">
               <Suspense fallback={<PageLoader />}>
                 <AssignmentsPage />
-              </Suspense>
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/operation-types"
-          element={
-            <RequirePermission permission="operations:read">
-              <Suspense fallback={<PageLoader />}>
-                <OperationTypesPage />
               </Suspense>
             </RequirePermission>
           }

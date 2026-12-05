@@ -18,6 +18,7 @@ import { useLogin } from '../../hooks/useAuth'
 import { loginSchema, type LoginForm } from '../../schemas/auth.schema'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import AuthLayout from './AuthLayout'
+import DevLoginAccounts from './DevLoginAccounts'
 
 export default function LoginPage() {
   const mutation = useLogin()
@@ -121,6 +122,13 @@ export default function LoginPage() {
           >
             Conectare
           </Button>
+
+          {import.meta.env.DEV && (
+            <DevLoginAccounts
+              disabled={mutation.isPending}
+              onPick={(credentials) => mutation.mutate(credentials)}
+            />
+          )}
 
           <Typography
             sx={{ textAlign: 'center', color: 'text.secondary', fontSize: '0.8rem', mt: 1 }}

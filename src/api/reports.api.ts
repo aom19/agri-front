@@ -1,12 +1,15 @@
 import { api } from './axios'
 import type { GeoJSONPolygon } from './fields.api'
 import type { FieldCrop, Season } from './crops.api'
+import type { OperationGroupValue, OperationTypeValue } from '../schemas/operation.schema'
 
 export type ReportFilters = {
   from?: string
   to?: string
   field_id?: string
-  operation_type_id?: number
+  operation_type?: OperationTypeValue
+  /** Toate lucrările unei grupe (de ex. Recoltare = recoltat, cosit, greblat, balotat). */
+  operation_group?: OperationGroupValue
   machine_id?: number
   operator_id?: number
 }
@@ -75,8 +78,11 @@ export type ReportTimeBucket = {
 export type ReportNamedCount = { key: string; count: number }
 export type ReportNamedValue = { key: string; value: number }
 
+/** Un rând din raportul pe lucrări: o lucrare, cu grupa ei. */
 export type ReportOperationTypeStat = {
-  operation_type_id: number
+  operation_group: OperationGroupValue
+  operation_group_name: string
+  operation_type: OperationTypeValue
   operation_type_name: string
   total: number
   completed: number
@@ -183,7 +189,6 @@ export type ReportOperatorRow = {
   id: number
   name: string
   status: string
-  allowed_machine_types: string[]
   operations_count: number
   completed_count: number
   in_progress_count: number
@@ -259,6 +264,8 @@ function fetchReport<T>(path: string) {
 export const reportsApi = {
   getSummary: fetchReport<ReportSummary>('summary'),
   getOperations: fetchReport<ReportOperations>('operations'),
+  /** Operațiunile contului curent (operator), fără costuri; operator_id e ignorat de server. */
+  getMyOperations: fetchReport<ReportOperations>('my-operations'),
   getFields: fetchReport<ReportFields>('fields'),
   getFleet: fetchReport<ReportFleet>('fleet'),
   getOperators: fetchReport<ReportOperators>('operators'),
@@ -279,11 +286,21 @@ export type ReportCropStat = {
   cost_per_ha?: number | null
 }
 
+export type ReportSecondaryProduct = {
+  resource_id: number
+  resource_name: string
+  unit: string
+  quantity: number
+  total_value: number
+}
+
 export type ReportFieldCropRow = FieldCrop & {
   operations_count: number
   estimated_cost: number
   real_cost: number
   cost_per_ha?: number | null
+  /** Intrări manuale legate de cultură pe altă resursă decât cea de recoltă (ex. paie). */
+  secondary_products: ReportSecondaryProduct[]
 }
 
 export type ReportCrops = {
@@ -345,27 +362,6 @@ export type ReportWeather = {
   latest: WeatherSnapshot[]
 }
 
-export type ReportFrequency = 'daily' | 'weekly' | 'monthly'
-
-export type ReportSubscription = {
-  id: number
-  user_id: number
-  frequency: ReportFrequency
-  send_hour: number
-  weekday: number
-  is_active: boolean
-  last_sent_at?: string | null
-  created_at: string
-  updated_at: string
-}
-
-export type ReportSubscriptionPayload = {
-  frequency: ReportFrequency
-  send_hour: number
-  weekday: number
-  is_active: boolean
-}
-
 export const reportsExtraApi = {
   getCrops: (seasonId?: number, fieldId?: string) =>
     api
@@ -374,13 +370,47 @@ export const reportsExtraApi = {
       })
       .then((r) => r.data),
   getWeather: fetchReport<ReportWeather>('weather'),
-  getSubscription: () =>
+  /** Trimite pe e-mailul utilizatorului curent sumarul perioadei from–to. */
+  emailSummary: (period: Pick<ReportFilters, 'from' | 'to'>) =>
     api
-      .get<ReportSubscription | ''>('/reports/subscription')
-      .then((r) => (r.status === 204 || !r.data ? null : (r.data as ReportSubscription))),
-  saveSubscription: (payload: ReportSubscriptionPayload) =>
-    api.put<ReportSubscription>('/reports/subscription', payload).then((r) => r.data),
-  deleteSubscription: () => api.delete('/reports/subscription').then((r) => r.data),
-  sendNow: () =>
-    api.post<{ message: string }>('/reports/subscription/send-now').then((r) => r.data),
+      .post<{ message: string }>('/reports/summary/email', null, {
+        params: { from: period.from, to: period.to },
+      })
+      .then((r) => r.data),
+}
+
+export type ReportCompareKind = 'operators' | 'machines' | 'seasons'
+
+export type ReportCompareSide = {
+  id: number
+  name: string
+  metrics: ReportOperationsMetrics
+  by_type: ReportOperationTypeStat[]
+  /** operatori și mașini */
+  timeline?: ReportTimeBucket[]
+  /** sezoane */
+  season?: Season
+  crop_totals?: ReportCrops['totals']
+  by_crop?: ReportCropStat[]
+}
+
+export type ReportCompare = {
+  kind: ReportCompareKind
+  /** lipsește la sezoane: se compară tot sezonul */
+  period?: ReportPeriod
+  a: ReportCompareSide
+  b: ReportCompareSide
+}
+
+export type ReportCompareParams = ReportFilters & {
+  kind: ReportCompareKind
+  a: number
+  b: number
+}
+
+export const reportsCompareApi = {
+  compare: ({ kind, a, b, ...filters }: ReportCompareParams) =>
+    api
+      .get<ReportCompare>('/reports/compare', { params: { ...toParams(filters), kind, a, b } })
+      .then((r) => r.data),
 }

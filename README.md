@@ -37,7 +37,7 @@ Frontend React + TypeScript + Vite pentru managementul mașinilor agricole, oper
 - Carduri KPI din `/api/dashboard/cards` (Total mașini, Mașini active, Total operatori, Alocări active) cu bară de progres și tendință
 - Dashboard dedicat pentru utilizatorii cu rol `operator`, sub formă de panou de tură: lucrarea curentă, fișa lucrării, agenda zilei și sumar operațional
 - Operatorii au acces doar la dashboard și la operațiunile pe teren filtrate pe userul curent; după login se curăță cache-ul user-scoped pentru dashboard, profil, permisiuni și operațiuni pe teren, iar widgetul meteo nu navighează pentru rolurile fără acces la terenuri
-- Pagina de view pentru o operațiune pe teren folosește un ecran operațional dedicat, cu progres, echipare, instrucțiuni, carduri de resurse cu modal de detalii și checklist care afișează `Start lucrare` după completare
+- Pagina de view pentru o operațiune pe teren folosește un ecran operațional dedicat, cu progres, echipare, instrucțiuni, carduri de resurse cu modal de detalii și o singură confirmare („Am verificat utilajul și terenul”), nesalvată, care activează `Start lucrare`
 - Activitate recentă (list)
 - Statistici rapide
 
@@ -85,7 +85,54 @@ npm run dev
 
 | Variabilă | Descriere | Implicit |
 |-----------|-----------|----------|
-| `VITE_API_BASE_URL` | URL-ul de bază al API-ului backend | `http://localhost:8080/api` |
+| `VITE_API_BASE_URL` | URL-ul de bază al API-ului; `/api` trece prin proxy-ul Vite, deci merge și de pe telefon | `/api` |
+| `VITE_API_PROXY_TARGET` | Unde trimite proxy-ul Vite cererile `/api`, `/uploads`, `/ws` (API-ul Go) | `http://localhost:8090` |
+| `VITE_APP_PORT` | Portul serverului de dezvoltare | `3000` |
+
+API-ul rulează pe portul **8090** (`SERVER_PORT` în `agri-api/.env`): 8080 e ocupat de alt container
+după fiecare repornire a Docker Desktop.
+
+## Testare de pe telefon
+
+Telefonul deschide doar aplicația (portul 3000); cererile către API trec prin proxy-ul Vite, deci
+nu e nevoie de CORS și nici de adresa API-ului pe telefon. Pornește API-ul (`make run` în `agri-api`)
+și frontend-ul (`npm run dev`, ascultă pe toate interfețele), apoi alege una din căi.
+
+### 1. Din rețeaua locală (același Wi-Fi)
+
+Aplicația rulează în WSL 2, care are o adresă internă (`hostname -I`), nevăzută din rețea. Telefonul
+intră pe adresa **Windows** a calculatorului (`ipconfig` → „Wireless LAN adapter Wi-Fi” → IPv4).
+
+- **Varianta simplă (Windows 11 22H2+):** modul de rețea „mirrored” al WSL. În
+  `C:\Users\<utilizator>\.wslconfig`:
+
+  ```ini
+  [wsl2]
+  networkingMode=mirrored
+  ```
+
+  apoi `wsl --shutdown` și pornește din nou serverele.
+
+- **Altfel:** redirecționează portul din Windows (PowerShell ca administrator; adresa WSL se schimbă
+  la fiecare repornire, deci comanda se reface):
+
+  ```powershell
+  netsh interface portproxy add v4tov4 listenport=3000 listenaddress=0.0.0.0 connectport=3000 connectaddress=<adresa din hostname -I>
+  New-NetFirewallRule -DisplayName "Agri dev 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+  ```
+
+Pe telefon: `http://<adresa Windows>:3000`. În dezvoltare, pagina de login are butoanele
+„Intră ca…” (vezi `agri-api/seeds/README.md`), deci intri ca operator fără să tastezi parola.
+
+### 2. Prin tunel (din orice rețea)
+
+```bash
+cd ../agri-api && make tunnel
+```
+
+`make tunnel` expune portul 3000 prin ngrok (prima dată: `ngrok config add-authtoken <token>`). Cu
+`NGROK_DOMAIN` în `agri-api/.env` adresa rămâne aceeași la fiecare pornire. Domeniile ngrok sunt
+deja permise în `vite.config.ts` (`allowedHosts`).
 
 ## Scripturi disponibile
 
@@ -114,11 +161,11 @@ npm run test:coverage    # + coverage/lcov.info
 npx vitest run src/hooks # doar un director
 ```
 
-Testele stau lângă codul testat (`*.test.ts` / `*.test.tsx`) și rulează în `jsdom`, configurat în `vite.config.ts` (secțiunea `test`). Ajutoarele comune sunt în `src/test/`:
+Testele stau într-un subfolder `test/` al folderului testat (ex. `src/hooks/test/useAuth.test.tsx` pentru `src/hooks/useAuth.ts`) și rulează în `jsdom`, configurat în `vite.config.ts` (secțiunea `test`). Ajutoarele comune sunt în `src/test/`:
 - `setup.ts` — matcher-ele `jest-dom`, curățarea DOM-ului și a `localStorage` după fiecare test
 - `utils.tsx` — `renderWithProviders` / `createWrapper` (react-query + router), `setAuth` (pune store-ul în starea „logat”), `expectQueryData`, `expectQueryDisabled`, `runMutation` (rulează o mutație și întoarce cheile invalidate)
 
-Modulele din `src/api/` se înlocuiesc cu `vi.mock('../api/x.api')`, deci hook-urile se testează fără server. Interceptorii din `axios.ts` se testează cu un adaptor fals (refresh de token, coadă de cereri, delogare).
+Modulele din `src/api/` se înlocuiesc cu `vi.mock('../../api/x.api')`, deci hook-urile se testează fără server. Interceptorii din `axios.ts` se testează cu un adaptor fals (refresh de token, coadă de cereri, delogare).
 
 **Ce nu intră în coverage** (listat în `vite.config.ts` și `sonar-project.properties`): `src/pages/`, `src/layouts/` și fișierele de bootstrap (`main.tsx`, `App.tsx`, rutele). Sunt UI pur cu MUI, hărți și grafice; se măsoară logica din `api/`, `hooks/`, `schemas/`, `store/`, `utils/`, `components/` și `routes/routeConfig.ts`.
 

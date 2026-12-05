@@ -4,20 +4,6 @@ import type { CurrentWeather } from '../../api/weather.api'
 import { DEFAULT_CENTER } from './constants/weather.constants'
 import type { MapField, WeatherLayer } from './types/weather.types'
 
-export function escapeHtml(value: string) {
-    return value.replace(/[&<>'"]/g, (character) => {
-        const entities: Record<string, string> = {
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            "'": '&#39;',
-            '"': '&quot;',
-        }
-
-        return entities[character]
-    })
-}
-
 export function geoJSONToPoints(geometry: GeoJSONPolygon): LatLngTuple[] {
     const outerRing = geometry.coordinates[0] ?? []
     if (outerRing.length === 0) return []
@@ -128,21 +114,21 @@ export function getLayerColor(layer: WeatherLayer, weather: CurrentWeather) {
     return '#10b981'
 }
 
+/**
+ * Culoarea terenului pe stratul activ, aceeași ca în legendă. Fără culoare (null) când stratul nu
+ * colorează terenurile („Terenuri”, „Vânt”) sau nu avem meteo pentru teren.
+ */
+export function getFieldLayerColor(layer: WeatherLayer, weather: CurrentWeather | undefined) {
+    if (!weather || layer === 'none' || layer === 'wind') return null
+    return getLayerColor(layer, weather)
+}
+
 export function getLayerValue(layer: WeatherLayer, weather: CurrentWeather) {
     if (layer === 'temperature') return `${weather.temperature_c}°C`
     if (layer === 'humidity') return formatMetric(weather.humidity_percent, '%')
     if (layer === 'precipitation') return formatMetric(weather.precipitation_mm, ' mm')
     if (layer === 'wind') return formatMetric(weather.wind_speed_kmh, ' km/h')
     return ''
-}
-
-export function getLayerRadius(layer: WeatherLayer, weather: CurrentWeather) {
-    if (layer === 'temperature') return Math.max(22, Math.min(54, 22 + weather.temperature_c))
-    if (layer === 'humidity')
-        return Math.max(22, Math.min(58, 18 + (weather.humidity_percent ?? 0) / 2))
-    if (layer === 'precipitation')
-        return Math.max(22, Math.min(60, 24 + (weather.precipitation_mm ?? 0) * 8))
-    return 28
 }
 
 export function windDirectionLabel(value: number | undefined) {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { DeleteOutlined, EditOutlined, VisibilityOutlined } from '@mui/icons-material'
 import {
   Box,
@@ -5,7 +6,6 @@ import {
   CardContent,
   Chip,
   IconButton,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -22,6 +22,7 @@ import {
   type MachineStatusValue,
   type MachineTypeValue,
 } from '../../../schemas/machine.schema'
+import ResponsiveTable from '../../../components/ResponsiveTable'
 
 type MachinesTableProps = {
   machines: Machine[]
@@ -31,6 +32,8 @@ type MachinesTableProps = {
   onView: (machine: Machine) => void
   onEdit: (machine: Machine) => void
   onDelete: (machine: Machine) => void
+  /** Sub tabel, în același card (ex. paginarea). */
+  footer?: ReactNode
 }
 
 function statusColor(status: string): 'success' | 'warning' | 'default' {
@@ -39,9 +42,13 @@ function statusColor(status: string): 'success' | 'warning' | 'default' {
   return 'default'
 }
 
-const machineTypeLabelByValue = new Map(machineTypeOptions.map((option) => [option.value, option.label]))
+const machineTypeLabelByValue = new Map(
+  machineTypeOptions.map((option) => [option.value, option.label])
+)
 const fuelTypeLabelByValue = new Map(fuelTypeOptions.map((option) => [option.value, option.label]))
-const machineStatusLabelByValue = new Map(machineStatusOptions.map((option) => [option.value, option.label]))
+const machineStatusLabelByValue = new Map(
+  machineStatusOptions.map((option) => [option.value, option.label])
+)
 
 export default function MachinesTable({
   machines,
@@ -51,11 +58,12 @@ export default function MachinesTable({
   onView,
   onEdit,
   onDelete,
+  footer,
 }: MachinesTableProps) {
   return (
     <Card>
       <CardContent>
-        <Table>
+        <ResponsiveTable>
           <TableHead>
             <TableRow>
               <TableCell>
@@ -163,7 +171,8 @@ export default function MachinesTable({
               </TableRow>
             )}
           </TableBody>
-        </Table>
+        </ResponsiveTable>
+        {footer}
       </CardContent>
     </Card>
   )

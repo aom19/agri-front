@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   DeleteOutlined,
   EditOutlined,
@@ -11,7 +12,6 @@ import {
   CardContent,
   Chip,
   IconButton,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -26,6 +26,7 @@ import {
   type ImplementStatusValue,
   type ImplementTypeValue,
 } from '../../../schemas/implement.schema'
+import ResponsiveTable from '../../../components/ResponsiveTable'
 
 type ImplementsTableProps = {
   implementsData: Implement[]
@@ -36,6 +37,8 @@ type ImplementsTableProps = {
   onEdit: (implementData: Implement) => void
   onDelete: (implementData: Implement) => void
   onToggleActive: (implementData: Implement) => void
+  /** Sub tabel, în același card (ex. paginarea). */
+  footer?: ReactNode
 }
 
 function statusColor(status: string): 'success' | 'warning' | 'default' {
@@ -60,11 +63,12 @@ export default function ImplementsTable({
   onEdit,
   onDelete,
   onToggleActive,
+  footer,
 }: ImplementsTableProps) {
   return (
     <Card>
       <CardContent>
-        <Table>
+        <ResponsiveTable>
           <TableHead>
             <TableRow>
               <TableCell>
@@ -198,7 +202,8 @@ export default function ImplementsTable({
               </TableRow>
             )}
           </TableBody>
-        </Table>
+        </ResponsiveTable>
+        {footer}
       </CardContent>
     </Card>
   )

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   AddOutlined,
   DeleteOutlined,
@@ -28,7 +28,6 @@ import {
   MenuItem,
   Select,
   Stack,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -44,20 +43,28 @@ import { useHasPermission } from '../../hooks/usePermissions'
 import {
   useCreateOperationTemplate,
   useDeleteOperationTemplate,
-  useImplementCompatibilities,
-  useOperationTemplates,
-  useOperationTypes,
+  OPERATION_TEMPLATES_KEY,
   useUpdateOperationTemplate,
 } from '../../hooks/useOperations'
 import { useResources } from '../../hooks/useResources'
 import { useCrops } from '../../hooks/useCrops'
 import {
   operationTemplateFormSchema,
+  operationGroupLabel,
+  operationTypeGroup,
+  operationTypeLabel,
   type OperationTemplateFormErrors,
   type OperationTemplateFormValues,
+  type OperationTypeValue,
 } from '../../schemas/operation.schema'
 import { useNotificationStore } from '../../store/notification.store'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
+import { usePagedQuery } from '../../hooks/usePagedQuery'
+import { usePagination } from '../../hooks/usePagination'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import TablePaginationBar from '../../components/TablePaginationBar'
+import ResponsiveTable from '../../components/ResponsiveTable'
+import { operationTypeMenuItems } from '../../components/operationTypeMenuItems'
 
 type FormMode = 'create' | 'edit' | 'view'
 
@@ -85,7 +92,7 @@ const implementTypeOptions = [
 
 const initialFormState: OperationTemplateFormValues = {
   name: '',
-  operationTypeId: '',
+  operationType: '',
   unit: 'ha',
   description: '',
   cropId: '',
@@ -114,56 +121,26 @@ export default function OperationTemplatesPage() {
 
   const show = useNotificationStore((s) => s.show)
   const canWrite = useHasPermission('operations:write')
-  const canDelete = useHasPermission('operations:delete')
 
-  const { data: templates, isPending: templatesLoading } = useOperationTemplates()
-  const { data: operationTypes, isPending: typesLoading } = useOperationTypes()
+  // căutarea și paginarea se fac în API; la o căutare nouă tabelul revine la prima pagină
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const pagination = usePagination(debouncedSearch)
+  const { data: templatesPage, isPending: templatesLoading } = usePagedQuery(
+    OPERATION_TEMPLATES_KEY,
+    operationApi.getTemplatesPage,
+    { q: debouncedSearch, ...pagination.params }
+  )
   const { data: resources } = useResources()
   const { data: crops } = useCrops()
-  const { data: compatibilities } = useImplementCompatibilities()
 
   const createMutation = useCreateOperationTemplate()
   const updateMutation = useUpdateOperationTemplate()
   const deleteMutation = useDeleteOperationTemplate()
 
   const submitting = createMutation.isPending || updateMutation.isPending
-  const isPending = templatesLoading || typesLoading
+  const isPending = templatesLoading
 
-  // Implement types compatible with the currently selected machine types.
-  const allowedImplementTypes = useMemo(() => {
-    if (!compatibilities || machineTypes.length === 0) return null
-    const set = new Set<string>()
-    for (const c of compatibilities) {
-      if (machineTypes.includes(c.machine_type)) set.add(c.implement_type)
-    }
-    return set
-  }, [compatibilities, machineTypes])
-
-  const availableImplementOptions = useMemo(() => {
-    if (!allowedImplementTypes) return implementTypeOptions
-    return implementTypeOptions.filter((o) => allowedImplementTypes.has(o.value))
-  }, [allowedImplementTypes])
-
-  const operationTypeById = useMemo(() => {
-    const map = new Map<number, string>()
-    for (const ot of operationTypes ?? []) map.set(ot.id, ot.name)
-    return map
-  }, [operationTypes])
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return [...(templates ?? [])]
-      .filter((t) => {
-        if (!q) return true
-        const typeName = operationTypeById.get(t.operation_type_id) ?? ''
-        return (
-          t.name.toLowerCase().includes(q) ||
-          typeName.toLowerCase().includes(q) ||
-          t.unit.toLowerCase().includes(q)
-        )
-      })
-      .sort((a, b) => a.name.localeCompare(b.name, 'ro'))
-  }, [templates, search, operationTypeById])
+  const filtered = templatesPage?.items ?? []
 
   const openCreate = () => {
     setSelected(null)
@@ -181,7 +158,7 @@ export default function OperationTemplatesPage() {
     setFormMode(mode)
     setFormState({
       name: item.name,
-      operationTypeId: String(item.operation_type_id),
+      operationType: item.operation_type,
       unit: item.unit,
       description: item.description,
       cropId: item.crop_id ? String(item.crop_id) : '',
@@ -254,8 +231,7 @@ export default function OperationTemplatesPage() {
       const fieldErrors = validation.error.flatten().fieldErrors
       const nextErrors: OperationTemplateFormErrors = {}
       if (fieldErrors.name?.[0]) nextErrors.name = fieldErrors.name[0]
-      if (fieldErrors.operationTypeId?.[0])
-        nextErrors.operationTypeId = fieldErrors.operationTypeId[0]
+      if (fieldErrors.operationType?.[0]) nextErrors.operationType = fieldErrors.operationType[0]
       if (fieldErrors.unit?.[0]) nextErrors.unit = fieldErrors.unit[0]
       if (fieldErrors.description?.[0]) nextErrors.description = fieldErrors.description[0]
       setFormErrors(nextErrors)
@@ -274,7 +250,7 @@ export default function OperationTemplatesPage() {
       }))
 
     const payload = {
-      operation_type_id: Number(validation.data.operationTypeId),
+      operation_type: validation.data.operationType,
       name: validation.data.name,
       description: validation.data.description,
       unit: validation.data.unit,
@@ -359,7 +335,7 @@ export default function OperationTemplatesPage() {
       ) : (
         <Card>
           <CardContent>
-            <Table>
+            <ResponsiveTable>
               <TableHead>
                 <TableRow>
                   <TableCell>
@@ -391,9 +367,15 @@ export default function OperationTemplatesPage() {
                   <TableRow key={item.id} hover>
                     <TableCell>{item.name}</TableCell>
                     <TableCell>
-                      {item.operation_type?.name ??
-                        operationTypeById.get(item.operation_type_id) ??
-                        '—'}
+                      {operationTypeLabel(item.operation_type) || '—'}
+                      {operationTypeGroup(item.operation_type) && (
+                        <Typography
+                          component="div"
+                          sx={{ fontSize: '0.75rem', color: 'text.secondary' }}
+                        >
+                          {operationGroupLabel(operationTypeGroup(item.operation_type))}
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell>{item.unit}</TableCell>
                     <TableCell>
@@ -441,7 +423,7 @@ export default function OperationTemplatesPage() {
                           </IconButton>
                         </Tooltip>
                       )}
-                      {canDelete && (
+                      {canWrite && (
                         <Tooltip title="Șterge">
                           <IconButton
                             size="small"
@@ -465,7 +447,8 @@ export default function OperationTemplatesPage() {
                   </TableRow>
                 )}
               </TableBody>
-            </Table>
+            </ResponsiveTable>
+            <TablePaginationBar pagination={pagination} total={templatesPage?.total} />
           </CardContent>
         </Card>
       )}
@@ -494,23 +477,24 @@ export default function OperationTemplatesPage() {
             />
 
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-              <FormControl fullWidth error={Boolean(formErrors.operationTypeId)}>
+              <FormControl fullWidth error={Boolean(formErrors.operationType)}>
                 <InputLabel id="op-type-label">Tip operațiune *</InputLabel>
                 <Select
                   labelId="op-type-label"
                   label="Tip operațiune *"
-                  value={formState.operationTypeId}
-                  onChange={(e) => setFormState((p) => ({ ...p, operationTypeId: e.target.value }))}
+                  value={formState.operationType}
+                  onChange={(e) =>
+                    setFormState((p) => ({
+                      ...p,
+                      operationType: e.target.value as OperationTypeValue,
+                    }))
+                  }
                   disabled={submitting || isView}
                 >
-                  {(operationTypes ?? []).map((ot) => (
-                    <MenuItem key={ot.id} value={String(ot.id)}>
-                      {ot.name}
-                    </MenuItem>
-                  ))}
+                  {operationTypeMenuItems()}
                 </Select>
-                {formErrors.operationTypeId && (
-                  <FormHelperText>{formErrors.operationTypeId}</FormHelperText>
+                {formErrors.operationType && (
+                  <FormHelperText>{formErrors.operationType}</FormHelperText>
                 )}
               </FormControl>
 
@@ -565,17 +549,7 @@ export default function OperationTemplatesPage() {
             <Autocomplete
               multiple
               value={machineTypes}
-              onChange={(_, newValue) => {
-                setMachineTypes(newValue)
-                // Drop implement selections that are no longer compatible with any selected machine.
-                if (compatibilities && newValue.length > 0) {
-                  const allowed = new Set<string>()
-                  for (const c of compatibilities) {
-                    if (newValue.includes(c.machine_type)) allowed.add(c.implement_type)
-                  }
-                  setImplementTypes((prev) => prev.filter((t) => allowed.has(t)))
-                }
-              }}
+              onChange={(_, newValue) => setMachineTypes(newValue)}
               options={machineTypeOptions.map((o) => o.value)}
               getOptionLabel={(val) =>
                 machineTypeOptions.find((o) => o.value === val)?.label ?? val
@@ -599,31 +573,16 @@ export default function OperationTemplatesPage() {
             {/* Implement Types */}
             <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
               Tipuri de echipament compatibile
-              {allowedImplementTypes && (
-                <Typography
-                  component="span"
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ ml: 1 }}
-                >
-                  (filtrate după mașinile selectate)
-                </Typography>
-              )}
             </Typography>
             <Autocomplete
               multiple
               value={implementTypes}
               onChange={(_, newValue) => setImplementTypes(newValue)}
-              options={availableImplementOptions.map((o) => o.value)}
+              options={implementTypeOptions.map((o) => o.value)}
               getOptionLabel={(val) =>
                 implementTypeOptions.find((o) => o.value === val)?.label ?? val
               }
               disabled={submitting || isView}
-              noOptionsText={
-                machineTypes.length === 0
-                  ? 'Selectează întâi tipuri de mașini'
-                  : 'Niciun echipament compatibil'
-              }
               renderValue={(value, getItemProps) =>
                 value.map((option, index) => (
                   <Chip

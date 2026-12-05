@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   BlockOutlined,
   CheckCircleOutlined,
@@ -11,8 +12,6 @@ import {
   CardContent,
   Chip,
   IconButton,
-  Stack,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -21,7 +20,7 @@ import {
   Typography,
 } from '@mui/material'
 import type { Operator } from '../../../api/operator.api'
-import { machineTypeOptions } from '../../../schemas/machine.schema'
+import ResponsiveTable from '../../../components/ResponsiveTable'
 
 type OperatorsTableProps = {
   operators: Operator[]
@@ -34,6 +33,8 @@ type OperatorsTableProps = {
   onDelete: (operator: Operator) => void
   onDisable: (operator: Operator) => void
   onEnable: (operator: Operator) => void
+  /** Sub tabel, în același card (ex. paginarea). */
+  footer?: ReactNode
 }
 
 function statusColor(status: string): 'success' | 'default' {
@@ -55,11 +56,12 @@ export default function OperatorsTable({
   onDelete,
   onDisable,
   onEnable,
+  footer,
 }: OperatorsTableProps) {
   return (
     <Card>
       <CardContent>
-        <Table>
+        <ResponsiveTable>
           <TableHead>
             <TableRow>
               <TableCell>
@@ -73,9 +75,6 @@ export default function OperatorsTable({
               </TableCell>
               <TableCell>
                 <Typography sx={{ fontWeight: 700 }}>Status</Typography>
-              </TableCell>
-              <TableCell>
-                <Typography sx={{ fontWeight: 700 }}>Mașini permise</Typography>
               </TableCell>
               <TableCell align="right">
                 <Typography sx={{ fontWeight: 700 }}>Acțiuni</Typography>
@@ -95,25 +94,6 @@ export default function OperatorsTable({
                     size="small"
                     color={statusColor(operator.status)}
                   />
-                </TableCell>
-                <TableCell>
-                  {operator.allowed_machine_types && operator.allowed_machine_types.length > 0 ? (
-                    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5 }}>
-                      {operator.allowed_machine_types.map((type) => {
-                        const opt = machineTypeOptions.find((o) => o.value === type)
-                        return (
-                          <Chip
-                            key={type}
-                            label={opt?.label ?? type}
-                            size="small"
-                            variant="outlined"
-                          />
-                        )
-                      })}
-                    </Stack>
-                  ) : (
-                    '-'
-                  )}
                 </TableCell>
                 <TableCell align="right">
                   <Tooltip title="Vezi detalii">
@@ -190,7 +170,8 @@ export default function OperatorsTable({
               </TableRow>
             )}
           </TableBody>
-        </Table>
+        </ResponsiveTable>
+        {footer}
       </CardContent>
     </Card>
   )

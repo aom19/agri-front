@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   fieldOperationsApi,
-  type FieldOperationChecklistPayload,
   type FieldOperationPayload,
   type FieldOperationsFilter,
+  type FieldOperationsPageFilter,
   type FieldOperationCompletionPayload,
+  type FieldOperationConflictParams,
 } from '../api/fieldOperation.api'
 import { useAuthStore } from '../store/auth.store'
 
@@ -23,6 +24,22 @@ export function useFieldOperations(filter?: FieldOperationsFilter) {
   })
 }
 
+/** Numărul lucrărilor pe status pentru filtrele listei (tab-urile de status). */
+export function useFieldOperationStatusCounts(
+  filter: Omit<FieldOperationsPageFilter, 'status' | 'sort'>
+) {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...FIELD_OPERATIONS_KEY, 'status-counts', accessToken, filter],
+    queryFn: () => fieldOperationsApi.getStatusCounts(filter),
+    enabled: initialized && !!accessToken,
+    placeholderData: keepPreviousData,
+    staleTime: 30 * 1000,
+  })
+}
+
 export function useFieldOperation(id: number | null) {
   const initialized = useAuthStore((s) => s.initialized)
   const accessToken = useAuthStore((s) => s.accessToken)
@@ -33,6 +50,34 @@ export function useFieldOperation(id: number | null) {
     enabled: initialized && !!accessToken && id != null,
     staleTime: 60 * 1000,
     gcTime: 5 * 60 * 1000,
+  })
+}
+
+/** Suprapunerile lucrării din formular cu alte lucrări (null = nimic de verificat). */
+export function useFieldOperationConflicts(params: FieldOperationConflictParams | null) {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...FIELD_OPERATIONS_KEY, accessToken, 'conflicts', params],
+    queryFn: () => fieldOperationsApi.getConflicts(params!),
+    enabled: initialized && !!accessToken && params != null,
+    placeholderData: keepPreviousData,
+    staleTime: 30 * 1000,
+  })
+}
+
+/** Consumul estimat la finalizare pentru suprafața dată (sau cea planificată, dacă e null). */
+export function useConsumptionEstimate(id: number | null, areaHa: number | null) {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...FIELD_OPERATIONS_KEY, accessToken, 'consumption-estimate', id, areaHa],
+    queryFn: () => fieldOperationsApi.getConsumptionEstimate(id!, areaHa),
+    enabled: initialized && !!accessToken && id != null,
+    placeholderData: keepPreviousData,
+    staleTime: 30 * 1000,
   })
 }
 
@@ -49,15 +94,6 @@ export function useUpdateFieldOperation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: FieldOperationPayload }) =>
       fieldOperationsApi.update(id, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
-  })
-}
-
-export function useUpdateFieldOperationChecklist() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: FieldOperationChecklistPayload }) =>
-      fieldOperationsApi.updateChecklist(id, payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
   })
 }
@@ -86,7 +122,7 @@ export function useCompleteFieldOperation() {
       fieldOperationsApi.complete(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY })
-      queryClient.invalidateQueries({ queryKey: ['stocks'] })
+      queryClient.invalidateQueries({ queryKey: ['resources'] })
       queryClient.invalidateQueries({ queryKey: ['stock-movements'] })
       queryClient.invalidateQueries({ queryKey: ['reports'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard-cards'] })

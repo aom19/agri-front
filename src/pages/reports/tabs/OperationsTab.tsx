@@ -1,17 +1,19 @@
-import { Chip, Grid, Stack, Typography } from '@mui/material'
+import { Grid, Stack, Typography } from '@mui/material'
 import { BarChart } from '@mui/x-charts/BarChart'
 import { useNavigate } from 'react-router-dom'
-import type {
-  ReportFilters,
-  ReportOperationRow,
-  ReportOperationTypeStat,
-} from '../../../api/reports.api'
+import type { ReportFilters, ReportOperationRow } from '../../../api/reports.api'
 import { useReportOperations } from '../../../hooks/useReports'
 import ChartCard from '../components/ChartCard'
+import {
+  operationStatNameColumn,
+  operationStatRows,
+  sumByOperationGroup,
+  type OperationStatRow,
+} from '../operationGroups'
 import { ReportError, ReportLoading } from '../components/ReportStates'
 import ReportTable, { type ReportColumn } from '../components/ReportTable'
+import StatusChip from '../components/StatusChip'
 import {
-  NEUTRAL_INK,
   OPERATION_STATUS_META,
   OPERATION_STATUS_SINGULAR,
   SERIES_COLORS,
@@ -32,33 +34,8 @@ type OperationsTabProps = {
 
 const STATUS_KEYS = ['planned', 'in_progress', 'completed', 'canceled'] as const
 
-function StatusChip({ status }: { status: string }) {
-  const meta = OPERATION_STATUS_META[status]
-  return (
-    <Chip
-      size="small"
-      label={OPERATION_STATUS_SINGULAR[status] ?? status}
-      sx={{
-        bgcolor: `${meta?.color ?? NEUTRAL_INK}1f`,
-        color: '#0d1f17',
-        fontWeight: 600,
-        '&::before': {
-          content: '""',
-          display: 'inline-block',
-          width: 8,
-          height: 8,
-          borderRadius: '50%',
-          bgcolor: meta?.color ?? NEUTRAL_INK,
-          ml: 1,
-          mr: -0.5,
-        },
-      }}
-    />
-  )
-}
-
-const typeColumns: ReportColumn<ReportOperationTypeStat>[] = [
-  { key: 'name', label: 'Tip operațiune', render: (row) => row.operation_type_name },
+const typeColumns: ReportColumn<OperationStatRow>[] = [
+  operationStatNameColumn,
   { key: 'total', label: 'Lucrări', align: 'right', render: (row) => formatInt(row.total) },
   {
     key: 'completed',
@@ -168,7 +145,10 @@ export default function OperationsTab({ filters }: OperationsTabProps) {
     valueFormatter: (value: number | null) => `${formatInt(value ?? 0)} lucrări`,
   }))
   const countByType = foldSeries(
-    data.by_type.map((type) => ({ label: type.operation_type_name, value: type.total }))
+    sumByOperationGroup(data.by_type).map((group) => ({
+      label: group.operation_group_name,
+      value: group.total,
+    }))
   )
 
   return (
@@ -199,7 +179,7 @@ export default function OperationsTab({ filters }: OperationsTabProps) {
         </Grid>
         <Grid size={{ xs: 12, lg: 4 }}>
           <ChartCard
-            title="Lucrări pe tip de operațiune"
+            title="Lucrări pe grupe"
             subtitle="Număr de lucrări din perioada selectată"
             isEmpty={countByType.length === 0}
           >
@@ -228,11 +208,11 @@ export default function OperationsTab({ filters }: OperationsTabProps) {
       </Grid>
 
       <ReportTable
-        title="Sinteză pe tip de operațiune"
+        title="Sinteză pe grupe și lucrări"
         subtitle={`${formatHa(data.metrics.planned_area_ha)} planificate · ${formatHa(data.metrics.realized_area_ha)} realizate · cost estimat ${formatDecimal(data.metrics.estimated_cost, 2)} · cost real ${formatDecimal(data.metrics.real_cost, 2)}`}
         columns={typeColumns}
-        rows={data.by_type}
-        rowKey={(row) => row.operation_type_id}
+        rows={operationStatRows(data.by_type)}
+        rowKey={(row) => row.key}
         csvName="raport-operatiuni-pe-tip"
         maxHeight={320}
       />

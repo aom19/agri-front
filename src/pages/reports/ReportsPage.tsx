@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { Box, Button, GlobalStyles, Stack, Tab, Tabs, Typography } from '@mui/material'
 import {
   AgricultureOutlined,
+  AutoAwesomeOutlined,
+  BalanceOutlined,
   BuildOutlined,
   DashboardOutlined,
   GrassOutlined,
@@ -23,7 +25,10 @@ import OperatorsTab from './tabs/OperatorsTab'
 import StocksTab from './tabs/StocksTab'
 import CropsTab from './tabs/CropsTab'
 import WeatherTab from './tabs/WeatherTab'
-import ReportSubscriptionCard from './components/ReportSubscriptionCard'
+import CompareTab from './tabs/CompareTab'
+import AiAnalysisTab from './tabs/AiAnalysisTab'
+import { useHasPermission } from '../../hooks/usePermissions'
+import { operationFilterParams } from '../../schemas/operation.schema'
 
 const TABS = [
   { key: 'summary', label: 'Sumar', icon: DashboardOutlined },
@@ -34,21 +39,27 @@ const TABS = [
   { key: 'stocks', label: 'Stocuri', icon: WarehouseOutlined },
   { key: 'crops', label: 'Culturi', icon: GrassOutlined },
   { key: 'weather', label: 'Meteo', icon: WbSunnyOutlined },
+  // T24: doar cu ai_analysis:read (vezi visibleTabs)
+  { key: 'ai', label: 'Analiză AI', icon: AutoAwesomeOutlined },
 ] as const
 
-type TabKey = (typeof TABS)[number]['key']
+// Comparația nu e un tab, ci o vedere deschisă din butonul de lângă „Trimite pe e-mail”.
+type TabKey = (typeof TABS)[number]['key'] | 'compare'
+
+// Alegerea din comparație (tip, cele două entități) supraviețuiește resetării filtrelor.
+const COMPARE_PARAMS = ['tab', 'cmp', 'a', 'b']
 
 const PARAM_NAMES: Record<keyof ReportFilterState, string> = {
   from: 'from',
   to: 'to',
   fieldId: 'field_id',
-  operationTypeId: 'operation_type_id',
+  operationType: 'operation_type',
   machineId: 'machine_id',
   operatorId: 'operator_id',
 }
 
 function isTabKey(value: string | null): value is TabKey {
-  return TABS.some((tab) => tab.key === value)
+  return value === 'compare' || TABS.some((tab) => tab.key === value)
 }
 
 function toNumberOrUndefined(value: string) {
@@ -60,14 +71,16 @@ export default function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const defaults = useMemo(() => defaultReportFilterState(), [])
 
-  const tab: TabKey = isTabKey(searchParams.get('tab'))
-    ? (searchParams.get('tab') as TabKey)
-    : 'summary'
+  const canSeeAi = useHasPermission('ai_analysis:read')
+  const visibleTabs = TABS.filter((item) => item.key !== 'ai' || canSeeAi)
+  const requestedTab = searchParams.get('tab')
+  const tab: TabKey =
+    isTabKey(requestedTab) && (requestedTab !== 'ai' || canSeeAi) ? requestedTab : 'summary'
   const state: ReportFilterState = {
     from: searchParams.get(PARAM_NAMES.from) ?? defaults.from,
     to: searchParams.get(PARAM_NAMES.to) ?? defaults.to,
     fieldId: searchParams.get(PARAM_NAMES.fieldId) ?? '',
-    operationTypeId: searchParams.get(PARAM_NAMES.operationTypeId) ?? '',
+    operationType: searchParams.get(PARAM_NAMES.operationType) ?? '',
     machineId: searchParams.get(PARAM_NAMES.machineId) ?? '',
     operatorId: searchParams.get(PARAM_NAMES.operatorId) ?? '',
   }
@@ -93,8 +106,10 @@ export default function ReportsPage() {
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams()
-        const currentTab = previous.get('tab')
-        if (currentTab) next.set('tab', currentTab)
+        for (const param of COMPARE_PARAMS) {
+          const value = previous.get(param)
+          if (value) next.set(param, value)
+        }
         return next
       },
       { replace: true }
@@ -118,11 +133,11 @@ export default function ReportsPage() {
       from: state.from,
       to: state.to,
       field_id: state.fieldId || undefined,
-      operation_type_id: toNumberOrUndefined(state.operationTypeId),
+      ...operationFilterParams(state.operationType),
       machine_id: toNumberOrUndefined(state.machineId),
       operator_id: toNumberOrUndefined(state.operatorId),
     }),
-    [state.from, state.to, state.fieldId, state.operationTypeId, state.machineId, state.operatorId]
+    [state.from, state.to, state.fieldId, state.operationType, state.machineId, state.operatorId]
   )
 
   return (
@@ -159,30 +174,48 @@ export default function ReportsPage() {
             din datele fermei · {state.from} – {state.to}
           </Typography>
         </Box>
-        <Button
+        <Stack
           className="no-print"
-          variant="outlined"
-          startIcon={<PrintOutlined />}
-          onClick={() => window.print()}
-          sx={{ flexShrink: 0 }}
+          direction="row"
+          spacing={1}
+          useFlexGap
+          // pe telefon butoanele umplu rândul, fără margini rămase de la spacing la rândul nou
+          sx={{
+            flexShrink: 0,
+            flexWrap: 'wrap',
+            '& > *': { flex: { xs: '1 1 auto', sm: '0 0 auto' } },
+          }}
         >
-          Export PDF
-        </Button>
+          <Button
+            variant={tab === 'compare' ? 'contained' : 'outlined'}
+            startIcon={<BalanceOutlined />}
+            onClick={() => changeTab(tab === 'compare' ? 'summary' : 'compare')}
+            aria-pressed={tab === 'compare'}
+          >
+            Comparație
+          </Button>
+          <Button variant="outlined" startIcon={<PrintOutlined />} onClick={() => window.print()}>
+            Export PDF
+          </Button>
+        </Stack>
       </Stack>
 
-      <Box className="no-print">
-        <ReportFilters value={state} onChange={updateFilters} onReset={resetFilters} />
-      </Box>
+      {/* analiza AI lucrează pe sezon, nu pe perioadă */}
+      {tab !== 'ai' && (
+        <Box className="no-print">
+          <ReportFilters value={state} onChange={updateFilters} onReset={resetFilters} />
+        </Box>
+      )}
 
       <Tabs
-        value={tab}
+        value={tab === 'compare' ? false : tab}
         onChange={(_, value: TabKey) => changeTab(value)}
         variant="scrollable"
         allowScrollButtonsMobile
         className="no-print"
         sx={{ mb: 2.5, borderBottom: '1px solid #e0e6e2' }}
       >
-        {TABS.map((item) => {
+        {visibleTabs.map((item) => {
           const Icon = item.icon
           return (
             <Tab
@@ -205,10 +238,8 @@ export default function ReportsPage() {
       {tab === 'stocks' && <StocksTab filters={filters} />}
       {tab === 'crops' && <CropsTab filters={filters} />}
       {tab === 'weather' && <WeatherTab filters={filters} />}
-
-      <Box sx={{ mt: 2.5 }}>
-        <ReportSubscriptionCard />
-      </Box>
+      {tab === 'compare' && <CompareTab filters={filters} />}
+      {tab === 'ai' && <AiAnalysisTab />}
     </Box>
   )
 }
