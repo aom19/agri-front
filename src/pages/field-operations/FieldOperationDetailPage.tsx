@@ -753,7 +753,15 @@ export default function FieldOperationDetailPage() {
                     label: 'Combustibil consumat',
                     value: formatMetric(operation.fuel_used_l, 'l', 1),
                   },
-                  { label: 'Ore de mașină', value: formatMetric(operation.machine_hours, 'h', 2) },
+                  // orele utilajului sunt orele lucrate (T61); cele tastate rămân doar la lucrările vechi
+                  ...(operation.machine_hours != null
+                    ? [
+                        {
+                          label: 'Ore de mașină',
+                          value: formatMetric(operation.machine_hours, 'h', 2),
+                        },
+                      ]
+                    : []),
                 ].map((item) => (
                   <Stack key={item.label} direction="row" sx={{ justifyContent: 'space-between' }}>
                     <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>

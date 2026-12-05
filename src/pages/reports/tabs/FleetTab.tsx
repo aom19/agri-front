@@ -143,7 +143,7 @@ const machineColumns: ReportColumn<ReportMachineRow>[] = [
   { key: 'year', label: 'An', align: 'right', render: (row) => row.year ?? '-' },
   {
     key: 'hours',
-    label: 'Ore funcționare',
+    label: 'Contor (h)',
     align: 'right',
     render: (row) => formatDecimal(row.operating_hours, 0),
     csv: (row) => row.operating_hours,
@@ -153,6 +153,20 @@ const machineColumns: ReportColumn<ReportMachineRow>[] = [
     label: 'Lucrări în perioadă',
     align: 'right',
     render: (row) => formatInt(row.operations_count),
+  },
+  {
+    key: 'worked',
+    label: 'Ore lucrate',
+    align: 'right',
+    render: (row) => formatDecimal(row.hours_in_period, 1),
+    csv: (row) => row.hours_in_period,
+  },
+  {
+    key: 'meter',
+    label: 'Ore de bord',
+    align: 'right',
+    render: (row) => (row.meter_hours != null ? formatDecimal(row.meter_hours, 1) : '-'),
+    csv: (row) => row.meter_hours ?? '',
   },
   {
     key: 'area',
@@ -289,7 +303,7 @@ export default function FleetTab({ filters }: FleetTabProps) {
 
       <ReportTable
         title="Mașini"
-        subtitle="Lucrările și hectarele se referă la perioada selectată; orele de funcționare sunt valoarea curentă"
+        subtitle="Lucrările, orele și hectarele se referă la perioada selectată; contorul e valoarea curentă. Orele lucrate vin din zilele de lucru, orele de bord din citirile de la alimentări."
         columns={machineColumns}
         rows={data.machines}
         rowKey={(row) => row.id}

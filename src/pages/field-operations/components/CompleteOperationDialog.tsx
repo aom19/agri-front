@@ -33,6 +33,7 @@ import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 import { defaultFuelResourceId, formatQuantity, toNumber } from '../completion.helpers'
 import { CREW_ROLE_LABELS } from '../crews'
+import { formatHours } from '../schedule'
 
 type CompleteOperationDialogProps = {
   open: boolean
@@ -69,13 +70,14 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
   )
   const [fuel, setFuel] = useState('')
   const [fuelResource, setFuelResource] = useState('')
-  const [hours, setHours] = useState('')
   const [notes, setNotes] = useState('')
   const [consume, setConsume] = useState(true)
   const [overrides, setOverrides] = useState<Record<number, string>>({})
   // orele utilajelor de sprijin, pe id-ul echipajului; gol = orele lucrării
   const [crewHours, setCrewHours] = useState<Record<number, string>>({})
   const crewsWithMachine = (operation.support_crews ?? []).filter((crew) => crew.machine_id)
+  // orele vin din zilele de lucru (T61); utilajele de sprijin le primesc implicit
+  const workedHours = Math.round((operation.worked_hours ?? 0) * 100) / 100
   const [error, setError] = useState<string | null>(null)
 
   const areaValue = toNumber(area)
@@ -107,7 +109,6 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
   }
 
   const handleSubmit = () => {
-    const hoursValue = toNumber(hours)
     if (area.trim() !== '' && (areaValue == null || areaValue < 0)) {
       setError('Suprafața realizată trebuie să fie un număr pozitiv.')
       return
@@ -118,10 +119,6 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
     }
     if (fuelValue != null && fuelValue > 0 && fuelResourceId == null) {
       setError('Alege resursa de combustibil din care se scade consumul.')
-      return
-    }
-    if (hours.trim() !== '' && (hoursValue == null || hoursValue < 0)) {
-      setError('Orele de mașină trebuie să fie un număr pozitiv.')
       return
     }
     const crewHoursPayload: { crew_id: number; machine_hours: number }[] = []
@@ -154,7 +151,6 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
           area_completed_ha: areaValue,
           fuel_used_l: fuelValue,
           fuel_resource_id: fuelValue != null ? fuelResourceId : null,
-          machine_hours: hoursValue,
           notes,
           resources,
           consume_from_template: consume,
@@ -201,33 +197,27 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
             Înregistrează datele reale ale lucrării. Momentul finalizării este acum, iar durata
             reală se calculează față de momentul pornirii.
           </Typography>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <TextField
-              label="Suprafață realizată (ha)"
-              value={area}
-              onChange={(event) => recalculateFromArea(event.target.value)}
-              size="small"
-              fullWidth
-              slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-            />
-            <TextField
-              label="Ore de mașină"
-              value={hours}
-              onChange={(event) => setHours(event.target.value)}
-              size="small"
-              fullWidth
-              slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-              helperText={operation.machine_id ? 'Se adaugă la orele mașinii' : undefined}
-            />
-          </Stack>
+          <TextField
+            label="Suprafață realizată (ha)"
+            value={area}
+            onChange={(event) => recalculateFromArea(event.target.value)}
+            size="small"
+            fullWidth
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+            helperText={
+              workedHours > 0
+                ? `Ore lucrate: ${formatHours(workedHours)}, din zilele de lucru; se adaugă și la orele utilajului.`
+                : 'Orele lucrate vin din zilele de lucru.'
+            }
+          />
           {crewsWithMachine.length > 0 && (
             <Stack spacing={1} component="section" aria-label="Orele echipajelor de sprijin">
               <Typography sx={{ fontWeight: 800, fontSize: '0.9rem' }}>
                 Orele utilajelor de sprijin
               </Typography>
               <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem', mt: '0 !important' }}>
-                Implicit au orele lucrării. Completează doar dacă un utilaj a lucrat mai puțin sau
-                mai mult.
+                Implicit au orele lucrării, din zilele de lucru. Completează doar dacă un utilaj a
+                lucrat mai puțin sau mai mult.
               </Typography>
               <Box
                 sx={{
@@ -244,7 +234,7 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
                     onChange={(event) =>
                       setCrewHours((current) => ({ ...current, [crew.id]: event.target.value }))
                     }
-                    placeholder={hours.trim() !== '' ? hours : undefined}
+                    placeholder={workedHours > 0 ? String(workedHours) : undefined}
                     size="small"
                     fullWidth
                     slotProps={{ htmlInput: { inputMode: 'decimal' } }}
