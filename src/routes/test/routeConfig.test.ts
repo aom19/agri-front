@@ -13,7 +13,7 @@ describe('routeConfig', () => {
   it('findNavLabel alege cea mai lungă potrivire, inclusiv din grupuri', () => {
     expect(findNavLabel('/')).toBe('Tablou de bord')
     expect(findNavLabel('/admin/users/5')).toBe('Utilizatori')
-    expect(findNavLabel('/admin/resource-types')).toBe('Categorii de resurse')
+    expect(findNavLabel('/admin/resource-types')).toBeUndefined()
     expect(findNavLabel('/resources')).toBe('Resurse și stocuri')
     expect(findNavLabel('/weather-map')).toBe('Hartă meteo')
     expect(findNavLabel('/map')).toBe('Hartă fermă')

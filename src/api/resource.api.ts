@@ -10,21 +10,13 @@ export type ResourceCategory =
   | 'harvest'
   | 'other'
 
-export type ResourceType = {
-  id: number
-  name: string
-  category: ResourceCategory
-  default_unit: string
-  created_at: string
-  updated_at: string
-}
-
 // Resursa are stocul ei: cantitatea se modifică doar prin mișcări de stoc.
 export type Resource = {
   id: number
   name: string
-  resource_type_id: number
-  resource_type?: ResourceType
+  category: ResourceCategory
+  /** Unitatea stocului: L, kg, t, m3, buc (resursele de recoltă iau unitatea culturii). */
+  unit: string
   price_per_unit: number
   quantity: number
   minimum_quantity: number
@@ -36,7 +28,8 @@ export type Resource = {
 // La editare cantitatea lipsește: corecțiile se fac prin mișcări de stoc.
 export type ResourcePayload = {
   name: string
-  resource_type_id: number
+  category: ResourceCategory
+  unit: string
   price_per_unit: number
   minimum_quantity: number
   notes: string | null
@@ -47,13 +40,7 @@ export type ResourceCreatePayload = ResourcePayload & {
   quantity: number
 }
 
-export type ResourceTypePayload = {
-  name: string
-  category: ResourceCategory
-  default_unit: string
-}
-
-/** Filtrul de listare aplicat în API (SQL): categoria tipului de resursă și text în nume/tip/unitate. */
+/** Filtrul de listare aplicat în API (SQL): categoria resursei și text în nume/categorie/unitate. */
 export type ResourceListFilter = {
   category?: string
   q?: string
@@ -71,16 +58,6 @@ function filterParams(filter: ResourceListFilter = {}) {
 }
 
 export const resourceApi = {
-  getAllResourceTypes: () => api.get<ResourceType[]>('/resource-types').then((r) => r.data),
-
-  createResourceType: (payload: ResourceTypePayload) =>
-    api.post<ResourceType>('/resource-types', payload).then((r) => r.data),
-
-  updateResourceType: (id: string, payload: ResourceTypePayload) =>
-    api.patch<ResourceType>(`/resource-types/${id}`, payload).then((r) => r.data),
-
-  deleteResourceType: (id: string) => api.delete(`/resource-types/${id}`).then((r) => r.data),
-
   /** O pagină de resurse, filtrată în API după categorie și text. */
   getResourcesPage: (params: ResourceListFilter & PageParams) =>
     api

@@ -3,7 +3,7 @@ import type { GeoJSONPolygon } from '../../api/fields.api'
 import type { ReportGranularity } from '../../api/reports.api'
 import { fuelTypeOptions, machineTypeOptions } from '../../schemas/machine.schema'
 import { implementTypeOptions } from '../../schemas/implement.schema'
-import { resourceCategoryOptions } from '../../schemas/resourceType.schema'
+import { resourceCategoryOptions } from '../../schemas/resource.schema'
 
 // Formatele de dată sunt comune aplicației; rămân exportate și de aici pentru rapoarte.
 export { formatDate, formatDateTime, formatIsoDay } from '../../utils/dateFormat'

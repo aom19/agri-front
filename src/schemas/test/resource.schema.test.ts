@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { resourceFormSchema } from '../resource.schema'
 import {
+  defaultUnitByCategory,
   resourceCategoryOptions,
   resourceCategoryValues,
-  resourceTypeFormSchema,
-} from '../resourceType.schema'
+  resourceFormSchema,
+  resourceUnitLabel,
+  resourceUnitOptions,
+  resourceUnitValues,
+} from '../resource.schema'
 
 describe('resource.schema', () => {
   const valid = {
     name: 'Motorină',
-    resourceTypeId: '1',
+    category: 'fuel',
+    unit: 'L',
     pricePerUnit: '7.5',
     quantity: '10',
     minimumQuantity: '0',
@@ -21,29 +25,52 @@ describe('resource.schema', () => {
     expect(resourceFormSchema.safeParse({ ...valid, pricePerUnit: '' }).success).toBe(false)
     expect(resourceFormSchema.safeParse({ ...valid, pricePerUnit: 'abc' }).success).toBe(false)
     expect(resourceFormSchema.safeParse({ ...valid, pricePerUnit: '-1' }).success).toBe(false)
-    expect(resourceFormSchema.safeParse({ ...valid, name: '', resourceTypeId: '' }).success).toBe(
-      false
-    )
+    expect(resourceFormSchema.safeParse({ ...valid, name: '' }).success).toBe(false)
   })
 })
 
-describe('resourceType.schema', () => {
-  it('validează categoria și unitatea implicită', () => {
-    expect(
-      resourceTypeFormSchema.safeParse({ name: 'Combustibil', category: 'fuel', defaultUnit: 'l' })
-        .success
-    ).toBe(true)
-    const result = resourceTypeFormSchema.safeParse({ name: '', category: 'gaz', defaultUnit: '' })
+// T49: categoria și unitatea sunt pe resursă, din liste fixe.
+describe('resource.schema – categoria și unitatea', () => {
+  const valid = {
+    name: 'Motorină',
+    category: 'fuel',
+    unit: 'L',
+    pricePerUnit: '7.5',
+    quantity: '10',
+    minimumQuantity: '0',
+    notes: '',
+  }
+
+  it('acceptă doar categoriile și unitățile din listă', () => {
+    expect(resourceFormSchema.safeParse({ ...valid, category: 'water', unit: 'm3' }).success).toBe(
+      true
+    )
+    const result = resourceFormSchema.safeParse({ ...valid, category: 'gaz', unit: 'galoane' })
     expect(result.success).toBe(false)
-    expect(result.error!.issues.map((i) => i.path[0])).toEqual(['name', 'category', 'defaultUnit'])
+    expect(result.error!.issues.map((i) => [i.path[0], i.message])).toEqual([
+      ['category', 'Alege categoria resursei.'],
+      ['unit', 'Alege unitatea.'],
+    ])
+    expect(resourceFormSchema.safeParse({ ...valid, category: '', unit: '' }).success).toBe(false)
+  })
+
+  it('listele sunt complete și fiecare categorie are o unitate obișnuită din listă', () => {
     expect(resourceCategoryOptions.map((o) => o.value)).toEqual([...resourceCategoryValues])
+    expect(resourceUnitOptions.map((o) => o.value)).toEqual([...resourceUnitValues])
+    for (const category of resourceCategoryValues) {
+      expect(resourceUnitValues).toContain(defaultUnitByCategory[category])
+    }
+    expect(resourceUnitLabel('m3')).toBe('m³')
+    expect(resourceUnitLabel('kg')).toBe('kg')
+    expect(resourceUnitLabel(undefined)).toBe('')
   })
 })
 
 describe('resource.schema – stocul', () => {
   const valid = {
     name: 'Motorină',
-    resourceTypeId: '1',
+    category: 'fuel',
+    unit: 'L',
     pricePerUnit: '7.5',
     quantity: '10',
     minimumQuantity: '0',

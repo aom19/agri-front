@@ -12,7 +12,6 @@ import PageLoader from './PageLoader'
 
 const MachinesPage = lazy(() => import('../../pages/machines/MachinesPage'))
 const ResourcesPage = lazy(() => import('../../pages/resources/ResourcesPage'))
-const ResourceTypesPage = lazy(() => import('../../pages/resource-types/ResourceTypesPage'))
 const ImplementsPage = lazy(() => import('../../pages/implements/ImplementsPage'))
 const FieldsPage = lazy(() => import('../../pages/fields/FieldsPage'))
 const WeatherMapPage = lazy(() => import('../../pages/weather/WeatherMapPage'))
@@ -145,16 +144,8 @@ const PrivateRoutes = () => {
         />
         {/* Stocurile sunt pe pagina resurselor (T12); vechiul link duce acolo. */}
         <Route path="/stocks" element={<Navigate to="/resources" replace />} />
-        <Route
-          path="/admin/resource-types"
-          element={
-            <RequirePermission permission="resources:read">
-              <Suspense fallback={<PageLoader />}>
-                <ResourceTypesPage />
-              </Suspense>
-            </RequirePermission>
-          }
-        />
+        {/* Categoriile de resurse sunt o listă fixă (T49); vechiul link duce la resurse. */}
+        <Route path="/admin/resource-types" element={<Navigate to="/resources" replace />} />
         <Route
           path="/implements"
           element={
