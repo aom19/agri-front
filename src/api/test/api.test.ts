@@ -561,30 +561,6 @@ const cases: Case[] = [
   },
 
   {
-    name: 'resource.getAllResourceTypes',
-    call: () => resourceApi.getAllResourceTypes(),
-    method: 'get',
-    url: '/resource-types',
-  },
-  {
-    name: 'resource.createResourceType',
-    call: () => resourceApi.createResourceType(anyPayload),
-    method: 'post',
-    url: '/resource-types',
-  },
-  {
-    name: 'resource.updateResourceType',
-    call: () => resourceApi.updateResourceType('1', anyPayload),
-    method: 'patch',
-    url: '/resource-types/1',
-  },
-  {
-    name: 'resource.deleteResourceType',
-    call: () => resourceApi.deleteResourceType('1'),
-    method: 'delete',
-    url: '/resource-types/1',
-  },
-  {
     name: 'resource.getAllResources',
     call: () => resourceApi.getAllResources(),
     method: 'get',

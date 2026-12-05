@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import ResourceCategoryChips from '../../components/ResourceCategoryChips'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
-import { RESOURCE_CATEGORY_LABELS } from '../../utils/resourceCategories'
+import { resourceCategoryLabel } from '../../utils/resourceCategories'
 import {
   AddOutlined,
   DeleteOutlined,
@@ -46,13 +46,19 @@ import {
   useDeleteResource,
   useResourceCategoryCounts,
   RESOURCES_KEY,
-  useResourceTypes,
   useUpdateResource,
 } from '../../hooks/useResources'
 import {
+  defaultUnitByCategory,
+  resourceCategoryOptions,
   resourceFormSchema,
+  resourceUnitLabel,
+  resourceUnitOptions,
+  resourceUnitValues,
+  type ResourceCategoryValue,
   type ResourceFormErrors,
-  type ResourceFormValues,
+  type ResourceFormState,
+  type ResourceUnitValue,
 } from '../../schemas/resource.schema'
 import { useNotificationStore } from '../../store/notification.store'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
@@ -64,21 +70,25 @@ import ResponsiveTable from '../../components/ResponsiveTable'
 
 type FormMode = 'create' | 'edit' | 'view'
 
-const categoryLabel = RESOURCE_CATEGORY_LABELS
-
-const initialFormState: ResourceFormValues = {
+const initialFormState: ResourceFormState = {
   name: '',
-  resourceTypeId: '',
+  category: '',
+  unit: '',
   pricePerUnit: '',
   quantity: '0',
   minimumQuantity: '0',
   notes: '',
 }
 
-function mapResourceToFormState(resource: Resource): ResourceFormValues {
+// O resursă de recoltă poate avea unitatea culturii, din afara listei: atunci unitatea se alege.
+const isListedUnit = (unit: string): unit is ResourceUnitValue =>
+  (resourceUnitValues as readonly string[]).includes(unit)
+
+function mapResourceToFormState(resource: Resource): ResourceFormState {
   return {
     name: resource.name,
-    resourceTypeId: String(resource.resource_type_id),
+    category: resource.category,
+    unit: isListedUnit(resource.unit) ? resource.unit : '',
     pricePerUnit: String(resource.price_per_unit),
     quantity: String(resource.quantity),
     minimumQuantity: String(resource.minimum_quantity),
@@ -101,7 +111,7 @@ export default function ResourcesPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<FormMode>('create')
   const [selectedResource, setSelectedResource] = useState<Resource | null>(null)
-  const [formState, setFormState] = useState<ResourceFormValues>(initialFormState)
+  const [formState, setFormState] = useState<ResourceFormState>(initialFormState)
   const [formErrors, setFormErrors] = useState<ResourceFormErrors>({})
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [resourceToDelete, setResourceToDelete] = useState<Resource | null>(null)
@@ -122,7 +132,6 @@ export default function ResourcesPage() {
   )
   const resourcesData = resourcesPage?.items
   const { data: categoryCounts } = useResourceCategoryCounts()
-  const { data: resourceTypesData, isPending: resourceTypesLoading } = useResourceTypes()
 
   const createResource = useCreateResource()
   const updateResource = useUpdateResource()
@@ -131,19 +140,7 @@ export default function ResourcesPage() {
   const submitting = createResource.isPending || updateResource.isPending
   const deleting = deleteResource.isPending
 
-  const isPending = resourcesLoading || resourceTypesLoading
-
-  const resourceTypeById = useMemo(() => {
-    const map = new Map<number, { name: string; category: string; defaultUnit: string }>()
-    for (const item of resourceTypesData ?? []) {
-      map.set(item.id, {
-        name: item.name,
-        category: item.category,
-        defaultUnit: item.default_unit,
-      })
-    }
-    return map
-  }, [resourceTypesData])
+  const isPending = resourcesLoading
 
   // lista vine deja filtrată și ordonată din API
   const filteredResources = resourcesData ?? []
@@ -206,7 +203,8 @@ export default function ResourcesPage() {
       const nextErrors: ResourceFormErrors = {}
 
       if (fieldErrors.name?.[0]) nextErrors.name = fieldErrors.name[0]
-      if (fieldErrors.resourceTypeId?.[0]) nextErrors.resourceTypeId = fieldErrors.resourceTypeId[0]
+      if (fieldErrors.category?.[0]) nextErrors.category = fieldErrors.category[0]
+      if (fieldErrors.unit?.[0]) nextErrors.unit = fieldErrors.unit[0]
       if (fieldErrors.pricePerUnit?.[0]) nextErrors.pricePerUnit = fieldErrors.pricePerUnit[0]
       if (fieldErrors.quantity?.[0]) nextErrors.quantity = fieldErrors.quantity[0]
       if (fieldErrors.minimumQuantity?.[0])
@@ -222,7 +220,8 @@ export default function ResourcesPage() {
     const parsedValues = validation.data
     const payload = {
       name: parsedValues.name,
-      resource_type_id: Number(parsedValues.resourceTypeId),
+      category: parsedValues.category,
+      unit: parsedValues.unit,
       price_per_unit: Number(parsedValues.pricePerUnit),
       minimum_quantity: Number(parsedValues.minimumQuantity),
       notes: parsedValues.notes || null,
@@ -257,7 +256,15 @@ export default function ResourcesPage() {
 
   const isView = formMode === 'view'
   const isCreate = formMode === 'create'
-  const formUnit = resourceTypeById.get(Number(formState.resourceTypeId))?.defaultUnit ?? ''
+  const formUnit = resourceUnitLabel(formState.unit)
+
+  // La alegerea categoriei, unitatea ia valoarea obișnuită pentru ea, dacă n-a fost schimbată de mână.
+  const changeCategory = (category: ResourceCategoryValue) =>
+    setFormState((prev) => {
+      const previousDefault = prev.category ? defaultUnitByCategory[prev.category] : ''
+      const keepUnit = prev.unit !== '' && prev.unit !== previousDefault
+      return { ...prev, category, unit: keepUnit ? prev.unit : defaultUnitByCategory[category] }
+    })
   const unitAdornment = formUnit
     ? { input: { endAdornment: <InputAdornment position="end">{formUnit}</InputAdornment> } }
     : undefined
@@ -289,7 +296,7 @@ export default function ResourcesPage() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           label="Caută resursă"
-          placeholder="după nume, tip, categorie sau unitate"
+          placeholder="după nume, categorie sau unitate"
           fullWidth
           slotProps={{
             input: {
@@ -324,7 +331,7 @@ export default function ResourcesPage() {
                     <Typography sx={{ fontWeight: 700 }}>Nume</Typography>
                   </TableCell>
                   <TableCell>
-                    <Typography sx={{ fontWeight: 700 }}>Tip</Typography>
+                    <Typography sx={{ fontWeight: 700 }}>Categorie</Typography>
                   </TableCell>
                   <TableCell>
                     <Typography sx={{ fontWeight: 700 }}>Cantitate</Typography>
@@ -346,13 +353,12 @@ export default function ResourcesPage() {
 
               <TableBody>
                 {filteredResources.map((resource) => {
-                  const resourceType = resourceTypeById.get(resource.resource_type_id)
-                  const unit = resourceType?.defaultUnit ?? ''
+                  const unit = resourceUnitLabel(resource.unit)
                   const low = isLowStock(resource)
                   return (
                     <TableRow key={resource.id} hover>
                       <TableCell>{resource.name}</TableCell>
-                      <TableCell>{resourceType?.name ?? '-'}</TableCell>
+                      <TableCell>{resourceCategoryLabel(resource.category)}</TableCell>
                       <TableCell>
                         {formatQuantity(resource.quantity)} {unit}
                       </TableCell>
@@ -456,32 +462,51 @@ export default function ResourcesPage() {
             />
 
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-              <FormControl fullWidth error={Boolean(formErrors.resourceTypeId)}>
-                <InputLabel id="resource-type-label">Tip resursă</InputLabel>
+              <FormControl fullWidth error={Boolean(formErrors.category)} required>
+                <InputLabel id="resource-category-label">Categorie</InputLabel>
                 <Select
-                  labelId="resource-type-label"
-                  label="Tip resursă"
-                  value={formState.resourceTypeId}
-                  onChange={(event) => {
-                    const selectedId = event.target.value
-                    setFormState((prev) => ({
-                      ...prev,
-                      resourceTypeId: selectedId,
-                    }))
-                  }}
+                  labelId="resource-category-label"
+                  label="Categorie"
+                  value={formState.category}
+                  onChange={(event) => changeCategory(event.target.value as ResourceCategoryValue)}
                   disabled={submitting || isView}
                 >
-                  {(resourceTypesData ?? []).map((typeItem) => (
-                    <MenuItem key={typeItem.id} value={String(typeItem.id)}>
-                      {typeItem.name} ({categoryLabel[typeItem.category] ?? typeItem.category})
+                  {resourceCategoryOptions.map((option) => (
+                    <MenuItem key={option.value} value={option.value}>
+                      {option.label}
                     </MenuItem>
                   ))}
                 </Select>
-                {formErrors.resourceTypeId && (
-                  <FormHelperText>{formErrors.resourceTypeId}</FormHelperText>
-                )}
+                {formErrors.category && <FormHelperText>{formErrors.category}</FormHelperText>}
               </FormControl>
 
+              <FormControl fullWidth error={Boolean(formErrors.unit)} required>
+                <InputLabel id="resource-unit-label">Unitate</InputLabel>
+                <Select
+                  labelId="resource-unit-label"
+                  label="Unitate"
+                  value={formState.unit}
+                  onChange={(event) =>
+                    setFormState((prev) => ({
+                      ...prev,
+                      unit: event.target.value as ResourceUnitValue,
+                    }))
+                  }
+                  disabled={submitting || isView}
+                >
+                  {resourceUnitOptions.map((option) => (
+                    <MenuItem key={option.value} value={option.value}>
+                      {option.label}
+                    </MenuItem>
+                  ))}
+                </Select>
+                <FormHelperText>
+                  {formErrors.unit ?? 'În ea se țin stocul, minimul și normele din template-uri.'}
+                </FormHelperText>
+              </FormControl>
+            </Stack>
+
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
               <TextField
                 label="Preț per unitate"
                 required
@@ -491,12 +516,9 @@ export default function ResourcesPage() {
                 }
                 disabled={submitting || isView}
                 error={Boolean(formErrors.pricePerUnit)}
-                helperText={formErrors.pricePerUnit}
+                helperText={formErrors.pricePerUnit ?? (formUnit ? `lei / ${formUnit}` : 'lei')}
                 fullWidth
               />
-            </Stack>
-
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
               <TextField
                 label={isCreate ? 'Cantitate inițială' : 'Cantitate'}
                 required={isCreate}
@@ -572,11 +594,7 @@ export default function ResourcesPage() {
       <StockMovementsDialog
         open={Boolean(movementsResource)}
         resource={movementsResource}
-        unit={
-          movementsResource
-            ? (resourceTypeById.get(movementsResource.resource_type_id)?.defaultUnit ?? '')
-            : ''
-        }
+        unit={resourceUnitLabel(movementsResource?.unit)}
         canUpdate={canWrite}
         onClose={() => setMovementsResourceId(null)}
       />

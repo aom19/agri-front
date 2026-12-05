@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cropsApi, type FieldCrop } from '../../../api/crops.api'
 import { permissionsApi, type Permission } from '../../../api/permissions.api'
-import { resourceApi, type Resource, type ResourceType } from '../../../api/resource.api'
+import { resourceApi, type Resource } from '../../../api/resource.api'
 import { stockMovementsApi, type StockMovement } from '../../../api/stockMovement.api'
 import { renderWithProviders, setAuth } from '../../../test/utils'
 import ResourcesPage from '../ResourcesPage'
@@ -13,12 +13,11 @@ vi.mock('../../../api/resource.api')
 vi.mock('../../../api/stockMovement.api')
 vi.mock('../../../api/crops.api')
 
-const fuel = { id: 1, name: 'Combustibil', category: 'fuel', default_unit: 'l' } as ResourceType
-
 const diesel = {
   id: 4,
   name: 'Motorină',
-  resource_type_id: 1,
+  category: 'fuel',
+  unit: 'L',
   price_per_unit: 7,
   quantity: 5,
   minimum_quantity: 10,
@@ -28,7 +27,8 @@ const diesel = {
 const harvest = {
   id: 5,
   name: 'Recoltă grâu',
-  resource_type_id: 1,
+  category: 'harvest',
+  unit: 't',
   price_per_unit: 0,
   quantity: 0,
   minimum_quantity: 0,
@@ -53,10 +53,12 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
       page: 1,
       page_size: 25,
     })
-    vi.mocked(resourceApi.getAllResourceTypes).mockResolvedValue([fuel])
     vi.mocked(resourceApi.getResourceCategoryCounts).mockResolvedValue({
       total: 2,
-      by_category: [{ category: 'fuel', count: 2 }],
+      by_category: [
+        { category: 'fuel', count: 1 },
+        { category: 'harvest', count: 1 },
+      ],
     })
     vi.mocked(cropsApi.getFieldCrops).mockResolvedValue([])
     vi.mocked(resourceApi.createResource).mockResolvedValue(diesel)
@@ -74,10 +76,12 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
     renderWithProviders(<ResourcesPage />)
 
     const dieselRow = (await screen.findByText('Motorină')).closest('tr')!
-    expect(within(dieselRow).getByText('5 l')).toBeInTheDocument()
+    expect(within(dieselRow).getByText('5 L')).toBeInTheDocument()
+    expect(within(dieselRow).getByText('Combustibil')).toBeInTheDocument()
     expect(within(dieselRow).getByText('Stoc redus')).toBeInTheDocument()
     const harvestRow = screen.getByText('Recoltă grâu').closest('tr')!
     expect(within(harvestRow).getByText('În limite')).toBeInTheDocument()
+    expect(within(harvestRow).getByText('Recoltă')).toBeInTheDocument()
   })
 
   it('creează resursa cu stocul inițial într-un singur pas', async () => {
@@ -86,8 +90,10 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Resursă nouă' }))
     const dialog = screen.getByRole('dialog')
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nume' }), 'Benzină')
-    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Tip resursă' }))
-    await userEvent.click(await screen.findByRole('option', { name: 'Combustibil (Combustibil)' }))
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Categorie/ }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Combustibil' }))
+    // unitatea obișnuită a categoriei se completează singură
+    expect(within(dialog).getByRole('combobox', { name: /Unitate/ })).toHaveTextContent('L (litri)')
     await userEvent.type(within(dialog).getByRole('textbox', { name: /Preț per unitate/ }), '8')
     const quantity = within(dialog).getByRole('textbox', { name: /Cantitate inițială/ })
     await userEvent.clear(quantity)
@@ -100,13 +106,40 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
     await waitFor(() =>
       expect(resourceApi.createResource).toHaveBeenCalledWith({
         name: 'Benzină',
-        resource_type_id: 1,
+        category: 'fuel',
+        unit: 'L',
         price_per_unit: 8,
         quantity: 120,
         minimum_quantity: 30,
         notes: null,
       })
     )
+  })
+
+  // T49: fără „tipuri”, categoria vine din lista fixă și propune unitatea; o unitate aleasă de
+  // mână rămâne la schimbarea categoriei.
+  it('categoria propune unitatea, fără să o suprascrie pe cea aleasă de mână', async () => {
+    renderWithProviders(<ResourcesPage />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resursă nouă' }))
+    const dialog = screen.getByRole('dialog')
+    const category = within(dialog).getByRole('combobox', { name: /Categorie/ })
+    const unit = within(dialog).getByRole('combobox', { name: /Unitate/ })
+
+    await userEvent.click(category)
+    await userEvent.click(await screen.findByRole('option', { name: 'Semințe' }))
+    expect(unit).toHaveTextContent('kg')
+    await userEvent.click(category)
+    await userEvent.click(await screen.findByRole('option', { name: 'Apă' }))
+    expect(unit).toHaveTextContent('m³')
+
+    await userEvent.click(unit)
+    await userEvent.click(await screen.findByRole('option', { name: 'buc (bucăți)' }))
+    await userEvent.click(category)
+    await userEvent.click(await screen.findByRole('option', { name: 'Altele' }))
+    await userEvent.click(category)
+    await userEvent.click(await screen.findByRole('option', { name: 'Fertilizant' }))
+    expect(unit).toHaveTextContent('kg')
   })
 
   it('la editare cantitatea nu se modifică și nu se trimite', async () => {
@@ -124,7 +157,8 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
     await waitFor(() =>
       expect(resourceApi.updateResource).toHaveBeenCalledWith('4', {
         name: 'Motorină',
-        resource_type_id: 1,
+        category: 'fuel',
+        unit: 'L',
         price_per_unit: 7,
         minimum_quantity: 3,
         notes: null,
@@ -138,7 +172,7 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
     const dieselRow = (await screen.findByText('Motorină')).closest('tr')!
     await userEvent.click(within(dieselRow).getByRole('button', { name: 'Mișcări de stoc' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(/Stoc curent: 5 l/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Stoc curent: 5 L/)).toBeInTheDocument()
     await waitFor(() =>
       expect(stockMovementsApi.listPage).toHaveBeenCalledWith({
         resource_id: 4,
@@ -147,7 +181,7 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
       })
     )
 
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Cantitate (l)' }), '50')
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Cantitate (L)' }), '50')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează' }))
     await waitFor(() =>
       expect(stockMovementsApi.create).toHaveBeenCalledWith({
@@ -179,9 +213,9 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Sub pragul minim')).toBeInTheDocument()
 
-    const quantity = within(dialog).getByRole('textbox', { name: 'Cantitate (l)' })
+    const quantity = within(dialog).getByRole('textbox', { name: 'Cantitate (L)' })
     await userEvent.type(quantity, '3')
-    expect(within(dialog).getByText('Stoc după mișcare: 8 l')).toBeInTheDocument()
+    expect(within(dialog).getByText('Stoc după mișcare: 8 L')).toBeInTheDocument()
 
     // paiele balotate după închiderea culturii se pot lega de ea
     await userEvent.click(within(dialog).getByRole('combobox', { name: /Cultură pe teren/ }))

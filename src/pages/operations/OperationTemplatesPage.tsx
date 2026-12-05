@@ -48,6 +48,7 @@ import {
 } from '../../hooks/useOperations'
 import { useResources } from '../../hooks/useResources'
 import { useCrops } from '../../hooks/useCrops'
+import { resourceUnitLabel } from '../../schemas/resource.schema'
 import {
   operationTemplateFormSchema,
   operationGroupLabel,
@@ -399,7 +400,7 @@ export default function OperationTemplatesPage() {
                               key={r.id}
                               size="small"
                               variant="outlined"
-                              label={`${r.resource?.name ?? r.resource_id}: ${r.quantity_per_unit}/${item.unit}`}
+                              label={`${r.resource?.name ?? r.resource_id}: ${[r.quantity_per_unit, resourceUnitLabel(r.resource?.unit)].filter(Boolean).join(' ')}/${item.unit}`}
                             />
                           ))}
                           {item.resources.length > 3 && (

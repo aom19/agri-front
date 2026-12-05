@@ -13,7 +13,8 @@ export type TemplateResource = {
   resource?: {
     id: number
     name: string
-    resource_type_id: number
+    category: string
+    unit: string
     price_per_unit: number
     notes: string
     created_at: string
