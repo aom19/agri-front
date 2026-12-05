@@ -53,9 +53,13 @@ export const machineFormSchema = z.object({
     .refine((value) => value === '' || /^\d+$/.test(value), {
       message: 'Anul trebuie să fie un număr întreg.',
     })
-    .refine((value) => value === '' || (Number(value) >= 1900 && Number(value) <= new Date().getFullYear()), {
-      message: `Anul trebuie să fie între 1900 și ${new Date().getFullYear()}.`,
-    }),
+    .refine(
+      (value) =>
+        value === '' || (Number(value) >= 1900 && Number(value) <= new Date().getFullYear()),
+      {
+        message: `Anul trebuie să fie între 1900 și ${new Date().getFullYear()}.`,
+      }
+    ),
   registrationNumber: z.string().trim(),
   fuelType: z.enum(fuelTypeValues, { message: 'Tipul de combustibil este invalid.' }),
   status: z.enum(machineStatusValues, { message: 'Statusul mașinii este invalid.' }),

@@ -44,6 +44,7 @@ import { useHasPermission } from '../../hooks/usePermissions'
 import {
   useCreateResource,
   useDeleteResource,
+  useResource,
   useResourceCategoryCounts,
   RESOURCES_KEY,
   useUpdateResource,
@@ -74,8 +75,6 @@ const initialFormState: ResourceFormState = {
   name: '',
   category: '',
   unit: '',
-  pricePerUnit: '',
-  quantity: '0',
   minimumQuantity: '0',
   notes: '',
 }
@@ -89,8 +88,6 @@ function mapResourceToFormState(resource: Resource): ResourceFormState {
     name: resource.name,
     category: resource.category,
     unit: isListedUnit(resource.unit) ? resource.unit : '',
-    pricePerUnit: String(resource.price_per_unit),
-    quantity: String(resource.quantity),
     minimumQuantity: String(resource.minimum_quantity),
     notes: resource.notes ?? '',
   }
@@ -99,6 +96,17 @@ function mapResourceToFormState(resource: Resource): ResourceFormState {
 function formatQuantity(value: number): string {
   return new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 4 }).format(value)
 }
+
+/** Prețul mediu ponderat, cu moneda și unitatea; fără achiziții încă, o liniuță. */
+function formatAveragePrice(resource: Resource): string {
+  if (resource.price_per_unit <= 0) return '–'
+  return `${priceFormat.format(resource.price_per_unit)} lei / ${resourceUnitLabel(resource.unit)}`
+}
+
+const priceFormat = new Intl.NumberFormat('ro-RO', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
 
 // Ca în dashboard și rapoarte: un prag minim 0 înseamnă că stocul nu e urmărit.
 function isLowStock(resource: Resource): boolean {
@@ -145,9 +153,17 @@ export default function ResourcesPage() {
   // lista vine deja filtrată și ordonată din API
   const filteredResources = resourcesData ?? []
 
-  // Resursa din listă, nu o copie: stocul din dialog se actualizează după fiecare mișcare.
-  const movementsResource =
+  // Resursa din listă, nu o copie: stocul din dialog se actualizează după fiecare mișcare. O
+  // resursă care nu e pe pagina curentă (ex. tocmai creată) se citește separat.
+  const listedMovementsResource =
     (resourcesData ?? []).find((resource) => resource.id === movementsResourceId) ?? null
+  const { data: fetchedMovementsResource } = useResource(
+    movementsResourceId,
+    movementsResourceId != null && !listedMovementsResource
+  )
+  const movementsResource =
+    listedMovementsResource ??
+    (fetchedMovementsResource?.id === movementsResourceId ? fetchedMovementsResource : null)
 
   const openCreateDialog = () => {
     setSelectedResource(null)
@@ -205,8 +221,6 @@ export default function ResourcesPage() {
       if (fieldErrors.name?.[0]) nextErrors.name = fieldErrors.name[0]
       if (fieldErrors.category?.[0]) nextErrors.category = fieldErrors.category[0]
       if (fieldErrors.unit?.[0]) nextErrors.unit = fieldErrors.unit[0]
-      if (fieldErrors.pricePerUnit?.[0]) nextErrors.pricePerUnit = fieldErrors.pricePerUnit[0]
-      if (fieldErrors.quantity?.[0]) nextErrors.quantity = fieldErrors.quantity[0]
       if (fieldErrors.minimumQuantity?.[0])
         nextErrors.minimumQuantity = fieldErrors.minimumQuantity[0]
       if (fieldErrors.notes?.[0]) nextErrors.notes = fieldErrors.notes[0]
@@ -222,17 +236,18 @@ export default function ResourcesPage() {
       name: parsedValues.name,
       category: parsedValues.category,
       unit: parsedValues.unit,
-      price_per_unit: Number(parsedValues.pricePerUnit),
       minimum_quantity: Number(parsedValues.minimumQuantity),
       notes: parsedValues.notes || null,
     }
 
     try {
       if (formMode === 'create') {
-        await createResource.mutateAsync({ ...payload, quantity: Number(parsedValues.quantity) })
-        show('Resursa a fost creată.', 'success')
+        const created = await createResource.mutateAsync(payload)
+        show('Resursa a fost creată. Înregistrează prima achiziție.', 'success')
+        // stocul și prețul mediu vin din achiziții: fereastra de mișcări se deschide pe „Achiziție”
+        setMovementsResourceId(created.id)
       } else if (formMode === 'edit' && selectedResource) {
-        // Cantitatea nu se editează: corecțiile se fac prin mișcări de stoc.
+        // Cantitatea și prețul nu se editează: se schimbă prin mișcări de stoc.
         await updateResource.mutateAsync({ id: String(selectedResource.id), payload })
         show('Resursa a fost actualizată.', 'success')
       }
@@ -343,7 +358,7 @@ export default function ResourcesPage() {
                     <Typography sx={{ fontWeight: 700 }}>Status</Typography>
                   </TableCell>
                   <TableCell>
-                    <Typography sx={{ fontWeight: 700 }}>Preț / unitate</Typography>
+                    <Typography sx={{ fontWeight: 700 }}>Preț mediu</Typography>
                   </TableCell>
                   <TableCell align="right">
                     <Typography sx={{ fontWeight: 700 }}>Acțiuni</Typography>
@@ -372,7 +387,9 @@ export default function ResourcesPage() {
                           label={low ? 'Stoc redus' : 'În limite'}
                         />
                       </TableCell>
-                      <TableCell>{resource.price_per_unit.toFixed(2)}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        {formatAveragePrice(resource)}
+                      </TableCell>
                       <TableCell align="right">
                         <Tooltip title="Mișcări de stoc">
                           <IconButton
@@ -506,51 +523,26 @@ export default function ResourcesPage() {
               </FormControl>
             </Stack>
 
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-              <TextField
-                label="Preț per unitate"
-                required
-                value={formState.pricePerUnit}
-                onChange={(event) =>
-                  setFormState((prev) => ({ ...prev, pricePerUnit: event.target.value }))
-                }
-                disabled={submitting || isView}
-                error={Boolean(formErrors.pricePerUnit)}
-                helperText={formErrors.pricePerUnit ?? (formUnit ? `lei / ${formUnit}` : 'lei')}
-                fullWidth
-              />
-              <TextField
-                label={isCreate ? 'Cantitate inițială' : 'Cantitate'}
-                required={isCreate}
-                value={formState.quantity}
-                onChange={(event) =>
-                  setFormState((prev) => ({ ...prev, quantity: event.target.value }))
-                }
-                disabled={submitting || !isCreate}
-                error={Boolean(formErrors.quantity)}
-                helperText={
-                  formErrors.quantity ??
-                  (isCreate
-                    ? 'Se înregistrează ca ajustare de inventar.'
-                    : 'Se modifică doar prin mișcări de stoc.')
-                }
-                slotProps={unitAdornment}
-                fullWidth
-              />
-              <TextField
-                label="Cantitate minimă"
-                required
-                value={formState.minimumQuantity}
-                onChange={(event) =>
-                  setFormState((prev) => ({ ...prev, minimumQuantity: event.target.value }))
-                }
-                disabled={submitting || isView}
-                error={Boolean(formErrors.minimumQuantity)}
-                helperText={formErrors.minimumQuantity ?? 'Sub acest prag, stocul apare ca redus.'}
-                slotProps={unitAdornment}
-                fullWidth
-              />
-            </Stack>
+            <TextField
+              label="Cantitate minimă"
+              required
+              value={formState.minimumQuantity}
+              onChange={(event) =>
+                setFormState((prev) => ({ ...prev, minimumQuantity: event.target.value }))
+              }
+              disabled={submitting || isView}
+              error={Boolean(formErrors.minimumQuantity)}
+              helperText={formErrors.minimumQuantity ?? 'Sub acest prag, stocul apare ca redus.'}
+              slotProps={unitAdornment}
+              fullWidth
+            />
+
+            {isCreate && (
+              <Alert severity="info">
+                Stocul și prețul mediu vin din achiziții. După salvare se deschide fereastra în care
+                înregistrezi prima achiziție.
+              </Alert>
+            )}
 
             {formMode === 'edit' && selectedResource && (
               <Alert
@@ -561,7 +553,10 @@ export default function ResourcesPage() {
                   </Button>
                 }
               >
-                Pentru a corecta cantitatea, înregistrează o ajustare de inventar.
+                Stoc: {formatQuantity(selectedResource.quantity)}{' '}
+                {resourceUnitLabel(selectedResource.unit)} · preț mediu:{' '}
+                {formatAveragePrice(selectedResource)}. Se schimbă prin achiziții, consumuri și
+                inventar.
               </Alert>
             )}
 

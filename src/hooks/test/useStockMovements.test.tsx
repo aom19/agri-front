@@ -10,6 +10,7 @@ import {
 import {
   STOCK_MOVEMENTS_KEY,
   useCreateStockMovement,
+  useReverseStockMovement,
   useStockMovements,
 } from '../useStockMovements'
 
@@ -34,9 +35,19 @@ describe('useStockMovements', () => {
 
   it('crearea unei mișcări invalidează mișcările, stocurile și rapoartele', async () => {
     vi.mocked(stockMovementsApi.create).mockResolvedValue(movement)
-    const payload = { resource_id: 1, movement_type: 'in' as const, quantity: 5 }
+    const payload = { resource_id: 1, reason: 'purchase' as const, quantity: 5, unit_price: 25 }
     const { invalidate } = await runMutation(() => useCreateStockMovement(), payload)
     expect(stockMovementsApi.create).toHaveBeenCalledWith(payload)
+    expect(invalidatedKeys(invalidate)).toEqual([STOCK_MOVEMENTS_KEY, ['resources'], ['reports']])
+  })
+
+  it('anularea invalidează mișcările, stocurile și rapoartele', async () => {
+    vi.mocked(stockMovementsApi.reverse).mockResolvedValue(movement)
+    const { invalidate } = await runMutation(() => useReverseStockMovement(), {
+      id: 7,
+      notes: 'greșit',
+    })
+    expect(stockMovementsApi.reverse).toHaveBeenCalledWith(7, 'greșit')
     expect(invalidatedKeys(invalidate)).toEqual([STOCK_MOVEMENTS_KEY, ['resources'], ['reports']])
   })
 })

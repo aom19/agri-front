@@ -96,7 +96,7 @@ const stockColumns: ReportColumn<ReportStockRow>[] = [
   },
   {
     key: 'price',
-    label: 'Preț unitar',
+    label: 'Preț mediu',
     align: 'right',
     render: (row) => formatDecimal(row.price_per_unit, 2),
     csv: (row) => row.price_per_unit,

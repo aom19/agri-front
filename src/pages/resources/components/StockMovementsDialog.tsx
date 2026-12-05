@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CloseOutlined } from '@mui/icons-material'
+import { CloseOutlined, UndoOutlined } from '@mui/icons-material'
 import {
   Alert,
   Box,
@@ -20,19 +20,40 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import type { Resource } from '../../../api/resource.api'
-import { stockMovementsApi, type StockMovementType } from '../../../api/stockMovement.api'
-import { STOCK_MOVEMENTS_KEY, useCreateStockMovement } from '../../../hooks/useStockMovements'
+import {
+  stockMovementsApi,
+  type ManualStockMovementReason,
+  type StockMovement,
+} from '../../../api/stockMovement.api'
+import {
+  STOCK_MOVEMENTS_KEY,
+  useCreateStockMovement,
+  useReverseStockMovement,
+} from '../../../hooks/useStockMovements'
 import { useFieldCrops } from '../../../hooks/useCrops'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
-import { formatDateTime } from '../../../utils/dateFormat'
+import { formatIsoDay } from '../../../utils/dateFormat'
+import {
+  canReverse,
+  hasDocumentPrice,
+  manualStockMovementReasons,
+  resultingQuantity,
+  reversibleNoun,
+  saleMargin,
+  stockMovementReasonMeta,
+  todayISO,
+  weightedAverage,
+} from '../../../utils/stockMovements'
 import { usePagedQuery } from '../../../hooks/usePagedQuery'
 import { usePagination } from '../../../hooks/usePagination'
 import TablePaginationBar from '../../../components/TablePaginationBar'
 import ResponsiveTable from '../../../components/ResponsiveTable'
+import ModalConfirmAction from '../../../components/ModalConfirmAction'
 
 type StockMovementsDialogProps = {
   open: boolean
@@ -42,29 +63,11 @@ type StockMovementsDialogProps = {
   onClose: () => void
 }
 
-const typeMeta: Record<
-  StockMovementType,
-  { label: string; color: 'success' | 'warning' | 'default'; hint: string }
-> = {
-  in: {
-    label: 'Intrare',
-    color: 'success',
-    hint: 'Recepție de la furnizor, recoltă sau produs secundar.',
-  },
-  out: {
-    label: 'Ieșire',
-    color: 'warning',
-    hint: 'Consum în afara unei lucrări, vânzare sau pierdere.',
-  },
-  adjustment: {
-    label: 'Ajustare',
-    color: 'default',
-    hint: 'Inventar: introduci nivelul numărat, iar diferența se înregistrează automat.',
-  },
-}
-
 const quantityFormat = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 3 })
-const moneyFormat = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 2 })
+const moneyFormat = new Intl.NumberFormat('ro-RO', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
 
 function parseDecimal(value: string) {
   return Number(value.replace(',', '.'))
@@ -75,6 +78,25 @@ function formatQuantity(value: number) {
     maximumFractionDigits: 4,
     signDisplay: 'exceptZero',
   }).format(value)
+}
+
+const lei = (value: number) => `${moneyFormat.format(value)} lei`
+
+const emptyForm = {
+  quantity: '',
+  unitPrice: '',
+  operationDate: '',
+  counterparty: '',
+  documentNumber: '',
+  notes: '',
+  fieldCropId: '',
+}
+
+/** Partenerul sau sursa mișcării: furnizorul / clientul, lucrarea sau cultura. */
+function movementSource(movement: StockMovement) {
+  if (movement.counterparty) return movement.counterparty
+  if (movement.field_operation_label) return movement.field_operation_label
+  return movement.actor_name ? 'Manuală' : 'Sistem'
 }
 
 export default function StockMovementsDialog({
@@ -100,14 +122,17 @@ export default function StockMovementsDialog({
   )
   const movements = movementsPage?.items
   const createMovement = useCreateStockMovement()
-  const [type, setType] = useState<StockMovementType>('in')
-  const [quantity, setQuantity] = useState('')
-  const [unitCost, setUnitCost] = useState('')
-  const [notes, setNotes] = useState('')
-  const [fieldCropId, setFieldCropId] = useState('')
+  const reverseMovement = useReverseStockMovement()
+  const [reason, setReason] = useState<ManualStockMovementReason>('purchase')
+  const [form, setForm] = useState(emptyForm)
   const [error, setError] = useState<string | null>(null)
-  // produs secundar (ex. paie): intrarea se leagă de cultura pe teren care l-a produs. Paiele se
-  // balotează adesea după ce grâul a fost închis, deci culturile închise rămân disponibile.
+  const [toReverse, setToReverse] = useState<StockMovement | null>(null)
+  const today = todayISO()
+  const setField = (field: keyof typeof emptyForm) => (value: string) =>
+    setForm((prev) => ({ ...prev, [field]: value }))
+
+  // recolta manuală (ex. paie) se leagă de cultura pe teren care a produs-o. Paiele se balotează
+  // adesea după ce grâul a fost închis, deci culturile închise rămân disponibile.
   const { data: fieldCrops } = useFieldCrops()
   const openCrops = (fieldCrops ?? []).filter((fc) => fc.status === 'open')
   const closedCrops = (fieldCrops ?? [])
@@ -115,80 +140,122 @@ export default function StockMovementsDialog({
     .sort((a, b) => (b.closed_at ?? '').localeCompare(a.closed_at ?? ''))
   const hasCrops = openCrops.length + closedCrops.length > 0
 
-  // stocul după mișcare, calculat ca în API: intrarea adună, ieșirea scade, ajustarea fixează nivelul
   const currentQuantity = resource?.quantity ?? 0
-  const parsedPreview = quantity.trim() === '' ? null : parseDecimal(quantity)
-  const resultingQuantity =
-    parsedPreview == null || !Number.isFinite(parsedPreview)
-      ? null
-      : type === 'in'
-        ? currentQuantity + parsedPreview
-        : type === 'out'
-          ? currentQuantity - parsedPreview
-          : parsedPreview
-  const belowZero = resultingQuantity != null && resultingQuantity < 0
+  const averagePrice = resource?.price_per_unit ?? 0
+  const parsedQuantity = form.quantity.trim() === '' ? null : parseDecimal(form.quantity)
+  const parsedPrice = form.unitPrice.trim() === '' ? null : parseDecimal(form.unitPrice)
+  const validQuantity =
+    parsedQuantity != null && Number.isFinite(parsedQuantity) ? parsedQuantity : null
+  const validPrice =
+    parsedPrice != null && Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : null
+
+  // previzualizare, calculată ca în API
+  const afterQuantity =
+    validQuantity == null ? null : resultingQuantity(reason, currentQuantity, validQuantity)
+  const belowZero = afterQuantity != null && afterQuantity < 0
   const belowMinimum =
     resource != null &&
     resource.minimum_quantity > 0 &&
-    resultingQuantity != null &&
-    resultingQuantity >= 0 &&
-    resultingQuantity < resource.minimum_quantity
+    afterQuantity != null &&
+    afterQuantity >= 0 &&
+    afterQuantity < resource.minimum_quantity
+  const newAverage =
+    reason === 'purchase' && validQuantity != null && validQuantity > 0 && validPrice != null
+      ? weightedAverage(currentQuantity, averagePrice, validQuantity, validPrice)
+      : null
+  const saleCost =
+    reason === 'sale' && validQuantity != null && validQuantity > 0
+      ? Math.round(validQuantity * averagePrice * 100) / 100
+      : null
+  const saleTotal =
+    saleCost != null && validPrice != null
+      ? Math.round(validQuantity! * validPrice * 100) / 100
+      : null
 
-  const changeType = (next: StockMovementType | null) => {
+  const changeReason = (next: ManualStockMovementReason | null) => {
     if (!next) return
-    setType(next)
+    setReason(next)
     setError(null)
-    if (next !== 'in') setFieldCropId('')
+    if (next !== 'harvest') setForm((prev) => ({ ...prev, fieldCropId: '' }))
+    if (!hasDocumentPrice(next))
+      setForm((prev) => ({ ...prev, unitPrice: '', counterparty: '', documentNumber: '' }))
   }
 
   const submit = () => {
-    const parsedQuantity = parseDecimal(quantity)
     if (
-      !Number.isFinite(parsedQuantity) ||
-      parsedQuantity < 0 ||
-      (type !== 'adjustment' && parsedQuantity === 0)
+      validQuantity == null ||
+      validQuantity < 0 ||
+      (reason !== 'inventory' && validQuantity === 0)
     ) {
       setError(
-        type === 'adjustment'
-          ? 'Introdu noul nivel al stocului.'
+        reason === 'inventory'
+          ? 'Introdu nivelul numărat al stocului.'
           : 'Cantitatea trebuie să fie pozitivă.'
       )
       return
     }
-    if (type === 'out' && parsedQuantity > currentQuantity) {
+    if (belowZero) {
       setError(
         `Ieșirea depășește stocul curent (${quantityFormat.format(currentQuantity)} ${unit}).`
       )
       return
     }
-    const parsedCost = unitCost.trim() === '' ? null : parseDecimal(unitCost)
-    if (parsedCost !== null && (!Number.isFinite(parsedCost) || parsedCost < 0)) {
-      setError('Costul unitar trebuie să fie un număr pozitiv.')
+    if (hasDocumentPrice(reason) && validPrice == null) {
+      setError(
+        reason === 'purchase'
+          ? 'Introdu prețul de cumpărare (lei pe unitate).'
+          : 'Introdu prețul de vânzare (lei pe unitate).'
+      )
+      return
+    }
+    if (form.operationDate && form.operationDate > today) {
+      setError('Data nu poate fi în viitor.')
       return
     }
     setError(null)
     createMovement.mutate(
       {
         resource_id: resourceId,
-        movement_type: type,
-        quantity: parsedQuantity,
-        unit_cost: parsedCost,
-        field_crop_id: type === 'in' && fieldCropId ? Number(fieldCropId) : null,
-        notes,
+        reason,
+        quantity: validQuantity,
+        unit_price: hasDocumentPrice(reason) ? validPrice : null,
+        operation_date: form.operationDate || undefined,
+        counterparty: form.counterparty.trim(),
+        document_number: form.documentNumber.trim(),
+        field_crop_id: reason === 'harvest' && form.fieldCropId ? Number(form.fieldCropId) : null,
+        notes: form.notes.trim(),
       },
       {
         onSuccess: () => {
-          show('Mișcarea de stoc a fost înregistrată.', 'success')
-          setQuantity('')
-          setUnitCost('')
-          setNotes('')
-          setFieldCropId('')
+          show(`${stockMovementReasonMeta[reason].label} înregistrată.`, 'success')
+          setForm(emptyForm)
         },
         onError: (mutationError) =>
           setError(getApiErrorMessage(mutationError, 'Nu am putut înregistra mișcarea.')),
       }
     )
   }
+
+  const confirmReverse = () => {
+    if (!toReverse) return
+    reverseMovement.mutate(
+      { id: toReverse.id },
+      {
+        onSuccess: () => {
+          const noun = reversibleNoun(toReverse.reason)
+          show(`${noun.charAt(0).toUpperCase()}${noun.slice(1)} a fost anulată.`, 'success')
+          setToReverse(null)
+        },
+        onError: (mutationError) => {
+          show(getApiErrorMessage(mutationError, 'Nu am putut anula mișcarea.'), 'error')
+          setToReverse(null)
+        },
+      }
+    )
+  }
+
+  const priceLabel = reason === 'purchase' ? 'Preț de cumpărare' : 'Preț de vânzare'
+  const partnerLabel = reason === 'purchase' ? 'Furnizor' : 'Client'
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
@@ -203,6 +270,11 @@ export default function StockMovementsDialog({
               Stoc curent: {quantityFormat.format(resource.quantity)} {unit}
               {resource.minimum_quantity > 0
                 ? ` · prag minim ${quantityFormat.format(resource.minimum_quantity)} ${unit}`
+                : ''}
+              {' · preț mediu '}
+              {averagePrice > 0 ? `${lei(averagePrice)} / ${unit}` : '–'}
+              {averagePrice > 0 && resource.quantity > 0
+                ? ` · valoare ${lei(resource.quantity * averagePrice)}`
                 : ''}
             </Typography>
             {resource.minimum_quantity > 0 && resource.quantity < resource.minimum_quantity && (
@@ -229,74 +301,115 @@ export default function StockMovementsDialog({
                     exclusive
                     size="small"
                     color="primary"
-                    value={type}
-                    onChange={(_, next: StockMovementType | null) => changeType(next)}
-                    aria-label="Tip mișcare"
+                    value={reason}
+                    onChange={(_, next: ManualStockMovementReason | null) => changeReason(next)}
+                    aria-label="Motivul mișcării"
+                    sx={{ flexWrap: 'wrap' }}
                   >
-                    <ToggleButton value="in">Intrare</ToggleButton>
-                    <ToggleButton value="out">Ieșire</ToggleButton>
-                    <ToggleButton value="adjustment">Ajustare</ToggleButton>
+                    {manualStockMovementReasons.map((value) => (
+                      <ToggleButton key={value} value={value}>
+                        {stockMovementReasonMeta[value].label}
+                      </ToggleButton>
+                    ))}
                   </ToggleButtonGroup>
                   <Typography sx={{ color: 'text.secondary', fontSize: '0.78rem', mt: 0.5 }}>
-                    {typeMeta[type].hint}
+                    {stockMovementReasonMeta[reason].hint}
                   </Typography>
                 </Box>
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5}>
                   <TextField
                     size="small"
-                    label={type === 'adjustment' ? `Nivel nou (${unit})` : `Cantitate (${unit})`}
-                    value={quantity}
-                    onChange={(event) => setQuantity(event.target.value)}
+                    label={
+                      reason === 'inventory' ? `Nivel numărat (${unit})` : `Cantitate (${unit})`
+                    }
+                    value={form.quantity}
+                    onChange={(event) => setField('quantity')(event.target.value)}
                     slotProps={{ htmlInput: { inputMode: 'decimal' } }}
                     error={belowZero}
                     helperText={
-                      resultingQuantity == null
+                      afterQuantity == null
                         ? ' '
-                        : `Stoc după mișcare: ${quantityFormat.format(resultingQuantity)} ${unit}`
+                        : `Stoc după mișcare: ${quantityFormat.format(afterQuantity)} ${unit}`
                     }
                     fullWidth
                   />
+                  {hasDocumentPrice(reason) && (
+                    <TextField
+                      size="small"
+                      required
+                      label={`${priceLabel} (lei / ${unit})`}
+                      value={form.unitPrice}
+                      onChange={(event) => setField('unitPrice')(event.target.value)}
+                      slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+                      helperText={
+                        newAverage != null
+                          ? `Preț mediu după achiziție: ${lei(newAverage)} / ${unit}`
+                          : saleCost != null
+                            ? `Cost la prețul mediu: ${lei(saleCost)}`
+                            : ' '
+                      }
+                      fullWidth
+                    />
+                  )}
                   <TextField
                     size="small"
-                    label="Cost unitar (opțional)"
-                    value={unitCost}
-                    onChange={(event) => setUnitCost(event.target.value)}
-                    slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-                    helperText={
-                      resource
-                        ? `Implicit prețul resursei: ${moneyFormat.format(resource.price_per_unit)} lei`
-                        : ' '
-                    }
+                    type="date"
+                    label="Data"
+                    value={form.operationDate || today}
+                    onChange={(event) => setField('operationDate')(event.target.value)}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: today } }}
+                    helperText="Data din document"
                     fullWidth
                   />
-                  {type === 'in' && hasCrops && (
-                    <TextField
-                      select
-                      size="small"
-                      label="Cultură pe teren (opțional)"
-                      value={fieldCropId}
-                      onChange={(event) => setFieldCropId(event.target.value)}
-                      helperText="Pentru produse secundare: paie, furaj"
-                      fullWidth
-                    >
-                      <MenuItem value="">
-                        <em>Fără cultură</em>
-                      </MenuItem>
-                      {openCrops.length > 0 && <ListSubheader>Deschise</ListSubheader>}
-                      {openCrops.map((fc) => (
-                        <MenuItem key={fc.id} value={String(fc.id)}>
-                          {fc.crop_name} · {fc.field_name} · {fc.season_name}
-                        </MenuItem>
-                      ))}
-                      {closedCrops.length > 0 && <ListSubheader>Închise</ListSubheader>}
-                      {closedCrops.map((fc) => (
-                        <MenuItem key={fc.id} value={String(fc.id)}>
-                          {fc.crop_name} · {fc.field_name} · {fc.season_name}
-                        </MenuItem>
-                      ))}
-                    </TextField>
-                  )}
                 </Stack>
+                {hasDocumentPrice(reason) && (
+                  <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5}>
+                    <TextField
+                      size="small"
+                      label={partnerLabel}
+                      value={form.counterparty}
+                      onChange={(event) => setField('counterparty')(event.target.value)}
+                      slotProps={{ htmlInput: { maxLength: 200 } }}
+                      fullWidth
+                    />
+                    <TextField
+                      size="small"
+                      label="Nr. document"
+                      placeholder={reason === 'purchase' ? 'ex. factura 1182' : 'ex. contract 45'}
+                      value={form.documentNumber}
+                      onChange={(event) => setField('documentNumber')(event.target.value)}
+                      slotProps={{ htmlInput: { maxLength: 100 } }}
+                      fullWidth
+                    />
+                  </Stack>
+                )}
+                {reason === 'harvest' && hasCrops && (
+                  <TextField
+                    select
+                    size="small"
+                    label="Cultură pe teren (opțional)"
+                    value={form.fieldCropId}
+                    onChange={(event) => setField('fieldCropId')(event.target.value)}
+                    helperText="Pentru produse secundare: paie, furaj"
+                    fullWidth
+                  >
+                    <MenuItem value="">
+                      <em>Fără cultură</em>
+                    </MenuItem>
+                    {openCrops.length > 0 && <ListSubheader>Deschise</ListSubheader>}
+                    {openCrops.map((fc) => (
+                      <MenuItem key={fc.id} value={String(fc.id)}>
+                        {fc.crop_name} · {fc.field_name} · {fc.season_name}
+                      </MenuItem>
+                    ))}
+                    {closedCrops.length > 0 && <ListSubheader>Închise</ListSubheader>}
+                    {closedCrops.map((fc) => (
+                      <MenuItem key={fc.id} value={String(fc.id)}>
+                        {fc.crop_name} · {fc.field_name} · {fc.season_name}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                )}
                 <Stack
                   direction={{ xs: 'column', md: 'row' }}
                   spacing={1.5}
@@ -305,15 +418,9 @@ export default function StockMovementsDialog({
                   <TextField
                     size="small"
                     label="Observații"
-                    placeholder={
-                      type === 'in'
-                        ? 'ex. factura 1182/2026'
-                        : type === 'out'
-                          ? 'ex. vânzare, contract 45'
-                          : 'ex. inventar 15.10'
-                    }
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder={reason === 'inventory' ? 'ex. inventar 15.10' : ''}
+                    value={form.notes}
+                    onChange={(event) => setField('notes')(event.target.value)}
                     fullWidth
                   />
                   <Button
@@ -325,6 +432,12 @@ export default function StockMovementsDialog({
                     {createMovement.isPending ? 'Se salvează...' : 'Salvează'}
                   </Button>
                 </Stack>
+                {saleTotal != null && saleCost != null && (
+                  <Alert severity="info" sx={{ py: 0 }}>
+                    Vânzare: {lei(saleTotal)} · cost la prețul mediu: {lei(saleCost)} · marjă:{' '}
+                    {lei(saleTotal - saleCost)}
+                  </Alert>
+                )}
                 {belowZero && (
                   <Alert severity="error" sx={{ py: 0 }}>
                     Ieșirea depășește stocul curent ({quantityFormat.format(currentQuantity)} {unit}
@@ -366,51 +479,120 @@ export default function StockMovementsDialog({
                   <TableHead>
                     <TableRow>
                       <TableCell>Data</TableCell>
-                      <TableCell>Tip</TableCell>
+                      <TableCell>Motiv</TableCell>
                       <TableCell align="right">Variație</TableCell>
                       <TableCell align="right">Rămas</TableCell>
+                      <TableCell align="right">Preț (lei / {unit})</TableCell>
                       <TableCell align="right">Valoare (lei)</TableCell>
-                      <TableCell>Sursă</TableCell>
-                      <TableCell>Autor</TableCell>
+                      <TableCell>Partener / sursă</TableCell>
+                      <TableCell>Document</TableCell>
                       <TableCell>Observații</TableCell>
+                      {canUpdate && <TableCell align="right">Acțiuni</TableCell>}
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {(movements ?? []).map((movement) => (
-                      <TableRow key={movement.id} hover>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                          {formatDateTime(movement.created_at)}
-                        </TableCell>
-                        <TableCell>
-                          <Chip
-                            size="small"
-                            color={typeMeta[movement.movement_type].color}
-                            label={typeMeta[movement.movement_type].label}
-                          />
-                        </TableCell>
-                        <TableCell
-                          align="right"
-                          sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
-                        >
-                          {formatQuantity(movement.quantity_delta)} {movement.unit}
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                          {quantityFormat.format(movement.resulting_quantity)}
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                          {movement.total_cost == null
-                            ? '-'
-                            : moneyFormat.format(movement.total_cost)}
-                        </TableCell>
-                        <TableCell sx={{ maxWidth: 200, whiteSpace: 'normal' }}>
-                          {movement.field_operation_label ?? 'Manuală'}
-                        </TableCell>
-                        <TableCell>{movement.actor_name ?? 'Sistem'}</TableCell>
-                        <TableCell sx={{ maxWidth: 220, whiteSpace: 'normal' }}>
-                          {movement.notes || '-'}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {(movements ?? []).map((movement) => {
+                      const meta = stockMovementReasonMeta[movement.reason]
+                      const margin = movement.reason === 'sale' ? saleMargin(movement) : null
+                      return (
+                        <TableRow key={movement.id} hover>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            {formatIsoDay(movement.operation_date)}
+                          </TableCell>
+                          <TableCell>
+                            <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
+                              <Chip
+                                size="small"
+                                color={meta?.color ?? 'default'}
+                                variant={movement.reversal_of_id ? 'outlined' : 'filled'}
+                                label={
+                                  movement.reversal_of_id
+                                    ? `Anulare ${movement.reason_label.toLowerCase()}`
+                                    : movement.reason_label
+                                }
+                              />
+                              {movement.reversed_by_id && (
+                                <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+                                  anulată
+                                </Typography>
+                              )}
+                            </Stack>
+                          </TableCell>
+                          <TableCell
+                            align="right"
+                            sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
+                          >
+                            {formatQuantity(movement.quantity_delta)} {movement.unit}
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                            {quantityFormat.format(movement.resulting_quantity)}
+                          </TableCell>
+                          <TableCell
+                            align="right"
+                            sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
+                          >
+                            {movement.reason === 'sale' && movement.document_unit_price != null ? (
+                              <Tooltip
+                                title={`Cost la prețul mediu: ${movement.unit_cost == null ? '-' : moneyFormat.format(movement.unit_cost)}`}
+                              >
+                                <span>{moneyFormat.format(movement.document_unit_price)}</span>
+                              </Tooltip>
+                            ) : movement.unit_cost == null ? (
+                              '-'
+                            ) : (
+                              moneyFormat.format(movement.unit_cost)
+                            )}
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                            {movement.reason === 'sale' && movement.document_total != null ? (
+                              <>
+                                {moneyFormat.format(movement.document_total)}
+                                {margin != null && (
+                                  <Typography
+                                    component="span"
+                                    sx={{
+                                      display: 'block',
+                                      fontSize: '0.72rem',
+                                      color: 'text.secondary',
+                                    }}
+                                  >
+                                    marjă {moneyFormat.format(margin)}
+                                  </Typography>
+                                )}
+                              </>
+                            ) : movement.total_cost == null ? (
+                              '-'
+                            ) : (
+                              moneyFormat.format(movement.total_cost)
+                            )}
+                          </TableCell>
+                          <TableCell sx={{ maxWidth: 200, whiteSpace: 'normal' }}>
+                            {movementSource(movement)}
+                          </TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            {movement.document_number || '-'}
+                          </TableCell>
+                          <TableCell sx={{ maxWidth: 220, whiteSpace: 'normal' }}>
+                            {movement.notes || '-'}
+                          </TableCell>
+                          {canUpdate && (
+                            <TableCell align="right">
+                              {canReverse(movement) && (
+                                <Tooltip title={`Anulează ${reversibleNoun(movement.reason)}`}>
+                                  <IconButton
+                                    size="small"
+                                    aria-label={`Anulează ${reversibleNoun(movement.reason)}`}
+                                    onClick={() => setToReverse(movement)}
+                                  >
+                                    <UndoOutlined fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
+                              )}
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      )
+                    })}
                   </TableBody>
                 </ResponsiveTable>
               </Box>
@@ -419,6 +601,20 @@ export default function StockMovementsDialog({
           </Box>
         </Stack>
       </DialogContent>
+      <ModalConfirmAction
+        open={toReverse != null}
+        title={`Anulezi ${toReverse ? reversibleNoun(toReverse.reason) : ''}?`}
+        description={
+          toReverse
+            ? `Se înregistrează mișcarea inversă: ${quantityFormat.format(Math.abs(toReverse.quantity_delta))} ${unit}${toReverse.document_number ? `, documentul ${toReverse.document_number}` : ''}. Originalul rămâne în istoric, iar prețul mediu se recalculează.`
+            : ''
+        }
+        confirmText="Anulează mișcarea"
+        cancelText="Renunță"
+        loading={reverseMovement.isPending}
+        onClose={() => setToReverse(null)}
+        onConfirm={confirmReverse}
+      />
     </Dialog>
   )
 }

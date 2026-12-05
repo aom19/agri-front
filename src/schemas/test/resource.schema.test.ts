@@ -14,18 +14,17 @@ describe('resource.schema', () => {
     name: 'Motorină',
     category: 'fuel',
     unit: 'L',
-    pricePerUnit: '7.5',
-    quantity: '10',
     minimumQuantity: '0',
     notes: '',
   }
 
-  it('validează resursa și prețul', () => {
+  // T50: prețul și cantitatea nu mai sunt pe formular (vin din achiziții)
+  it('validează resursa fără preț și fără cantitate', () => {
     expect(resourceFormSchema.safeParse(valid).success).toBe(true)
-    expect(resourceFormSchema.safeParse({ ...valid, pricePerUnit: '' }).success).toBe(false)
-    expect(resourceFormSchema.safeParse({ ...valid, pricePerUnit: 'abc' }).success).toBe(false)
-    expect(resourceFormSchema.safeParse({ ...valid, pricePerUnit: '-1' }).success).toBe(false)
     expect(resourceFormSchema.safeParse({ ...valid, name: '' }).success).toBe(false)
+    const parsed = resourceFormSchema.parse({ ...valid, pricePerUnit: '7', quantity: '10' })
+    expect(parsed).not.toHaveProperty('pricePerUnit')
+    expect(parsed).not.toHaveProperty('quantity')
   })
 })
 
@@ -35,8 +34,6 @@ describe('resource.schema – categoria și unitatea', () => {
     name: 'Motorină',
     category: 'fuel',
     unit: 'L',
-    pricePerUnit: '7.5',
-    quantity: '10',
     minimumQuantity: '0',
     notes: '',
   }
@@ -66,26 +63,24 @@ describe('resource.schema – categoria și unitatea', () => {
   })
 })
 
-describe('resource.schema – stocul', () => {
+describe('resource.schema – pragul minim', () => {
   const valid = {
     name: 'Motorină',
     category: 'fuel',
     unit: 'L',
-    pricePerUnit: '7.5',
-    quantity: '10',
     minimumQuantity: '0',
     notes: '',
   }
 
-  it('validează cantitățile ca numere >= 0', () => {
-    const result = resourceFormSchema.safeParse({ ...valid, quantity: 'x', minimumQuantity: '-1' })
+  it('validează pragul minim ca număr >= 0', () => {
+    const result = resourceFormSchema.safeParse({ ...valid, minimumQuantity: 'x' })
     expect(result.success).toBe(false)
     // zod raportează toate regulile eșuate ale unui câmp, nu doar prima
     expect(result.error!.issues.map((i) => i.message)).toEqual([
-      'Cantitatea trebuie să fie numerică.',
-      'Cantitatea trebuie să fie mai mare sau egală cu 0.',
+      'Cantitatea minimă trebuie să fie numerică.',
       'Cantitatea minimă trebuie să fie mai mare sau egală cu 0.',
     ])
-    expect(resourceFormSchema.safeParse({ ...valid, quantity: '' }).success).toBe(false)
+    expect(resourceFormSchema.safeParse({ ...valid, minimumQuantity: '-1' }).success).toBe(false)
+    expect(resourceFormSchema.safeParse({ ...valid, minimumQuantity: '' }).success).toBe(false)
   })
 })
