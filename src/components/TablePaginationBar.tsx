@@ -40,7 +40,18 @@ export default function TablePaginationBar({ pagination, total }: Props) {
           previous: 'Pagina anterioară',
         })[type]
       }
-      sx={{ borderTop: '1px solid', borderColor: 'divider' }}
+      sx={{
+        borderTop: '1px solid',
+        borderColor: 'divider',
+        // pe telefon bara se rupe pe două rânduri, fără eticheta „Rânduri pe pagină”
+        '& .MuiTablePagination-toolbar': {
+          flexWrap: 'wrap',
+          justifyContent: 'flex-end',
+          px: { xs: 1, sm: 2 },
+        },
+        '& .MuiTablePagination-selectLabel': { display: { xs: 'none', sm: 'block' } },
+        '& .MuiTablePagination-actions': { ml: { xs: 1, sm: 2.5 } },
+      }}
     />
   )
 }

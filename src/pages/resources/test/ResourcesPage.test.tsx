@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { cropsApi, type FieldCrop } from '../../../api/crops.api'
+import { Route, Routes } from 'react-router-dom'
+import { cropsApi } from '../../../api/crops.api'
+import { machineApi } from '../../../api/machine.api'
+import { operatorApi } from '../../../api/operator.api'
 import { permissionsApi, type Permission } from '../../../api/permissions.api'
 import { resourceApi, type Resource } from '../../../api/resource.api'
 import { stockMovementsApi, type StockMovement } from '../../../api/stockMovement.api'
@@ -12,6 +15,8 @@ vi.mock('../../../api/permissions.api')
 vi.mock('../../../api/resource.api')
 vi.mock('../../../api/stockMovement.api')
 vi.mock('../../../api/crops.api')
+vi.mock('../../../api/operator.api')
+vi.mock('../../../api/machine.api')
 
 const diesel = {
   id: 4,
@@ -22,6 +27,9 @@ const diesel = {
   quantity: 5,
   minimum_quantity: 10,
   notes: null,
+  stock_value: 35,
+  last_purchase_price: 7.4,
+  in_progress_quantity: 2,
 } as Resource
 
 const harvest = {
@@ -33,25 +41,86 @@ const harvest = {
   quantity: 0,
   minimum_quantity: 0,
   notes: null,
+  stock_value: 0,
+  last_purchase_price: null,
+  in_progress_quantity: 0,
 } as Resource
 
 function permissions(...names: string[]): Permission[] {
   return names.map((name, index) => ({ id: index + 1, name, description: '' }))
 }
 
-// T12: stocul face parte din resursă, deci resursele și stocurile sunt pe aceeași pagină.
-describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
+const purchase = {
+  id: 70,
+  resource_id: 4,
+  resource_name: 'Motorină',
+  category: 'fuel',
+  unit: 'L',
+  movement_type: 'in',
+  reason: 'purchase',
+  reason_label: 'Achiziție',
+  operation_date: '2026-11-20',
+  quantity_delta: 40,
+  resulting_quantity: 45,
+  unit_cost: 7.2,
+  total_cost: 288,
+  counterparty: 'Petrom',
+  document_number: 'FA-9',
+  document_unit_price: 7.2,
+  document_total: 288,
+  notes: '',
+  actor_name: 'Mihai Manager',
+  created_at: '2026-11-20T08:00:00Z',
+} as StockMovement
+
+const consumption = {
+  ...purchase,
+  id: 71,
+  movement_type: 'out',
+  reason: 'consumption',
+  reason_label: 'Consum',
+  quantity_delta: -10,
+  counterparty: '',
+  document_number: '',
+  document_unit_price: null,
+  document_total: null,
+  field_operation_id: 12,
+  field_operation_label: 'Arat - Sola 1',
+  operator_name: 'Ion',
+  machine_name: 'John Deere',
+  actor_name: null,
+} as StockMovement
+
+function renderPage(route = '/resources') {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/resources" element={<ResourcesPage />} />
+      <Route path="/resources/:id" element={<div>Pagina resursei</div>} />
+    </Routes>,
+    { route }
+  )
+}
+
+// T53: pagina Stocuri – cifrele de sus, stocul de acum și jurnalul de magazie.
+describe('ResourcesPage – Stocuri', { timeout: 20000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setAuth()
     vi.mocked(permissionsApi.getMyPermissions).mockResolvedValue(
-      permissions('resources:read', 'resources:write')
+      permissions('resources:read', 'resources:write', 'operators:read', 'machines:read')
     )
     vi.mocked(resourceApi.getResourcesPage).mockResolvedValue({
       items: [diesel, harvest],
       total: 2,
       page: 1,
       page_size: 25,
+    })
+    vi.mocked(resourceApi.getAllResources).mockResolvedValue([diesel, harvest])
+    vi.mocked(resourceApi.getStockSummary).mockResolvedValue({
+      total_value: 125000.5,
+      below_minimum_count: 3,
+      in_progress_value: 140,
+      month_purchases: 2880,
     })
     vi.mocked(resourceApi.getResourceCategoryCounts).mockResolvedValue({
       total: 2,
@@ -60,138 +129,90 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
         { category: 'harvest', count: 1 },
       ],
     })
-    vi.mocked(cropsApi.getFieldCrops).mockResolvedValue([])
-    vi.mocked(resourceApi.createResource).mockResolvedValue(diesel)
+    vi.mocked(resourceApi.createResource).mockResolvedValue({ ...diesel, id: 9, name: 'Benzină' })
     vi.mocked(resourceApi.updateResource).mockResolvedValue(diesel)
+    vi.mocked(cropsApi.getFieldCrops).mockResolvedValue([])
+    vi.mocked(cropsApi.getSeasons).mockResolvedValue([])
+    vi.mocked(operatorApi.getAllOperators).mockResolvedValue([])
+    vi.mocked(machineApi.getAllMachines).mockResolvedValue([])
     vi.mocked(stockMovementsApi.listPage).mockResolvedValue({
-      items: [],
-      total: 0,
+      items: [purchase, consumption],
+      total: 2,
       page: 1,
-      page_size: 10,
+      page_size: 25,
+    })
+    vi.mocked(stockMovementsApi.summary).mockResolvedValue({
+      count: 2,
+      units: ['L'],
+      in_quantity: 40,
+      out_quantity: 10,
+      in_value: 288,
+      out_value: 72,
+      document_total: 288,
+      document_count: 1,
+      top_counterparty: 'Petrom',
+      top_counterparty_total: 288,
     })
     vi.mocked(stockMovementsApi.create).mockResolvedValue({ id: 1 } as StockMovement)
+    vi.mocked(stockMovementsApi.reverse).mockResolvedValue({ id: 73 } as StockMovement)
   })
 
-  it('arată stocul fiecărei resurse; fără prag minim, stocul nu e redus', async () => {
-    renderWithProviders(<ResourcesPage />)
+  it('arată cifrele de sus și stocul fiecărei resurse', async () => {
+    renderPage()
 
+    expect(await screen.findByText('125.000,50 lei')).toBeInTheDocument()
+    expect(screen.getByText('2.880,00 lei')).toBeInTheDocument()
+    expect(screen.getByText('140,00 lei')).toBeInTheDocument()
     const dieselRow = (await screen.findByText('Motorină')).closest('tr')!
     expect(within(dieselRow).getByText('5 L')).toBeInTheDocument()
-    expect(within(dieselRow).getByText('Combustibil')).toBeInTheDocument()
-    expect(within(dieselRow).getByText('Stoc redus')).toBeInTheDocument()
+    expect(within(dieselRow).getByText('Sub minim')).toBeInTheDocument()
+    expect(within(dieselRow).getByText('7,00')).toBeInTheDocument()
+    // ultima achiziție, mai scumpă decât prețul mediu
+    expect(within(dieselRow).getByText('7,40')).toBeInTheDocument()
+    expect(within(dieselRow).getByLabelText('mai scump')).toBeInTheDocument()
+    expect(within(dieselRow).getByText('35,00 lei')).toBeInTheDocument()
+    expect(within(dieselRow).getByText('2 L')).toBeInTheDocument()
     const harvestRow = screen.getByText('Recoltă grâu').closest('tr')!
-    expect(within(harvestRow).getByText('În limite')).toBeInTheDocument()
-    expect(within(harvestRow).getByText('Recoltă')).toBeInTheDocument()
+    expect(within(harvestRow).getByText('Epuizat')).toBeInTheDocument()
   })
 
-  // T50: resursa se creează fără preț și fără cantitate; după salvare se deschide fereastra de
-  // mișcări, pe „Achiziție”.
-  it('creează resursa fără preț și stoc, apoi deschide achiziția', async () => {
-    renderWithProviders(<ResourcesPage />)
+  it('cifra „Sub minim” și comutatorul filtrează lista în API', async () => {
+    renderPage()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Resursă nouă' }))
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).queryByRole('textbox', { name: /Preț/ })).not.toBeInTheDocument()
-    expect(
-      within(dialog).queryByRole('textbox', { name: /Cantitate inițială/ })
-    ).not.toBeInTheDocument()
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nume' }), 'Benzină')
-    await userEvent.click(within(dialog).getByRole('combobox', { name: /Categorie/ }))
-    await userEvent.click(await screen.findByRole('option', { name: 'Combustibil' }))
-    // unitatea obișnuită a categoriei se completează singură
-    expect(within(dialog).getByRole('combobox', { name: /Unitate/ })).toHaveTextContent('L (litri)')
-    const minimum = within(dialog).getByRole('textbox', { name: /Cantitate minimă/ })
-    await userEvent.clear(minimum)
-    await userEvent.type(minimum, '30')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Creează' }))
-
+    await userEvent.click(await screen.findByRole('button', { name: 'Arată resursele sub minim' }))
     await waitFor(() =>
-      expect(resourceApi.createResource).toHaveBeenCalledWith({
-        name: 'Benzină',
-        category: 'fuel',
-        unit: 'L',
-        minimum_quantity: 30,
-        notes: null,
-      })
+      expect(resourceApi.getResourcesPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ below_minimum: true, page: 1 })
+      )
     )
-    const movements = await screen.findByRole('dialog', { name: /Mișcări de stoc/ })
-    expect(within(movements).getByRole('button', { name: 'Achiziție' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
+    const toggle = screen.getByRole('switch', { name: 'Doar sub minim' })
+    expect(toggle).toBeChecked()
+    await userEvent.click(toggle)
+    await waitFor(() =>
+      expect(resourceApi.getResourcesPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ below_minimum: undefined })
+      )
     )
   })
 
-  // T49: fără „tipuri”, categoria vine din lista fixă și propune unitatea; o unitate aleasă de
-  // mână rămâne la schimbarea categoriei.
-  it('categoria propune unitatea, fără să o suprascrie pe cea aleasă de mână', async () => {
-    renderWithProviders(<ResourcesPage />)
+  it('rândul duce la pagina resursei', async () => {
+    renderPage()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Resursă nouă' }))
-    const dialog = screen.getByRole('dialog')
-    const category = within(dialog).getByRole('combobox', { name: /Categorie/ })
-    const unit = within(dialog).getByRole('combobox', { name: /Unitate/ })
-
-    await userEvent.click(category)
-    await userEvent.click(await screen.findByRole('option', { name: 'Semințe' }))
-    expect(unit).toHaveTextContent('kg')
-    await userEvent.click(category)
-    await userEvent.click(await screen.findByRole('option', { name: 'Apă' }))
-    expect(unit).toHaveTextContent('m³')
-
-    await userEvent.click(unit)
-    await userEvent.click(await screen.findByRole('option', { name: 'buc (bucăți)' }))
-    await userEvent.click(category)
-    await userEvent.click(await screen.findByRole('option', { name: 'Altele' }))
-    await userEvent.click(category)
-    await userEvent.click(await screen.findByRole('option', { name: 'Fertilizant' }))
-    expect(unit).toHaveTextContent('kg')
+    await userEvent.click(await screen.findByText('Motorină'))
+    expect(await screen.findByText('Pagina resursei')).toBeInTheDocument()
   })
 
-  it('la editare cantitatea și prețul nu se modifică și nu se trimit', async () => {
-    renderWithProviders(<ResourcesPage />)
+  it('achiziția rapidă arată prețul mediu nou și se salvează fără să deschidă resursa', async () => {
+    renderPage()
 
     const dieselRow = (await screen.findByText('Motorină')).closest('tr')!
-    expect(within(dieselRow).getByText('7,00 lei / L')).toBeInTheDocument()
-    await userEvent.click(within(dieselRow).getByRole('button', { name: 'Editează resursa' }))
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).queryByRole('textbox', { name: 'Cantitate' })).not.toBeInTheDocument()
-    expect(within(dialog).getByText(/preț mediu: 7,00 lei \/ L/)).toBeInTheDocument()
-    const minimum = within(dialog).getByRole('textbox', { name: /Cantitate minimă/ })
-    await userEvent.clear(minimum)
-    await userEvent.type(minimum, '3')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează' }))
-
-    await waitFor(() =>
-      expect(resourceApi.updateResource).toHaveBeenCalledWith('4', {
-        name: 'Motorină',
-        category: 'fuel',
-        unit: 'L',
-        minimum_quantity: 3,
-        notes: null,
-      })
-    )
-  })
-
-  it('mișcările de stoc se înregistrează pe resursă', async () => {
-    renderWithProviders(<ResourcesPage />)
-
-    const dieselRow = (await screen.findByText('Motorină')).closest('tr')!
-    await userEvent.click(within(dieselRow).getByRole('button', { name: 'Mișcări de stoc' }))
+    await userEvent.click(within(dieselRow).getByRole('button', { name: 'Achiziție rapidă' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(/Stoc curent: 5 L/)).toBeInTheDocument()
-    await waitFor(() =>
-      expect(stockMovementsApi.listPage).toHaveBeenCalledWith({
-        resource_id: 4,
-        page: 1,
-        page_size: 10,
-      })
-    )
-
-    // achiziția cere prețul și arată prețul mediu după ea: (5 × 7 + 50 × 8,1) / 55 = 8
-    const quantity = within(dialog).getByRole('textbox', { name: 'Cantitate (L)' })
-    await userEvent.type(quantity, '50')
+    expect(within(dialog).queryByRole('button', { name: 'Vânzare' })).not.toBeInTheDocument()
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Cantitate (L)' }), '50')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează' }))
     expect(within(dialog).getByText(/Introdu prețul de cumpărare/)).toBeInTheDocument()
+    // (5 × 7 + 50 × 8,1) / 55 = 8
     await userEvent.type(within(dialog).getByRole('textbox', { name: /Preț de cumpărare/ }), '8,1')
     expect(within(dialog).getByText('Preț mediu după achiziție: 8,00 lei / L')).toBeInTheDocument()
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Furnizor' }), 'Petrom')
@@ -210,176 +231,145 @@ describe('ResourcesPage – resurse cu stoc', { timeout: 20000 }, () => {
         notes: '',
       })
     )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByText('Pagina resursei')).not.toBeInTheDocument()
   })
 
-  it('vânzarea arată costul la prețul mediu și marja; consumul nu are preț', async () => {
-    renderWithProviders(<ResourcesPage />)
+  it('inventarul e singura corecție din meniu; editarea nu atinge stocul', async () => {
+    renderPage()
 
     const dieselRow = (await screen.findByText('Motorină')).closest('tr')!
-    await userEvent.click(within(dieselRow).getByRole('button', { name: 'Mișcări de stoc' }))
+    await userEvent.click(
+      within(dieselRow).getByRole('button', { name: 'Mai multe pentru Motorină' })
+    )
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Inventar' }))
     const dialog = await screen.findByRole('dialog')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Vânzare' }))
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Cantitate (L)' }), '2')
-    expect(within(dialog).getByText('Cost la prețul mediu: 14,00 lei')).toBeInTheDocument()
-    await userEvent.type(within(dialog).getByRole('textbox', { name: /Preț de vânzare/ }), '10')
-    expect(
-      within(dialog).getByText(
-        /Vânzare: 20,00 lei · cost la prețul mediu: 14,00 lei · marjă: 6,00 lei/
-      )
-    ).toBeInTheDocument()
-    expect(within(dialog).getByRole('textbox', { name: 'Client' })).toBeInTheDocument()
-
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Consum' }))
-    expect(within(dialog).queryByRole('textbox', { name: /Preț/ })).not.toBeInTheDocument()
-    expect(within(dialog).queryByRole('textbox', { name: 'Client' })).not.toBeInTheDocument()
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nivel numărat (L)' }), '4')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează' }))
     await waitFor(() =>
       expect(stockMovementsApi.create).toHaveBeenCalledWith(
-        expect.objectContaining({ reason: 'consumption', quantity: 2, unit_price: null })
+        expect.objectContaining({ reason: 'inventory', quantity: 4, unit_price: null })
       )
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await userEvent.click(
+      within(dieselRow).getByRole('button', { name: 'Mai multe pentru Motorină' })
+    )
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Editează' }))
+    const edit = await screen.findByRole('dialog')
+    expect(within(edit).queryByRole('textbox', { name: 'Cantitate' })).not.toBeInTheDocument()
+    expect(within(edit).getByText(/preț mediu: 7,00 lei \/ L/)).toBeInTheDocument()
+    const minimum = within(edit).getByRole('textbox', { name: /Cantitate minimă/ })
+    await userEvent.clear(minimum)
+    await userEvent.type(minimum, '3')
+    await userEvent.click(within(edit).getByRole('button', { name: 'Salvează' }))
+    await waitFor(() =>
+      expect(resourceApi.updateResource).toHaveBeenCalledWith('4', {
+        name: 'Motorină',
+        category: 'fuel',
+        unit: 'L',
+        minimum_quantity: 3,
+        notes: null,
+      })
     )
   })
 
-  it('o achiziție din istoric se anulează după confirmare', async () => {
-    vi.mocked(stockMovementsApi.listPage).mockResolvedValue({
-      items: [
-        {
-          id: 70,
-          resource_id: 4,
-          resource_name: 'Motorină',
-          category: 'fuel',
-          unit: 'L',
-          movement_type: 'in',
-          reason: 'purchase',
-          reason_label: 'Achiziție',
-          operation_date: '2026-11-20',
-          quantity_delta: 40,
-          resulting_quantity: 45,
-          unit_cost: 7.2,
-          total_cost: 288,
-          counterparty: 'Petrom',
-          document_number: 'FA-9',
-          document_unit_price: 7.2,
-          document_total: 288,
-          notes: '',
-          created_at: '2026-11-20T08:00:00Z',
-        },
-        {
-          id: 71,
-          resource_id: 4,
-          resource_name: 'Motorină',
-          category: 'fuel',
-          unit: 'L',
-          movement_type: 'out',
-          reason: 'sale',
-          reason_label: 'Vânzare',
-          operation_date: '2026-11-22',
-          quantity_delta: -10,
-          resulting_quantity: 35,
-          unit_cost: 7,
-          total_cost: 70,
-          counterparty: 'Vecinul',
-          document_number: '',
-          document_unit_price: 9,
-          document_total: 90,
-          reversed_by_id: 72,
-          notes: '',
-          created_at: '2026-11-22T08:00:00Z',
-        },
-      ],
-      total: 2,
-      page: 1,
-      page_size: 10,
-    })
-    vi.mocked(stockMovementsApi.reverse).mockResolvedValue({ id: 73 } as StockMovement)
-    renderWithProviders(<ResourcesPage />)
+  // T50: resursa se creează fără preț și fără cantitate; după salvare se deschide prima achiziție.
+  it('creează resursa fără preț și stoc, apoi deschide achiziția', async () => {
+    renderPage()
 
-    const dieselRow = (await screen.findByText('Motorină')).closest('tr')!
-    await userEvent.click(within(dieselRow).getByRole('button', { name: 'Mișcări de stoc' }))
-    const dialog = await screen.findByRole('dialog')
-    const purchaseRow = (await within(dialog).findByText('FA-9')).closest('tr')!
-    expect(within(purchaseRow).getByText('Petrom')).toBeInTheDocument()
-    expect(within(purchaseRow).getByText('20.11.2026')).toBeInTheDocument()
-    // vânzarea deja anulată nu mai are butonul și își arată marja
-    const saleRow = within(dialog).getByText('Vecinul').closest('tr')!
-    expect(within(saleRow).getByText('anulată')).toBeInTheDocument()
-    expect(within(saleRow).getByText('marjă 20,00')).toBeInTheDocument()
-    expect(within(saleRow).queryByRole('button', { name: /Anulează/ })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Resursă nouă' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByRole('textbox', { name: /Preț/ })).not.toBeInTheDocument()
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nume' }), 'Benzină')
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Categorie/ }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Combustibil' }))
+    // unitatea obișnuită a categoriei se completează singură
+    expect(within(dialog).getByRole('combobox', { name: /Unitate/ })).toHaveTextContent('L (litri)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Creează' }))
+
+    await waitFor(() =>
+      expect(resourceApi.createResource).toHaveBeenCalledWith({
+        name: 'Benzină',
+        category: 'fuel',
+        unit: 'L',
+        minimum_quantity: 0,
+        notes: null,
+      })
+    )
+    const movement = await screen.findByRole('dialog', { name: /Benzină/ })
+    expect(within(movement).getByText('Achiziție')).toBeInTheDocument()
+    expect(within(movement).getByRole('textbox', { name: /Preț de cumpărare/ })).toBeInTheDocument()
+  })
+
+  // T49: categoria propune unitatea, fără să o suprascrie pe cea aleasă de mână.
+  it('categoria propune unitatea, fără să o suprascrie pe cea aleasă de mână', async () => {
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resursă nouă' }))
+    const dialog = screen.getByRole('dialog')
+    const category = within(dialog).getByRole('combobox', { name: /Categorie/ })
+    const unit = within(dialog).getByRole('combobox', { name: /Unitate/ })
+
+    await userEvent.click(category)
+    await userEvent.click(await screen.findByRole('option', { name: 'Semințe' }))
+    expect(unit).toHaveTextContent('kg')
+    await userEvent.click(unit)
+    await userEvent.click(await screen.findByRole('option', { name: 'buc (bucăți)' }))
+    await userEvent.click(category)
+    await userEvent.click(await screen.findByRole('option', { name: 'Fertilizant' }))
+    expect(unit).toHaveTextContent('buc')
+  })
+
+  it('jurnalul citește filtrele din URL, arată legăturile și totalurile, iar achiziția se anulează', async () => {
+    renderPage('/resources?tab=movements&reason=purchase&from=2026-11-01&to=2026-11-30&operator=7')
+
+    const purchaseRow = (await screen.findByText(/Petrom · FA-9/)).closest('tr')!
+    expect(stockMovementsApi.listPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        reason: 'purchase',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        operator_id: 7,
+        page: 1,
+        page_size: 25,
+      })
+    )
+    expect(stockMovementsApi.summary).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reason: 'purchase', operator_id: 7 })
+    )
+    expect(within(purchaseRow).getByText('Mihai Manager')).toBeInTheDocument()
+    expect(within(purchaseRow).getByText('+40 L')).toBeInTheDocument()
+
+    const consumptionRow = screen.getByRole('link', { name: 'Arat - Sola 1' }).closest('tr')!
+    expect(screen.getByRole('link', { name: 'Arat - Sola 1' })).toHaveAttribute(
+      'href',
+      '/field-operations/12'
+    )
+    expect(within(consumptionRow).getByText('Ion')).toBeInTheDocument()
+    expect(within(consumptionRow).getByText('Utilaj: John Deere')).toBeInTheDocument()
+    expect(within(consumptionRow).getByText('Sistem')).toBeInTheDocument()
+
+    const totals = screen.getByLabelText('Totaluri')
+    expect(within(totals).getByText('40 L · 288,00 lei')).toBeInTheDocument()
+    expect(within(totals).getByText('10 L · 72,00 lei')).toBeInTheDocument()
 
     await userEvent.click(within(purchaseRow).getByRole('button', { name: 'Anulează achiziția' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Anulează mișcarea' }))
     await waitFor(() => expect(stockMovementsApi.reverse).toHaveBeenCalledWith(70, undefined))
   })
 
-  it('dialogul de mișcări: stocul rezultat, ieșirea peste stoc și culturile închise', async () => {
-    vi.mocked(cropsApi.getFieldCrops).mockResolvedValue([
-      {
-        id: 31,
-        field_name: 'Tarla Mica',
-        crop_name: 'Grâu',
-        season_name: 'Sezon 2025/2026',
-        status: 'closed',
-        closed_at: '2026-07-10',
-      } as FieldCrop,
-    ])
-    renderWithProviders(<ResourcesPage />)
+  it('o scurtătură de perioadă se aplică filtrului', async () => {
+    renderPage('/resources?tab=movements')
 
-    const dieselRow = (await screen.findByText('Motorină')).closest('tr')!
-    await userEvent.click(within(dieselRow).getByRole('button', { name: 'Mișcări de stoc' }))
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Sub pragul minim')).toBeInTheDocument()
-
-    const quantity = within(dialog).getByRole('textbox', { name: 'Cantitate (L)' })
-    await userEvent.type(quantity, '3')
-    expect(within(dialog).getByText('Stoc după mișcare: 8 L')).toBeInTheDocument()
-
-    // paiele balotate după închiderea culturii se pot lega de ea, ca recoltă
-    expect(
-      within(dialog).queryByRole('combobox', { name: /Cultură pe teren/ })
-    ).not.toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Recoltă' }))
-    await userEvent.click(within(dialog).getByRole('combobox', { name: /Cultură pe teren/ }))
-    expect(
-      await screen.findByRole('option', { name: 'Grâu · Tarla Mica · Sezon 2025/2026' })
-    ).toBeInTheDocument()
-    await userEvent.keyboard('{Escape}')
-
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Consum' }))
-    await userEvent.clear(quantity)
-    await userEvent.type(quantity, '7')
-    expect(within(dialog).getAllByText(/Ieșirea depășește stocul curent/).length).toBeGreaterThan(0)
-    expect(within(dialog).getByRole('button', { name: 'Salvează' })).toBeDisabled()
-    expect(stockMovementsApi.create).not.toHaveBeenCalled()
-  })
-
-  it('paginarea și filtrele se trimit la API; un filtru nou revine la prima pagină', async () => {
-    vi.mocked(resourceApi.getResourcesPage).mockResolvedValue({
-      items: [diesel, harvest],
-      total: 60,
-      page: 1,
-      page_size: 25,
-    })
-    renderWithProviders(<ResourcesPage />)
-
-    expect(await screen.findByText('1–25 din 60')).toBeInTheDocument()
-    expect(resourceApi.getResourcesPage).toHaveBeenLastCalledWith({
-      category: '',
-      q: '',
-      page: 1,
-      page_size: 25,
-    })
-
-    await userEvent.click(screen.getByRole('button', { name: 'Pagina următoare' }))
+    await screen.findByText(/Petrom · FA-9/)
+    await userEvent.click(screen.getByRole('button', { name: 'Luna aceasta' }))
+    const today = new Date()
+    const first = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
     await waitFor(() =>
-      expect(resourceApi.getResourcesPage).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 2, page_size: 25 })
-      )
-    )
-
-    await userEvent.type(screen.getByRole('textbox', { name: 'Caută resursă' }), 'mot')
-    await waitFor(() =>
-      expect(resourceApi.getResourcesPage).toHaveBeenLastCalledWith(
-        expect.objectContaining({ q: 'mot', page: 1 })
+      expect(stockMovementsApi.listPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ from: first })
       )
     )
   })

@@ -12,6 +12,8 @@ import PageLoader from './PageLoader'
 
 const MachinesPage = lazy(() => import('../../pages/machines/MachinesPage'))
 const ResourcesPage = lazy(() => import('../../pages/resources/ResourcesPage'))
+const ResourceDetailPage = lazy(() => import('../../pages/resources/ResourceDetailPage'))
+const PurchasesSalesPage = lazy(() => import('../../pages/purchases/PurchasesSalesPage'))
 const ImplementsPage = lazy(() => import('../../pages/implements/ImplementsPage'))
 const FieldsPage = lazy(() => import('../../pages/fields/FieldsPage'))
 const WeatherMapPage = lazy(() => import('../../pages/weather/WeatherMapPage'))
@@ -138,6 +140,26 @@ const PrivateRoutes = () => {
             <RequirePermission permission="resources:read">
               <Suspense fallback={<PageLoader />}>
                 <ResourcesPage />
+              </Suspense>
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/resources/:id"
+          element={
+            <RequirePermission permission="resources:read">
+              <Suspense fallback={<PageLoader />}>
+                <ResourceDetailPage />
+              </Suspense>
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/purchases-sales"
+          element={
+            <RequirePermission permission="resources:read">
+              <Suspense fallback={<PageLoader />}>
+                <PurchasesSalesPage />
               </Suspense>
             </RequirePermission>
           }

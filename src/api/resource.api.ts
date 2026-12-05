@@ -22,6 +22,12 @@ export type Resource = {
   quantity: number
   minimum_quantity: number
   notes: string | null
+  /** Valoarea stocului la prețul mediu. */
+  stock_value: number
+  /** Ultimul preț de cumpărare (fără achizițiile anulate); lipsește fără achiziții. */
+  last_purchase_price?: number | null
+  /** Cantitatea dată la lucrări aflate în curs. */
+  in_progress_quantity: number
   created_at: string
   updated_at: string
 }
@@ -39,6 +45,16 @@ export type ResourcePayload = {
 export type ResourceListFilter = {
   category?: string
   q?: string
+  /** Doar resursele la sau sub pragul minim, cele mai golite primele. */
+  below_minimum?: boolean
+}
+
+/** Cifrele de sus ale paginii Stocuri. */
+export type StockSummary = {
+  total_value: number
+  below_minimum_count: number
+  in_progress_value: number
+  month_purchases: number
 }
 
 export type CategoryCounts = {
@@ -48,7 +64,9 @@ export type CategoryCounts = {
 
 function filterParams(filter: ResourceListFilter = {}) {
   return Object.fromEntries(
-    Object.entries(filter).filter(([, value]) => value !== undefined && value !== '')
+    Object.entries(filter).filter(
+      ([, value]) => value !== undefined && value !== '' && value !== false
+    )
   )
 }
 
@@ -62,6 +80,8 @@ export const resourceApi = {
     api.get<Resource[]>('/resources', { params: filterParams(filter) }).then((r) => r.data),
   getResourceCategoryCounts: () =>
     api.get<CategoryCounts>('/resources/category-counts').then((r) => r.data),
+
+  getStockSummary: () => api.get<StockSummary>('/resources/summary').then((r) => r.data),
 
   getResourceById: (id: string) => api.get<Resource>(`/resources/${id}`).then((r) => r.data),
 
