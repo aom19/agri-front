@@ -37,7 +37,13 @@ import {
   Typography,
 } from '@mui/material'
 import { operationApi } from '../../api/operation.api'
-import type { OperationTemplate, TemplateResourcePayload } from '../../api/operation.api'
+import type {
+  OperationTemplate,
+  TemplateCrew,
+  TemplateResourcePayload,
+} from '../../api/operation.api'
+import TemplateCrewsEditor from './components/TemplateCrewsEditor'
+import { CREW_ROLE_LABELS, crewCountLabel } from '../field-operations/crews'
 import { ModalConfirmAction } from '../../components'
 import { useHasPermission } from '../../hooks/usePermissions'
 import {
@@ -119,6 +125,7 @@ export default function OperationTemplatesPage() {
   const [resourceRows, setResourceRows] = useState<ResourceRow[]>([])
   const [machineTypes, setMachineTypes] = useState<string[]>([])
   const [implementTypes, setImplementTypes] = useState<string[]>([])
+  const [supportCrews, setSupportCrews] = useState<TemplateCrew[]>([])
 
   const show = useNotificationStore((s) => s.show)
   const canWrite = useHasPermission('operations:write')
@@ -151,6 +158,7 @@ export default function OperationTemplatesPage() {
     setResourceRows([])
     setMachineTypes([])
     setImplementTypes([])
+    setSupportCrews([])
     setFormOpen(true)
   }
 
@@ -173,6 +181,7 @@ export default function OperationTemplatesPage() {
     )
     setMachineTypes(item.machine_types ?? [])
     setImplementTypes(item.implement_types ?? [])
+    setSupportCrews(item.support_crews ?? [])
     setFormErrors({})
     setFormOpen(true)
   }
@@ -259,6 +268,7 @@ export default function OperationTemplatesPage() {
       resources: resPayload,
       machine_types: machineTypes,
       implement_types: implementTypes,
+      support_crews: supportCrews,
     }
 
     try {
@@ -366,7 +376,23 @@ export default function OperationTemplatesPage() {
               <TableBody>
                 {filtered.map((item) => (
                   <TableRow key={item.id} hover>
-                    <TableCell>{item.name}</TableCell>
+                    <TableCell>
+                      {item.name}
+                      {(item.support_crews?.length ?? 0) > 0 && (
+                        <Typography
+                          component="div"
+                          sx={{ fontSize: '0.75rem', color: 'text.secondary' }}
+                        >
+                          +{' '}
+                          {item
+                            .support_crews!.map(
+                              (crew) =>
+                                `${CREW_ROLE_LABELS[crew.role].toLowerCase()} ${crewCountLabel(crew.min_count, crew.max_count)}`
+                            )
+                            .join(', ')}
+                        </Typography>
+                      )}
+                    </TableCell>
                     <TableCell>
                       {operationTypeLabel(item.operation_type) || '—'}
                       {operationTypeGroup(item.operation_type) && (
@@ -544,7 +570,16 @@ export default function OperationTemplatesPage() {
 
             {/* Machine Types */}
             <Divider />
-            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                Echipajul principal
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Utilajul și echipamentul care fac lucrarea. Lucrările din acest template acceptă
+                doar tipurile alese; fără tipuri, orice utilaj.
+              </Typography>
+            </Box>
+            <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
               Tipuri de mașini compatibile
             </Typography>
             <Autocomplete
@@ -572,7 +607,7 @@ export default function OperationTemplatesPage() {
             />
 
             {/* Implement Types */}
-            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+            <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
               Tipuri de echipament compatibile
             </Typography>
             <Autocomplete
@@ -599,6 +634,13 @@ export default function OperationTemplatesPage() {
               )}
             />
 
+            <Divider />
+            <TemplateCrewsEditor
+              crews={supportCrews}
+              disabled={submitting || isView}
+              onChange={setSupportCrews}
+            />
+
             {/* Template Resources */}
             <Divider />
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -611,6 +653,11 @@ export default function OperationTemplatesPage() {
                 </Button>
               )}
             </Stack>
+
+            <Typography variant="body2" color="text.secondary" sx={{ mt: -1.5 }}>
+              Normele de consum se folosesc la estimări și la finalizare. Combustibilul e opțional:
+              consumul real vine din alimentări, iar norma rămâne pentru comparație.
+            </Typography>
 
             {resourceRows.length === 0 && (
               <Typography variant="body2" color="text.secondary">

@@ -14,7 +14,9 @@ import type { Implement } from '../../../api/implement.api'
 import type { Machine } from '../../../api/machine.api'
 import type { Operator } from '../../../api/operator.api'
 import { SUPPORT_CREW_ROLES, type SupportCrewRole } from '../../../api/fieldOperation.api'
-import { CREW_ROLE_HINTS, CREW_ROLE_LABELS } from '../crews'
+import { CREW_ROLE_HINTS, CREW_ROLE_LABELS, crewCountLabel, type TemplateCrewRule } from '../crews'
+import { machineTypeOptions } from '../../../schemas/machine.schema'
+import { implementTypeOptions } from '../../../schemas/implement.schema'
 import { newSupportCrew, type SupportCrewFormState } from '../formState'
 
 type Props = {
@@ -24,6 +26,8 @@ type Props = {
   operators: Operator[]
   /** Problemele pe cheia echipajului (gol, resursă aleasă de două ori). */
   problems: Record<string, string>
+  /** Ce propune template-ul ales, pe rol: tipurile acceptate și câte echipaje (T56). */
+  rules?: Partial<Record<SupportCrewRole, TemplateCrewRule>>
   readOnly?: boolean
   onChange: (next: SupportCrewFormState[]) => void
 }
@@ -38,11 +42,32 @@ export default function SupportCrewsEditor({
   implementItems,
   operators,
   problems,
+  rules = {},
   readOnly = false,
   onChange,
 }: Props) {
   const update = (key: string, patch: Partial<SupportCrewFormState>) =>
     onChange(crews.map((crew) => (crew.key === key ? { ...crew, ...patch } : crew)))
+
+  const proposed = Object.values(rules)
+  const countOf = (role: SupportCrewRole) => crews.filter((crew) => crew.role === role).length
+  // un echipaj nou ia primul rol propus care nu și-a atins maximul
+  const nextRole = proposed.find((rule) => countOf(rule.role) < rule.max)?.role ?? 'transport'
+  const overMax = proposed.filter((rule) => countOf(rule.role) > rule.max)
+
+  // utilajele și echipamentele acceptate de template pentru rol; cel deja ales rămâne în listă
+  const machinesFor = (crew: SupportCrewFormState) => {
+    const types = rules[crew.role]?.machineTypes ?? []
+    if (types.length === 0) return machines
+    return machines.filter((m) => types.includes(m.type) || String(m.id) === crew.machine_id)
+  }
+  const implementsFor = (crew: SupportCrewFormState) => {
+    const types = rules[crew.role]?.implementTypes ?? []
+    if (types.length === 0) return implementItems
+    return implementItems.filter(
+      (i) => types.includes(i.type) || String(i.id) === crew.implement_id
+    )
+  }
 
   if (readOnly && crews.length === 0) return null
 
@@ -55,6 +80,21 @@ export default function SupportCrewsEditor({
           tractoarele cu remorcă de lângă combină. Toți operatorii văd lucrarea în lista lor; doar
           echipajul principal o pornește și o finalizează.
         </Typography>
+        {proposed.length > 0 && !readOnly && (
+          <Typography sx={{ fontSize: '0.8rem', mt: 0.5 }}>
+            <b>Propus de template:</b> {proposed.map((rule) => templateRuleLabel(rule)).join(' · ')}
+          </Typography>
+        )}
+        {overMax.length > 0 && !readOnly && (
+          <Typography sx={{ fontSize: '0.8rem', color: 'warning.dark', mt: 0.5 }}>
+            {overMax
+              .map(
+                (rule) =>
+                  `Template-ul propune cel mult ${rule.max} ${CREW_ROLE_LABELS[rule.role].toLowerCase()}; ai ${countOf(rule.role)}.`
+              )
+              .join(' ')}
+          </Typography>
+        )}
       </Box>
 
       {crews.map((crew, index) => {
@@ -108,7 +148,7 @@ export default function SupportCrewsEditor({
                 <MenuItem value="">
                   <em>Fără utilaj</em>
                 </MenuItem>
-                {machines.map((m) => (
+                {machinesFor(crew).map((m) => (
                   <MenuItem key={m.id} value={String(m.id)}>
                     {m.name} • {m.type}
                   </MenuItem>
@@ -125,7 +165,7 @@ export default function SupportCrewsEditor({
                 <MenuItem value="">
                   <em>Fără echipament</em>
                 </MenuItem>
-                {implementItems.map((i) => (
+                {implementsFor(crew).map((i) => (
                   <MenuItem key={i.id} value={String(i.id)}>
                     {i.name} • {i.type}
                   </MenuItem>
@@ -172,7 +212,7 @@ export default function SupportCrewsEditor({
       {!readOnly && (
         <Button
           startIcon={<AddOutlined />}
-          onClick={() => onChange([...crews, newSupportCrew()])}
+          onClick={() => onChange([...crews, newSupportCrew(nextRole)])}
           sx={{ alignSelf: 'flex-start' }}
         >
           Adaugă echipaj de sprijin
@@ -180,4 +220,15 @@ export default function SupportCrewsEditor({
       )}
     </Stack>
   )
+}
+
+const typeLabel = (options: ReadonlyArray<{ label: string; value: string }>, value: string) =>
+  options.find((o) => o.value === value)?.label ?? value
+
+/** „Transport 1–2 (Tractor, Camionetă cu Remorcă)”. */
+function templateRuleLabel(rule: TemplateCrewRule) {
+  const machines = rule.machineTypes.map((t) => typeLabel(machineTypeOptions, t)).join(', ')
+  const tools = rule.implementTypes.map((t) => typeLabel(implementTypeOptions, t)).join(', ')
+  const assets = [machines, tools].filter(Boolean).join(' cu ')
+  return `${CREW_ROLE_LABELS[rule.role]} ${crewCountLabel(rule.min, rule.max)}${assets ? ` (${assets})` : ''}`
 }

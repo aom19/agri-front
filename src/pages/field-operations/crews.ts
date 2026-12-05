@@ -1,4 +1,6 @@
 import type { FieldOperation, SupportCrewRole } from '../../api/fieldOperation.api'
+import type { OperationTemplate } from '../../api/operation.api'
+import { newSupportCrew, type SupportCrewFormState } from './formState'
 
 export type CrewRole = 'main' | SupportCrewRole
 
@@ -64,4 +66,65 @@ export function supportCrewsLabel(operation: FieldOperation) {
   const count = operation.support_crews?.length ?? 0
   if (count === 0) return ''
   return count === 1 ? '+1 echipaj' : `+${count} echipaje`
+}
+
+/** Ce propune template-ul pentru un rol de sprijin (T56): tipurile acceptate și câte echipaje. */
+export type TemplateCrewRule = {
+  role: SupportCrewRole
+  machineTypes: string[]
+  implementTypes: string[]
+  min: number
+  max: number
+}
+
+/** Regulile template-ului pe rol; mai multe rânduri cu același rol se adună. */
+export function templateCrewRules(
+  template: OperationTemplate | null | undefined
+): Partial<Record<SupportCrewRole, TemplateCrewRule>> {
+  const rules: Partial<Record<SupportCrewRole, TemplateCrewRule>> = {}
+  for (const crew of template?.support_crews ?? []) {
+    const current = rules[crew.role]
+    rules[crew.role] = current
+      ? {
+          ...current,
+          machineTypes: [...new Set([...current.machineTypes, ...crew.machine_types])],
+          implementTypes: [...new Set([...current.implementTypes, ...crew.implement_types])],
+          min: current.min + crew.min_count,
+          max: current.max + crew.max_count,
+        }
+      : {
+          role: crew.role,
+          machineTypes: crew.machine_types,
+          implementTypes: crew.implement_types,
+          min: crew.min_count,
+          max: crew.max_count,
+        }
+  }
+  return rules
+}
+
+/** „1–2” sau „2” sau „până la 1”: câte echipaje de un fel propune template-ul. */
+export function crewCountLabel(min: number, max: number) {
+  if (min === max) return String(min)
+  if (min === 0) return `până la ${max}`
+  return `${min}–${max}`
+}
+
+/**
+ * Echipajele de sprijin după alegerea unui template: cele completate rămân, cele goale se scot și
+ * se adaugă rânduri goale până la minimul propus pentru fiecare rol.
+ */
+export function applyTemplateCrews(
+  current: SupportCrewFormState[],
+  template: OperationTemplate | null | undefined
+): SupportCrewFormState[] {
+  const kept = current.filter(
+    (crew) => crew.id != null || crew.machine_id || crew.implement_id || crew.operator_id
+  )
+  const added: SupportCrewFormState[] = []
+  for (const rule of Object.values(templateCrewRules(template))) {
+    const have = kept.filter((crew) => crew.role === rule.role).length
+    for (let i = have; i < rule.min; i += 1) added.push(newSupportCrew(rule.role))
+  }
+  return [...kept, ...added]
 }
