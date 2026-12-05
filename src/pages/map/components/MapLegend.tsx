@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Box, ButtonBase, Card, Stack, Typography } from '@mui/material'
 import { formatHa, formatInt } from '../../reports/reportUtils'
 
@@ -9,6 +10,8 @@ export type MapLegendItem = {
   areaHa?: number
   /** contur gros, ca pe hartă (lucrările în desfășurare) */
   thickBorder?: boolean
+  /** grupa rândului: rândurile consecutive din aceeași grupă apar sub un singur titlu */
+  group?: string
 }
 
 type MapLegendProps = {
@@ -40,11 +43,13 @@ export default function MapLegend({
         <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>{emptyText}</Typography>
       ) : (
         <Stack spacing={0.25}>
-          {items.map((item) => {
+          {items.map((item, index) => {
+            const groupTitle =
+              item.group && item.group !== items[index - 1]?.group ? item.group : null
             const active = item.key === activeKey
             const dimmed = activeKey != null && !active
             const disabled = !onToggle || item.count === 0
-            return (
+            const row = (
               <ButtonBase
                 key={item.key}
                 disabled={disabled}
@@ -91,6 +96,26 @@ export default function MapLegend({
                   {item.areaHa != null && item.count > 0 && ` · ${formatHa(item.areaHa)}`}
                 </Typography>
               </ButtonBase>
+            )
+            if (!groupTitle) return row
+            return (
+              <Fragment key={item.key}>
+                <Typography
+                  component="h3"
+                  sx={{
+                    px: 1,
+                    pt: index === 0 ? 0.5 : 1.25,
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                    color: 'text.secondary',
+                  }}
+                >
+                  {groupTitle}
+                </Typography>
+                {row}
+              </Fragment>
             )
           })}
         </Stack>

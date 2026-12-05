@@ -144,12 +144,14 @@ export default function MapWorksTab({
       count: s.fields_count,
       areaHa: s.total_area_ha,
       thickBorder: s.in_progress_count > 0,
+      group: s.group_label || undefined,
     }))
     if (data.fields_without_works > 0) {
       items.push({
         key: 'none',
         color: NO_CROP_COLOR,
         label: 'Fără lucrări',
+        group: 'Fără etapă',
         count: data.fields_without_works,
         areaHa: data.fields_without_works_area_ha,
       })
