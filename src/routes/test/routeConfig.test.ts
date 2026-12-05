@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findNavLabel, isNavPathActive, navConfig } from '../routeConfig'
+import { findNavLabel, isNavPathActive, navConfig, visibleNavSections } from '../routeConfig'
 
 describe('routeConfig', () => {
   it('isNavPathActive tratează rădăcina exact și sub-paginile prin prefix', () => {
@@ -24,5 +24,43 @@ describe('routeConfig', () => {
     expect(navConfig[0].label).toBeUndefined()
     const groups = navConfig.flatMap((s) => s.items).filter((i) => i.type === 'group')
     expect(groups.map((g) => g.label)).toEqual(['Nomenclatoare', 'Administrare'])
+  })
+
+  const menu = (permissions: string[], role?: string) =>
+    visibleNavSections(new Set(permissions), role).flatMap((section) =>
+      section.items.flatMap((item) =>
+        item.type === 'leaf' ? [item.label] : item.children.map((c) => `${item.label} › ${c.label}`)
+      )
+    )
+
+  // T70 (T43): operatorul are în meniu doar lucrările lui, fără pagini de administrare,
+  // chiar dacă ar primi din greșeală o permisiune de citire (de exemplu crops:read).
+  it('operatorul vede doar paginile lui', () => {
+    const operator = ['field_operations:read', 'field_operations:execute', 'notifications:read']
+    const expected = ['Tablou de bord', 'Rapoartele mele', 'Operațiuni pe teren', 'Alocări']
+    expect(menu(operator, 'operator')).toEqual(expected)
+    expect(menu([...operator, 'crops:read', 'operations:read'], 'operator')).toEqual(expected)
+  })
+
+  it('managerul vede ferma, fără administrarea conturilor', () => {
+    const items = menu(
+      [
+        'reports:read',
+        'map:read',
+        'field_operations:read',
+        'crops:read',
+        'fields:read',
+        'operations:read',
+      ],
+      'manager'
+    )
+    expect(items).toContain('Nomenclatoare › Template-uri')
+    expect(items).not.toContain('Rapoartele mele')
+    expect(items.some((i) => i.startsWith('Administrare'))).toBe(false)
+  })
+
+  it('o secțiune fără nicio intrare vizibilă dispare', () => {
+    const sections = visibleNavSections(new Set(), 'viewer')
+    expect(sections.map((s) => s.label)).toEqual([undefined])
   })
 })

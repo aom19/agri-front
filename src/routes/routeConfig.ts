@@ -233,6 +233,31 @@ export const navConfig: NavSection[] = [
   },
 ]
 
+/**
+ * Meniul pe care îl vede un cont: intrările fără permisiune sau ascunse pentru rolul lui dispar,
+ * la fel grupurile și secțiunile rămase goale.
+ */
+export function visibleNavSections(
+  permissions: ReadonlySet<string>,
+  role: string | undefined,
+  sections: NavSection[] = navConfig
+): NavSection[] {
+  const can = (permission?: string) => !permission || permissions.has(permission)
+  const hiddenForRole = (item: { hiddenForRoles?: string[]; onlyForRoles?: string[] }) =>
+    Boolean(role && item.hiddenForRoles?.includes(role)) ||
+    Boolean(item.onlyForRoles && !(role && item.onlyForRoles.includes(role)))
+
+  return sections.flatMap((section) => {
+    const items = section.items.flatMap((item): NavItem[] => {
+      if (hiddenForRole(item)) return []
+      if (item.type === 'leaf') return can(item.permission) ? [item] : []
+      const children = item.children.filter((c) => can(c.permission) && !hiddenForRole(c))
+      return children.length > 0 ? [{ ...item, children }] : []
+    })
+    return items.length > 0 ? [{ ...section, items }] : []
+  })
+}
+
 /** True when `pathname` is `path` itself or one of its sub-pages (e.g. /machines/12). */
 export function isNavPathActive(pathname: string, path: string): boolean {
   if (path === '/') return pathname === '/'
