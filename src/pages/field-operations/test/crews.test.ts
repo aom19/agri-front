@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldOperation } from '../../../api/fieldOperation.api'
 import { conflictParamsFromForm } from '../conflict.helpers'
-import { crewOfOperator, operationCrews, supportCrewsLabel } from '../crews'
+import type { OperationTemplate } from '../../../api/operation.api'
+import {
+  applyTemplateCrews,
+  crewCountLabel,
+  crewOfOperator,
+  operationCrews,
+  supportCrewsLabel,
+  templateCrewRules,
+} from '../crews'
 import {
   fieldOperationToFormState,
   formStateToPayload,
@@ -108,5 +116,43 @@ describe('echipajele lucrării', () => {
       operator_id: '7,8',
       implement_id: '4',
     })
+  })
+})
+
+describe('echipajele propuse de template (T56)', () => {
+  const template = {
+    support_crews: [
+      {
+        role: 'transport',
+        machine_types: ['tractor'],
+        implement_types: ['trailer'],
+        min_count: 1,
+        max_count: 2,
+      },
+      { role: 'supply', machine_types: [], implement_types: [], min_count: 0, max_count: 1 },
+    ],
+  } as unknown as OperationTemplate
+
+  it('păstrează echipajele completate, scoate rândurile goale și completează până la minim', () => {
+    const filled = { ...newSupportCrew('supply'), operator_id: '8' }
+    const empty = newSupportCrew('transport')
+    const crews = applyTemplateCrews([filled, empty], template)
+    expect(crews).toHaveLength(2)
+    expect(crews[0]).toBe(filled)
+    expect(crews[1]).toMatchObject({ role: 'transport', machine_id: '', operator_id: '' })
+
+    // un transport deja completat ajunge pentru minimul de 1
+    const transport = { ...newSupportCrew('transport'), machine_id: '2' }
+    expect(applyTemplateCrews([transport], template)).toEqual([transport])
+    // fără template, rămân doar cele completate
+    expect(applyTemplateCrews([empty, transport], null)).toEqual([transport])
+  })
+
+  it('arată câte echipaje propune template-ul', () => {
+    const rules = templateCrewRules(template)
+    expect(rules.transport).toMatchObject({ min: 1, max: 2, machineTypes: ['tractor'] })
+    expect(crewCountLabel(1, 2)).toBe('1–2')
+    expect(crewCountLabel(2, 2)).toBe('2')
+    expect(crewCountLabel(0, 1)).toBe('până la 1')
   })
 })

@@ -22,6 +22,16 @@ export type TemplateResource = {
   }
 }
 
+/** Echipaj de sprijin propus de template (T56): rol, tipuri acceptate (gol = orice), câte. */
+export type TemplateCrew = {
+  id?: number
+  role: 'transport' | 'supply'
+  machine_types: string[]
+  implement_types: string[]
+  min_count: number
+  max_count: number
+}
+
 export type OperationTemplate = {
   id: number
   operation_type: OperationTypeValue
@@ -35,6 +45,7 @@ export type OperationTemplate = {
   resources?: TemplateResource[]
   machine_types?: string[]
   implement_types?: string[]
+  support_crews?: TemplateCrew[]
 }
 
 export type TemplateResourcePayload = {
@@ -52,6 +63,7 @@ export type OperationTemplatePayload = {
   resources?: TemplateResourcePayload[]
   machine_types?: string[]
   implement_types?: string[]
+  support_crews?: TemplateCrew[]
 }
 
 export const operationApi = {

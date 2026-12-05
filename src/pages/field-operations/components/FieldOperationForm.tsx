@@ -36,6 +36,18 @@ import {
   type FieldOperationFormMode,
   type FieldOperationFormState,
 } from '../formState'
+import { applyTemplateCrews, templateCrewRules } from '../crews'
+import { machineTypeOptions } from '../../../schemas/machine.schema'
+import { implementTypeOptions } from '../../../schemas/implement.schema'
+
+/** „Combină, Tractor” din codurile tipurilor; „oricare” pentru listă goală. */
+const typeLabels = (
+  options: ReadonlyArray<{ label: string; value: string }>,
+  values: string[] | undefined
+) =>
+  values?.length
+    ? values.map((v) => options.find((o) => o.value === v)?.label ?? v).join(', ')
+    : 'oricare'
 
 type Props = {
   mode: FieldOperationFormMode
@@ -153,6 +165,8 @@ export default function FieldOperationForm({
       .sort((a, b) => a.rank - b.rank || a.template.name.localeCompare(b.template.name, 'ro'))
   }, [operationTemplates, state.operation_type, selectedCrop])
 
+  const crewRules = useMemo(() => templateCrewRules(selectedTemplate), [selectedTemplate])
+
   const filteredMachines = useMemo(() => {
     if (!selectedTemplate?.machine_types || selectedTemplate.machine_types.length === 0) {
       return machines
@@ -200,13 +214,16 @@ export default function FieldOperationForm({
     })
   }
 
+  // alegerea template-ului aduce rândurile de echipaj propuse; cele deja completate rămân
   const handleTemplateChange = (value: string) => {
+    const template = operationTemplates.find((t) => String(t.id) === value)
     onChange({
       ...state,
       operation_template_id: value,
       machine_id: '',
       implement_id: '',
       operator_id: '',
+      support_crews: applyTemplateCrews(state.support_crews, template),
     })
   }
 
@@ -369,9 +386,9 @@ export default function FieldOperationForm({
         {selectedTemplate &&
         (selectedTemplate.machine_types?.length || selectedTemplate.implement_types?.length) ? (
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            Filtrare activă din template: mașini [
-            {selectedTemplate.machine_types?.join(', ') || '-'}] • echipamente [
-            {selectedTemplate.implement_types?.join(', ') || '-'}]
+            Template-ul cere pentru echipajul principal: mașini{' '}
+            {typeLabels(machineTypeOptions, selectedTemplate.machine_types)} • echipamente{' '}
+            {typeLabels(implementTypeOptions, selectedTemplate.implement_types)}
           </Typography>
         ) : null}
 
@@ -458,6 +475,7 @@ export default function FieldOperationForm({
           implementItems={implementItems}
           operators={operators}
           problems={crewProblems}
+          rules={crewRules}
           readOnly={readOnly}
           onChange={(support_crews) => patch('support_crews', support_crews)}
         />

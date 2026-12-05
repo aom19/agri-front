@@ -19,12 +19,12 @@ export type ImplementStatusValue = (typeof implementStatusValues)[number]
 
 export const implementTypeOptions: ReadonlyArray<{ label: string; value: ImplementTypeValue }> = [
   { label: 'Plug', value: 'plow' },
-  { label: 'Grapa cu discuri', value: 'disc_harrow' },
+  { label: 'Grapă cu discuri', value: 'disc_harrow' },
   { label: 'Cultivator', value: 'cultivator' },
-  { label: 'Semanatoare', value: 'seeder' },
-  { label: 'Distribuitor ingrasaminte', value: 'fertilizer_spreader' },
+  { label: 'Semănătoare', value: 'seeder' },
+  { label: 'Distribuitor îngrășăminte', value: 'fertilizer_spreader' },
   { label: 'Pulverizator', value: 'sprayer' },
-  { label: 'Remorca', value: 'trailer' },
+  { label: 'Remorcă', value: 'trailer' },
   { label: 'Header', value: 'header' },
   { label: 'Altele', value: 'other' },
 ]
