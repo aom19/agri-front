@@ -48,6 +48,7 @@ import StopForTodayDialog from './components/StopForTodayDialog'
 import WorkSessionsCard from './components/WorkSessionsCard'
 import { operationStatusLabel } from './status'
 import { estimatedWorkTime, formatHours, getOverdueMs } from './schedule'
+import { fuelPerHaLabel, fuelUsedLabel } from './fuel'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
 import OperationConflictChip from './components/OperationConflictChip'
 import { conflictSharedLabel } from './conflict.helpers'
@@ -324,6 +325,7 @@ export default function FieldOperationDetailPage() {
   const workingNow = operationStarted && Boolean(operation?.open_session_started_at)
   const pausedForToday = operationStarted && !workingNow
   const multiDay = Boolean(operation?.multi_day)
+  const fuelPerHa = operation ? fuelPerHaLabel(operation) : null
 
   const openResourceDialog = (resource: ResourceDialogData) => {
     setSelectedResource(resource)
@@ -749,10 +751,9 @@ export default function FieldOperationDetailPage() {
                     label: 'Suprafață realizată',
                     value: formatMetric(operation.area_completed_ha, 'ha', 2),
                   },
-                  {
-                    label: 'Combustibil consumat',
-                    value: formatMetric(operation.fuel_used_l, 'l', 1),
-                  },
+                  // combustibilul vine din alimentări, împărțite pe orele lucrate (T62)
+                  { label: 'Combustibil', value: fuelUsedLabel(operation) },
+                  ...(fuelPerHa != null ? [{ label: 'Consum', value: fuelPerHa }] : []),
                   // orele utilajului sunt orele lucrate (T61); cele tastate rămân doar la lucrările vechi
                   ...(operation.machine_hours != null
                     ? [

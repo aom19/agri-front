@@ -22,6 +22,10 @@ export type Refuel = {
   cancelled_by_name?: string
   created_by_name?: string
   created_at: string
+  /** T62: ultima alimentare a utilajului; litrii ei sunt pe lucrări doar provizoriu. */
+  provisional?: boolean
+  /** T62: utilajul n-a lucrat până la alimentarea următoare; litrii nu sunt pe nicio lucrare. */
+  unallocated?: boolean
 }
 
 export type RefuelSummary = {

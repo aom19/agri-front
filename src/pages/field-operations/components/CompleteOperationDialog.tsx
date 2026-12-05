@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { CloseOutlined, TaskAltOutlined } from '@mui/icons-material'
 import {
   Alert,
@@ -13,7 +13,6 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
-  MenuItem,
   Stack,
   Table,
   TableBody,
@@ -31,7 +30,7 @@ import {
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
-import { defaultFuelResourceId, formatQuantity, toNumber } from '../completion.helpers'
+import { formatQuantity, toNumber } from '../completion.helpers'
 import { CREW_ROLE_LABELS } from '../crews'
 import { formatHours } from '../schedule'
 
@@ -68,8 +67,6 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
   const [area, setArea] = useState(
     operation.area_planned_ha != null ? String(operation.area_planned_ha) : ''
   )
-  const [fuel, setFuel] = useState('')
-  const [fuelResource, setFuelResource] = useState('')
   const [notes, setNotes] = useState('')
   const [consume, setConsume] = useState(true)
   const [overrides, setOverrides] = useState<Record<number, string>>({})
@@ -91,16 +88,6 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
     isFetching: estimateFetching,
   } = useConsumptionEstimate(operation.id, estimateArea)
 
-  const fuelValue = toNumber(fuel)
-  const fuelResources = useMemo(() => estimate?.fuel_resources ?? [], [estimate])
-  const fuelResourceId =
-    fuelResource !== '' ? Number(fuelResource) : defaultFuelResourceId(estimate)
-  const fuelResourceUnit =
-    fuelResources.find((item) => item.resource_id === fuelResourceId)?.unit ?? 'l'
-  // Consumul resursei de combustibil alese vine doar din câmpul de combustibil.
-  const fuelOverridesRow = (resourceId: number) =>
-    fuelValue != null && resourceId === fuelResourceId
-
   const rows = estimate?.items ?? []
 
   const recalculateFromArea = (value: string) => {
@@ -111,14 +98,6 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
   const handleSubmit = () => {
     if (area.trim() !== '' && (areaValue == null || areaValue < 0)) {
       setError('Suprafața realizată trebuie să fie un număr pozitiv.')
-      return
-    }
-    if (fuel.trim() !== '' && (fuelValue == null || fuelValue < 0)) {
-      setError('Combustibilul consumat trebuie să fie un număr pozitiv.')
-      return
-    }
-    if (fuelValue != null && fuelValue > 0 && fuelResourceId == null) {
-      setError('Alege resursa de combustibil din care se scade consumul.')
       return
     }
     const crewHoursPayload: { crew_id: number; machine_hours: number }[] = []
@@ -149,8 +128,6 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
         id: operation.id,
         payload: {
           area_completed_ha: areaValue,
-          fuel_used_l: fuelValue,
-          fuel_resource_id: fuelValue != null ? fuelResourceId : null,
           notes,
           resources,
           consume_from_template: consume,
@@ -244,37 +221,10 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
               </Box>
             </Stack>
           )}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <TextField
-              label={`Combustibil consumat (${fuelResourceUnit})`}
-              value={fuel}
-              onChange={(event) => setFuel(event.target.value)}
-              size="small"
-              fullWidth
-              slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-              helperText="Se scade din stoc și apare în rapoarte"
-            />
-            <TextField
-              select
-              label="Din stocul"
-              value={fuelResourceId != null ? String(fuelResourceId) : ''}
-              onChange={(event) => setFuelResource(event.target.value)}
-              size="small"
-              fullWidth
-              disabled={fuelResources.length === 0}
-              helperText={
-                !estimateLoading && fuelResources.length === 0
-                  ? 'Nu există stoc de combustibil'
-                  : undefined
-              }
-            >
-              {fuelResources.map((item) => (
-                <MenuItem key={item.resource_id} value={String(item.resource_id)}>
-                  {item.resource_name} ({formatQuantity(item.quantity)} {item.unit})
-                </MenuItem>
-              ))}
-            </TextField>
-          </Stack>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+            Combustibilul nu se mai introduce: vine din alimentările utilajului, împărțite pe
+            lucrări după orele lucrate.
+          </Typography>
           <TextField
             label="Observații la finalizare"
             value={notes}
@@ -319,9 +269,8 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
                 </TableHead>
                 <TableBody>
                   {rows.map((row) => {
-                    const fromFuelField = fuelOverridesRow(row.resource_id)
                     const override = overrides[row.resource_id]
-                    const isEstimate = override == null && !fromFuelField
+                    const isEstimate = override == null
                     return (
                       <TableRow key={row.resource_id}>
                         <TableCell>{row.resource_name}</TableCell>
@@ -330,9 +279,7 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
                         </TableCell>
                         <TableCell align="right">
                           <TextField
-                            value={
-                              fromFuelField ? String(fuelValue) : (override ?? String(row.quantity))
-                            }
+                            value={override ?? String(row.quantity)}
                             onChange={(event) =>
                               setOverrides((current) => ({
                                 ...current,
@@ -340,13 +287,9 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
                               }))
                             }
                             size="small"
-                            disabled={!consume || fromFuelField}
+                            disabled={!consume}
                             helperText={
-                              fromFuelField
-                                ? 'din câmpul de combustibil'
-                                : isEstimate
-                                  ? undefined
-                                  : `estimare: ${formatQuantity(row.quantity)}`
+                              isEstimate ? undefined : `estimare: ${formatQuantity(row.quantity)}`
                             }
                             slotProps={{
                               htmlInput: {
@@ -374,8 +317,8 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
             </Stack>
           ) : (
             <Alert severity="info">
-              Lucrarea nu are șablon cu resurse. Din stoc se scade doar combustibilul raportat; alte
-              consumuri pot fi înregistrate manual din pagina Stocuri.
+              Lucrarea nu are șablon cu resurse de scăzut. Alte consumuri pot fi înregistrate manual
+              din pagina Stocuri.
             </Alert>
           )}
 

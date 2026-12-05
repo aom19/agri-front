@@ -108,7 +108,16 @@ export type FieldOperation = {
   actual_end_at?: string | null
   actual_duration_minutes?: number | null
   area_completed_ha?: number | null
+  /**
+   * Combustibilul lucrării (T62): din alimentările utilajelor ei, împărțite pe orele lucrate până
+   * la alimentarea următoare; la lucrările vechi, cel scăzut la finalizare.
+   */
   fuel_used_l?: number | null
+  /** Partea din ultima alimentare a unui utilaj, provizorie până la următoarea. */
+  fuel_provisional_l?: number | null
+  /** Consumul pe hectarul realizat și norma template-ului. */
+  fuel_l_per_ha?: number | null
+  fuel_norm_l_per_ha?: number | null
   /** Litrii alimentați azi utilajului principal; null fără utilaj, 0 = fără alimentare azi. */
   refueled_today_l?: number | null
   machine_hours?: number | null
@@ -144,9 +153,6 @@ export type FieldOperationResourceUsage = {
 export type FieldOperationCompletionPayload = {
   actual_end_at?: string | null
   area_completed_ha?: number | null
-  /** Combustibilul raportat; se scade din stocul resursei fuel_resource_id. */
-  fuel_used_l?: number | null
-  fuel_resource_id?: number | null
   machine_hours?: number | null
   notes?: string
   /** Cu consume_from_template, corectează consumul calculat din normele șablonului. */
@@ -165,18 +171,10 @@ export type ConsumptionEstimateItem = {
   quantity: number
 }
 
-export type FuelStock = {
-  resource_id: number
-  resource_name: string
-  unit: string
-  quantity: number
-}
-
-/** Consumul estimat la finalizare, calculat de server (normă × suprafață). */
+/** Consumul estimat la finalizare, calculat de server (normă × suprafață), fără combustibil (T62). */
 export type ConsumptionEstimate = {
   area_ha: number
   items: ConsumptionEstimateItem[]
-  fuel_resources: FuelStock[]
 }
 
 export type FieldOperationCompletionResult = {

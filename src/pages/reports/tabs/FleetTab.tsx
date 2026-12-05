@@ -162,6 +162,27 @@ const machineColumns: ReportColumn<ReportMachineRow>[] = [
     csv: (row) => row.hours_in_period,
   },
   {
+    key: 'refueled',
+    label: 'Litri alimentați',
+    align: 'right',
+    render: (row) => formatDecimal(row.refueled_l, 0),
+    csv: (row) => row.refueled_l,
+  },
+  {
+    key: 'fuelUsed',
+    label: 'Litri pe lucrări',
+    align: 'right',
+    render: (row) => formatDecimal(row.fuel_used_l, 0),
+    csv: (row) => row.fuel_used_l,
+  },
+  {
+    key: 'unallocated',
+    label: 'Nealocați',
+    align: 'right',
+    render: (row) => (row.unallocated_l > 0 ? formatDecimal(row.unallocated_l, 0) : '-'),
+    csv: (row) => row.unallocated_l,
+  },
+  {
     key: 'meter',
     label: 'Ore de bord',
     align: 'right',
@@ -303,7 +324,7 @@ export default function FleetTab({ filters }: FleetTabProps) {
 
       <ReportTable
         title="Mașini"
-        subtitle="Lucrările, orele și hectarele se referă la perioada selectată; contorul e valoarea curentă. Orele lucrate vin din zilele de lucru, orele de bord din citirile de la alimentări."
+        subtitle="Lucrările, orele și hectarele se referă la perioada selectată; contorul e valoarea curentă. Orele lucrate vin din zilele de lucru, orele de bord din citirile de la alimentări, litrii pe lucrări din alimentări împărțite pe orele lucrate."
         columns={machineColumns}
         rows={data.machines}
         rowKey={(row) => row.id}

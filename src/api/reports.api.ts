@@ -164,6 +164,9 @@ export type ReportMachineRow = {
   hours_in_period: number
   // orele de pe bord în perioadă, din citirile de la alimentări (T61); lipsesc sub două citiri
   meter_hours?: number | null
+  /** T62: litrii alimentați în perioadă și, dintre ei, cei rămași pe nicio lucrare. */
+  refueled_l: number
+  unallocated_l: number
 }
 
 export type ReportImplementRow = {

@@ -275,6 +275,16 @@ export default function RefuelsPage() {
                               <Chip size="small" label="Anulată" sx={{ ml: 1 }} />
                             </Tooltip>
                           )}
+                          {refuel.provisional && (
+                            <Tooltip title="Ultima alimentare a utilajului: litrii se împart pe lucrări provizoriu, până la alimentarea următoare">
+                              <Chip size="small" label="Provizorie" sx={{ ml: 1 }} />
+                            </Tooltip>
+                          )}
+                          {refuel.unallocated && (
+                            <Tooltip title="Utilajul n-a lucrat până la alimentarea următoare: litrii nu sunt pe nicio lucrare">
+                              <Chip size="small" color="warning" label="Nealocată" sx={{ ml: 1 }} />
+                            </Tooltip>
+                          )}
                         </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           {formatDateTime(refuel.refueled_at)}
