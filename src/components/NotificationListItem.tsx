@@ -29,6 +29,15 @@ function notificationMeta(notification: UserNotification) {
       ring: 'rgba(220, 38, 38, 0.18)',
     }
   }
+  if (type === 'work_session_auto_closed') {
+    return {
+      label: 'Zi de lucru închisă automat',
+      Icon: TimerOffOutlined,
+      accent: '#b45309',
+      tint: '#fffbeb',
+      ring: 'rgba(180, 83, 9, 0.18)',
+    }
+  }
   if (type === 'operation_completed') {
     return {
       label: 'Lucrare finalizată',

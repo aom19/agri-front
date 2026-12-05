@@ -16,6 +16,7 @@ import { useNotificationStore } from '../../store/notification.store'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import {
   operatorFormSchema,
+  workHoursFromForm,
   type OperatorFormErrors,
   type OperatorFormValues,
 } from '../../schemas/operator.schema'
@@ -34,6 +35,7 @@ const initialFormState: OperatorFormValues = {
   phone: '',
   email: '',
   notes: '',
+  work_hours_per_day: '',
 }
 
 function mapOperatorToFormState(operator: Operator): OperatorFormValues {
@@ -43,6 +45,8 @@ function mapOperatorToFormState(operator: Operator): OperatorFormValues {
     phone: operator.phone ?? '',
     email: operator.email ?? '',
     notes: operator.notes ?? '',
+    work_hours_per_day:
+      operator.work_hours_per_day != null ? String(operator.work_hours_per_day) : '',
   }
 }
 
@@ -132,6 +136,8 @@ export default function OperatorsPage() {
       if (fieldErrors.phone?.[0]) nextErrors.phone = fieldErrors.phone[0]
       if (fieldErrors.email?.[0]) nextErrors.email = fieldErrors.email[0]
       if (fieldErrors.notes?.[0]) nextErrors.notes = fieldErrors.notes[0]
+      if (fieldErrors.work_hours_per_day?.[0])
+        nextErrors.work_hours_per_day = fieldErrors.work_hours_per_day[0]
 
       setFormErrors(nextErrors)
       show('Verifică datele introduse în formular.', 'warning')
@@ -146,6 +152,7 @@ export default function OperatorsPage() {
       phone: parsedValues.phone,
       email: parsedValues.email,
       notes: parsedValues.notes,
+      work_hours_per_day: workHoursFromForm(parsedValues.work_hours_per_day),
     }
 
     try {

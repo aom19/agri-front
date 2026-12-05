@@ -12,8 +12,22 @@ export function formatHoursAndMinutes(durationMs: number) {
   return `${hours} h ${minutes} min`
 }
 
-/** Timpul estimat de lucru, din intervalul planificat; null fără ambele capete. */
+/** Ore cu zecimale afișate ca „7 h 30 min”. */
+export function formatHours(hours: number | null | undefined) {
+  if (hours == null || hours <= 0) return '-'
+  return formatHoursAndMinutes(hours * 3_600_000)
+}
+
+/**
+ * Timpul estimat de lucru, din planificare și programul operatorului (T60): „24 h în 3 zile”.
+ * Fără ore calculate de API, durata intervalului planificat; null fără ambele capete.
+ */
 export function estimatedWorkTime(operation: FieldOperation) {
+  if (operation.planned_work_hours != null && operation.planned_work_hours > 0) {
+    const hours = formatHours(operation.planned_work_hours)
+    const days = operation.planned_work_days ?? 1
+    return days > 1 ? `${hours} în ${days} zile` : hours
+  }
   if (!operation.planned_start_at || !operation.planned_end_at) return null
   const start = new Date(operation.planned_start_at).getTime()
   const end = new Date(operation.planned_end_at).getTime()
@@ -21,10 +35,11 @@ export function estimatedWorkTime(operation: FieldOperation) {
   return formatHoursAndMinutes(end - start)
 }
 
-// Cu cât a fost depășit timpul estimat (ms) pentru o operațiune în lucru; 0 dacă nu este depășit.
-export function getOverdueMs(operation: FieldOperation, now: number) {
-  if (operation.status !== 'in_progress' || !operation.planned_end_at) return 0
-  const end = new Date(operation.planned_end_at).getTime()
-  if (Number.isNaN(end)) return 0
-  return Math.max(0, now - end)
+/**
+ * Cu cât au depășit orele lucrate timpul estimat (ms); 0 dacă nu e depășită. Vine din API, din
+ * zilele de lucru: noaptea dintre zile nu face lucrarea depășită (T60).
+ */
+export function getOverdueMs(operation: FieldOperation) {
+  if (operation.status !== 'in_progress') return 0
+  return Math.max(0, (operation.overdue_hours ?? 0) * 3_600_000)
 }

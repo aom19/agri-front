@@ -14,11 +14,13 @@ export type Operator = {
   email: string
   notes: string
   status: string
+  /** Programul în ore pe zi (T60); lipsă = programul fermei. */
+  work_hours_per_day?: number | null
 }
 
 export type OperatorPayload = Pick<
   Operator,
-  'first_name' | 'last_name' | 'phone' | 'email' | 'notes'
+  'first_name' | 'last_name' | 'phone' | 'email' | 'notes' | 'work_hours_per_day'
 >
 
 export const operatorApi = {

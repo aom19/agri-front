@@ -13,6 +13,7 @@ import {
   GroupsOutlined,
   Inventory2Outlined,
   NotesOutlined,
+  PauseCircleOutlineOutlined,
   PlayArrowOutlined,
   PrecisionManufacturingOutlined,
   RouteOutlined,
@@ -43,6 +44,10 @@ import { useNotificationStore } from '../../store/notification.store'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import { FieldMapModal } from '../fields/components'
 import CompleteOperationDialog from './components/CompleteOperationDialog'
+import StopForTodayDialog from './components/StopForTodayDialog'
+import WorkSessionsCard from './components/WorkSessionsCard'
+import { operationStatusLabel } from './status'
+import { estimatedWorkTime, formatHours, getOverdueMs } from './schedule'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
 import OperationConflictChip from './components/OperationConflictChip'
 import { conflictSharedLabel } from './conflict.helpers'
@@ -62,13 +67,6 @@ function formatMinutes(minutes: number | null | undefined) {
 function formatMetric(value: number | null | undefined, suffix: string, digits = 2) {
   if (value == null) return '-'
   return `${new Intl.NumberFormat('ro-RO', { maximumFractionDigits: digits }).format(value)} ${suffix}`
-}
-
-const statusLabels: Record<FieldOperationStatus, string> = {
-  planned: 'Planificată',
-  in_progress: 'În lucru',
-  completed: 'Finalizată',
-  canceled: 'Anulată',
 }
 
 function statusTone(status: FieldOperationStatus) {
@@ -124,12 +122,11 @@ function formatDuration(
   return `${hours} h ${minutes} min`
 }
 
+/** Cât e gata din lucrare (T60): din „Opresc pentru azi”; 100 la finalizare. */
 function getProgress(operation: FieldOperation | undefined) {
-  if (!operation?.planned_start_at || !operation.planned_end_at) return 0
-  const start = new Date(operation.planned_start_at).getTime()
-  const end = new Date(operation.planned_end_at).getTime()
-  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return 0
-  return Math.min(100, Math.max(0, Math.round(((Date.now() - start) / (end - start)) * 100)))
+  if (!operation) return 0
+  if (operation.status === 'completed') return 100
+  return operation.progress_percent ?? 0
 }
 
 type ResourceDialogData = {
@@ -286,6 +283,7 @@ export default function FieldOperationDetailPage() {
   const [selectedResource, setSelectedResource] = useState<ResourceDialogData | null>(null)
   const [fieldMapOpen, setFieldMapOpen] = useState(false)
   const [completeOpen, setCompleteOpen] = useState(false)
+  const [stopOpen, setStopOpen] = useState(false)
 
   const progress = getProgress(operation)
   const tone = statusTone(operation?.status ?? 'planned')
@@ -314,11 +312,18 @@ export default function FieldOperationDetailPage() {
   // operatorul unui echipaj de sprijin vede lucrarea, dar n-o pornește și n-o finalizează
   const supportOnly = myCrew != null && myCrew.role !== 'main'
   // o lucrare în lucru care folosește aceleași resurse blochează pornirea (API-ul o refuză cu 409)
-  const busyConflicts = (operation?.conflicts ?? []).filter((c) => c.status === 'in_progress')
+  // doar cele la care se lucrează acum: o lucrare pe mai multe zile oprită pentru azi nu blochează
+  const busyConflicts = (operation?.conflicts ?? []).filter(
+    (c) => c.status === 'in_progress' && c.working !== false
+  )
   const startBlocked = resourceIssues.length > 0 || busyConflicts.length > 0
   const operationPlanned = operation?.status === 'planned'
   const operationStarted = operation?.status === 'in_progress'
   const showActions = (operationPlanned || operationStarted) && canExecute && !supportOnly
+  // T60: în lucru, cu ziua de lucru deschisă („lucrez acum”) sau oprită pentru azi
+  const workingNow = operationStarted && Boolean(operation?.open_session_started_at)
+  const pausedForToday = operationStarted && !workingNow
+  const multiDay = Boolean(operation?.multi_day)
 
   const openResourceDialog = (resource: ResourceDialogData) => {
     setSelectedResource(resource)
@@ -327,8 +332,10 @@ export default function FieldOperationDetailPage() {
   const startFieldOperation = () => {
     if (!operation) return
 
+    const resuming = operation.status === 'in_progress'
     startOperation.mutate(operation.id, {
-      onSuccess: () => show('Lucrarea a fost pornită.', 'success'),
+      onSuccess: () =>
+        show(resuming ? 'Ai reluat lucrul. Spor!' : 'Lucrarea a fost pornită.', 'success'),
       onError: (error) => show(getApiErrorMessage(error, 'Nu am putut porni lucrarea.'), 'error'),
     })
   }
@@ -410,9 +417,15 @@ export default function FieldOperationDetailPage() {
             <Box>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
                 <Chip
-                  label={statusLabels[operation.status]}
+                  label={operationStatusLabel(operation)}
                   sx={{ bgcolor: tone.bg, color: tone.color, fontWeight: 800 }}
                 />
+                {getOverdueMs(operation) > 0 && (
+                  <Chip
+                    label={`Depășit cu ${formatHours(operation.overdue_hours)}`}
+                    sx={{ bgcolor: '#fef2f2', color: '#b91c1c', fontWeight: 800 }}
+                  />
+                )}
                 <Box sx={{ bgcolor: '#fff', borderRadius: '16px' }}>
                   <OperationConflictChip conflicts={operation.conflicts} />
                 </Box>
@@ -446,18 +459,27 @@ export default function FieldOperationDetailPage() {
                 Timp estimat
               </Typography>
               <Typography sx={{ color: '#123524', fontWeight: 900, fontSize: '1.7rem' }}>
-                {formatDuration(operation.planned_start_at, operation.planned_end_at)}
+                {estimatedWorkTime(operation) ??
+                  formatDuration(operation.planned_start_at, operation.planned_end_at)}
               </Typography>
               <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
                 {formatTime(operation.planned_start_at)} - {formatTime(operation.planned_end_at)}
+                {operation.work_hours_per_day
+                  ? ` · program ${formatHours(operation.work_hours_per_day)}/zi`
+                  : ''}
               </Typography>
+              {(operation.worked_hours ?? 0) > 0 && (
+                <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+                  Lucrat: {formatHours(operation.worked_hours)}
+                </Typography>
+              )}
             </Paper>
           </Stack>
 
           <Box>
             <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 0.75 }}>
               <Typography sx={{ color: 'rgba(255,255,255,0.78)', fontSize: '0.82rem' }}>
-                Progres interval planificat
+                Progres lucrare
               </Typography>
               <Typography sx={{ fontWeight: 900 }}>{progress}%</Typography>
             </Stack>
@@ -533,7 +555,7 @@ export default function FieldOperationDetailPage() {
                         title: operation.operator_name ?? 'Operator',
                         details: [
                           { label: 'Lucrare curentă', value: operation.operation_type_name },
-                          { label: 'Status lucrare', value: statusLabels[operation.status] },
+                          { label: 'Status lucrare', value: operationStatusLabel(operation) },
                         ],
                       })
                   : undefined
@@ -722,6 +744,7 @@ export default function FieldOperationDetailPage() {
                     label: 'Durată reală',
                     value: formatMinutes(operation.actual_duration_minutes),
                   },
+                  { label: 'Ore lucrate', value: formatHours(operation.worked_hours) },
                   {
                     label: 'Suprafață realizată',
                     value: formatMetric(operation.area_completed_ha, 'ha', 2),
@@ -749,6 +772,8 @@ export default function FieldOperationDetailPage() {
               </Stack>
             </Paper>
           )}
+
+          <WorkSessionsCard operationId={operation.id} canReview={canWrite} />
 
           {supportOnly && myCrew && (operationPlanned || operationStarted) && (
             <Paper
@@ -785,10 +810,21 @@ export default function FieldOperationDetailPage() {
               <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', mb: 1.5 }}>
                 <CheckCircleOutlineOutlined color="primary" />
                 <Typography sx={{ fontWeight: 900, fontSize: '1.1rem' }}>
-                  {operationStarted ? 'Lucrare în curs' : 'Pornire lucrare'}
+                  {workingNow
+                    ? `Lucrezi de la ${formatTime(operation.open_session_started_at)}`
+                    : pausedForToday
+                      ? `Oprită pentru azi · gata ${progress}%`
+                      : 'Pornire lucrare'}
                 </Typography>
               </Stack>
-              {operationPlanned && startBlocked && (
+              {multiDay && (operationPlanned || operationStarted) && (
+                <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem', mb: 1.5 }}>
+                  Lucrare pe mai multe zile
+                  {operation.planned_work_days ? ` (${operation.planned_work_days} zile)` : ''}:
+                  seara apeși „Opresc pentru azi” și alegi cât e gata; a doua zi, „Încep lucrul”.
+                </Typography>
+              )}
+              {(operationPlanned || pausedForToday) && startBlocked && (
                 <Box
                   sx={{
                     display: 'flex',
@@ -815,7 +851,8 @@ export default function FieldOperationDetailPage() {
                       <Typography key={conflict.operation_id} sx={{ fontSize: '0.82rem' }}>
                         Lucrarea #{conflict.operation_id} ({conflict.operation_type_name} –{' '}
                         {conflict.field_name}) e în lucru și folosește{' '}
-                        {conflictSharedLabel(conflict)}. Finalizeaz-o întâi.
+                        {conflictSharedLabel(conflict)}. Oprește-o pentru azi sau finalizeaz-o
+                        întâi.
                       </Typography>
                     ))}
                   </Box>
@@ -846,11 +883,49 @@ export default function FieldOperationDetailPage() {
                       ? 'Resurse indisponibile'
                       : startOperation.isPending
                         ? 'Se pornește...'
-                        : 'Start lucrare'}
+                        : 'Încep lucrul'}
                   </Button>
                 </>
               )}
-              {canExecute && (
+              {pausedForToday && (
+                <Button
+                  fullWidth
+                  variant="contained"
+                  startIcon={<PlayArrowOutlined />}
+                  disabled={startBlocked || startOperation.isPending}
+                  onClick={startFieldOperation}
+                  sx={{ borderRadius: '14px', py: 1.1, fontWeight: 900 }}
+                >
+                  {startOperation.isPending ? 'Se pornește...' : 'Încep lucrul'}
+                </Button>
+              )}
+              {workingNow && (
+                <Stack
+                  spacing={1.25}
+                  direction={multiDay ? 'column' : 'column-reverse'}
+                  sx={{ mb: 0 }}
+                >
+                  <Button
+                    fullWidth
+                    variant={multiDay ? 'contained' : 'outlined'}
+                    startIcon={<PauseCircleOutlineOutlined />}
+                    onClick={() => setStopOpen(true)}
+                    sx={{ borderRadius: '14px', py: 1.1, fontWeight: 900 }}
+                  >
+                    Opresc pentru azi
+                  </Button>
+                  <Button
+                    fullWidth
+                    variant={multiDay ? 'outlined' : 'contained'}
+                    startIcon={<TaskAltOutlined />}
+                    onClick={() => setCompleteOpen(true)}
+                    sx={{ borderRadius: '14px', py: 1.1, fontWeight: 900 }}
+                  >
+                    Am terminat
+                  </Button>
+                </Stack>
+              )}
+              {!workingNow && canExecute && (
                 <Button
                   fullWidth
                   variant="outlined"
@@ -858,7 +933,7 @@ export default function FieldOperationDetailPage() {
                   onClick={() => setCompleteOpen(true)}
                   sx={{ mt: 1.5, borderRadius: '14px', py: 1.1, fontWeight: 900 }}
                 >
-                  Finalizează lucrarea
+                  {pausedForToday ? 'Am terminat' : 'Finalizează lucrarea'}
                 </Button>
               )}
             </Paper>
@@ -915,6 +990,12 @@ export default function FieldOperationDetailPage() {
         open={completeOpen}
         operation={operation}
         onClose={() => setCompleteOpen(false)}
+      />
+
+      <StopForTodayDialog
+        open={stopOpen}
+        operation={operation}
+        onClose={() => setStopOpen(false)}
       />
 
       <FieldMapModal

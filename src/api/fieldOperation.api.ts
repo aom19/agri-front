@@ -43,6 +43,8 @@ export type FieldOperationConflict = {
   field_name: string
   operation_type_name: string
   status: FieldOperationStatus
+  /** La cealaltă lucrare se lucrează acum; doar atunci blochează pornirea (T60). */
+  working?: boolean
   start_at: string
   end_at: string
   resources: ConflictResource[]
@@ -58,6 +60,20 @@ export type FieldOperationConflictParams = {
   implement_id?: string
   planned_start_at: string
   planned_end_at?: string
+}
+
+/** O zi de lucru pe o lucrare (T60). */
+export type WorkSession = {
+  id: number
+  field_operation_id: number
+  started_at: string
+  ended_at?: string | null
+  hours: number
+  progress_percent?: number | null
+  auto_closed: boolean
+  needs_review: boolean
+  started_by_name?: string | null
+  ended_by_name?: string | null
 }
 
 export type FieldOperation = {
@@ -97,6 +113,23 @@ export type FieldOperation = {
   refueled_today_l?: number | null
   machine_hours?: number | null
   completion_notes: string
+  /** Zile de lucru (T60): cât e gata din lucrare, din „Opresc pentru azi”; 100 la finalizare. */
+  progress_percent?: number
+  /** Programul operatorului principal, în ore pe zi (al lui sau al fermei). */
+  work_hours_per_day?: number
+  /** Timpul estimat din planificare, fără nopți; null fără start și sfârșit planificat. */
+  planned_work_hours?: number | null
+  planned_work_days?: number | null
+  /** Planificarea cere mai multe zile de lucru: seara, butonul implicit e „Opresc pentru azi”. */
+  multi_day?: boolean
+  /** Orele lucrate, din zilele de lucru (cea deschisă, până acum). */
+  worked_hours?: number
+  /** Începutul zilei de lucru în curs; null = nimeni nu lucrează acum. */
+  open_session_started_at?: string | null
+  /** Zile închise singure la sfârșitul programului, cu orele de verificat. */
+  sessions_to_review?: number
+  /** Cu câte ore lucrate depășește timpul estimat; 0 = nedepășită. */
+  overdue_hours?: number
   /** Suprapuneri cu alte lucrări pe operator, mașină sau echipament (doar avertisment). */
   conflicts?: FieldOperationConflict[]
   created_at: string
@@ -249,6 +282,24 @@ export const fieldOperationsApi = {
       .then((r) => r.data),
   start: (id: number) =>
     api.patch<FieldOperation>(`/field-operations/${id}/start`).then((r) => r.data),
+
+  /** „Opresc pentru azi”: închide ziua de lucru cu cât e gata (0–99%). */
+  stop: (id: number, progressPercent: number) =>
+    api
+      .post<FieldOperation>(`/field-operations/${id}/stop`, { progress_percent: progressPercent })
+      .then((r) => r.data),
+
+  sessions: (id: number) =>
+    api.get<WorkSession[]>(`/field-operations/${id}/sessions`).then((r) => r.data),
+
+  reviewSession: (
+    id: number,
+    sessionId: number,
+    payload: { started_at: string; ended_at: string }
+  ) =>
+    api
+      .patch<WorkSession>(`/field-operations/${id}/sessions/${sessionId}`, payload)
+      .then((r) => r.data),
 
   delete: (id: number) => api.delete(`/field-operations/${id}`).then((r) => r.data),
 }

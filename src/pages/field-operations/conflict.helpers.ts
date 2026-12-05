@@ -33,7 +33,12 @@ export function conflictInterval(conflict: FieldOperationConflict) {
 
 /** „#12 Pregătire sol – Tarla Mare (în lucru), 20.10.2026 08:00 – 12:00: operatorul și mașina” */
 export function describeConflict(conflict: FieldOperationConflict) {
-  const status = conflict.status === 'in_progress' ? ' (în lucru)' : ''
+  const status =
+    conflict.status !== 'in_progress'
+      ? ''
+      : conflict.working === false
+        ? ' (în lucru, oprită pentru azi)'
+        : ' (în lucru)'
   return `#${conflict.operation_id} ${conflict.operation_type_name} – ${conflict.field_name}${status}, ${conflictInterval(conflict)}: ${conflictSharedLabel(conflict)}`
 }
 
