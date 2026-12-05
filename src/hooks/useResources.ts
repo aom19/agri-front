@@ -34,6 +34,19 @@ export function useResource(id: number | null, enabled = true) {
   })
 }
 
+/** Cifrele de sus ale paginii Stocuri: valoare, sub minim, la lucrări în curs, achizițiile lunii. */
+export function useStockSummary() {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...RESOURCES_KEY, 'summary'],
+    queryFn: resourceApi.getStockSummary,
+    enabled: initialized && !!accessToken,
+    staleTime: 30 * 1000,
+  })
+}
+
 /** Numărul de resurse pe categorie, pentru butoanele de filtrare. */
 export function useResourceCategoryCounts() {
   const initialized = useAuthStore((s) => s.initialized)

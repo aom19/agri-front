@@ -9,8 +9,12 @@ import {
 } from '../../test/utils'
 import {
   STOCK_MOVEMENTS_KEY,
+  useCreateStockBatch,
   useCreateStockMovement,
+  useResourceHistory,
   useReverseStockMovement,
+  useStockFilterOptions,
+  useStockMovementSummary,
   useStockMovements,
 } from '../useStockMovements'
 
@@ -48,6 +52,38 @@ describe('useStockMovements', () => {
       notes: 'greșit',
     })
     expect(stockMovementsApi.reverse).toHaveBeenCalledWith(7, 'greșit')
+    expect(invalidatedKeys(invalidate)).toEqual([STOCK_MOVEMENTS_KEY, ['resources'], ['reports']])
+  })
+
+  // T51–T53: totalurile, opțiunile filtrelor, istoricul resursei și documentul cu mai multe produse
+  it('totalurile, opțiunile și istoricul se cer cu filtrele date', async () => {
+    const summary = { count: 2, units: ['L'] } as never
+    vi.mocked(stockMovementsApi.summary).mockResolvedValue(summary)
+    await expectQueryData(() => useStockMovementSummary({ reason: 'purchase' }), summary)
+    expect(stockMovementsApi.summary).toHaveBeenCalledWith({ reason: 'purchase' })
+
+    const options = { counterparties: ['Petrom'], actors: [] }
+    vi.mocked(stockMovementsApi.filterOptions).mockResolvedValue(options)
+    await expectQueryData(() => useStockFilterOptions('sale'), options)
+    expect(stockMovementsApi.filterOptions).toHaveBeenCalledWith('sale')
+
+    const history = { points: [], truncated: false }
+    vi.mocked(stockMovementsApi.history).mockResolvedValue(history)
+    await expectQueryData(() => useResourceHistory(4, '2026-03-01'), history)
+    expect(stockMovementsApi.history).toHaveBeenCalledWith(4, '2026-03-01', undefined)
+    expectQueryDisabled(() => useResourceHistory(0))
+  })
+
+  it('documentul cu mai multe produse invalidează mișcările, stocurile și rapoartele', async () => {
+    vi.mocked(stockMovementsApi.createBatch).mockResolvedValue([movement])
+    const payload = {
+      reason: 'purchase' as const,
+      counterparty: 'Petrom',
+      document_number: 'FA-1',
+      lines: [{ resource_id: 1, quantity: 5, unit_price: 25 }],
+    }
+    const { invalidate } = await runMutation(() => useCreateStockBatch(), payload)
+    expect(stockMovementsApi.createBatch).toHaveBeenCalledWith(payload)
     expect(invalidatedKeys(invalidate)).toEqual([STOCK_MOVEMENTS_KEY, ['resources'], ['reports']])
   })
 })

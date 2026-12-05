@@ -12,6 +12,7 @@ import {
   useCreateResource,
   useDeleteResource,
   useResources,
+  useStockSummary,
   useUpdateResource,
 } from '../useResources'
 
@@ -30,6 +31,18 @@ describe('useResources', () => {
     await expectQueryData(() => useResources(), [resource])
     setAuth(null)
     expectQueryDisabled(() => useResources())
+  })
+
+  // T53: cifrele de sus ale paginii Stocuri
+  it('încarcă rezumatul stocurilor', async () => {
+    const summary = {
+      total_value: 1500,
+      below_minimum_count: 2,
+      in_progress_value: 0,
+      month_purchases: 300,
+    }
+    vi.mocked(resourceApi.getStockSummary).mockResolvedValue(summary)
+    await expectQueryData(() => useStockSummary(), summary)
   })
 
   it('mutațiile pe resurse invalidează lista; stocul inițial se trimite doar la creare', async () => {
