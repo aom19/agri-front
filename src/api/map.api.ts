@@ -1,6 +1,6 @@
 import { api } from './axios'
 import type { Season } from './crops.api'
-import type { OperationTypeValue } from '../schemas/operation.schema'
+import type { OperationGroupValue, OperationTypeValue } from '../schemas/operation.schema'
 
 // Harta fermei (/map): terenurile ca GeoJSON, cu proprietăți calculate în backend.
 
@@ -72,9 +72,12 @@ export type MapWorkProperties = {
   next_work_date: string | null
 }
 
+/** Un rând din legenda hărții lucrărilor: o lucrare de pe hartă, cu grupa ei. */
 export type MapStageSummary = {
   stage: OperationTypeValue
   label: string
+  group: OperationGroupValue | ''
+  group_label: string
   color: string
   fields_count: number
   in_progress_count: number
