@@ -41,7 +41,7 @@ describe('useFieldOperations', () => {
     expect(fieldOperationsApi.getAll).toHaveBeenCalledWith({ status: 'planned' })
     await expectQueryData(() => useFieldOperation(1), operation)
     expectQueryDisabled(() => useFieldOperation(null))
-    const estimate = { area_ha: 4, items: [], fuel_resources: [] }
+    const estimate = { area_ha: 4, items: [] }
     vi.mocked(fieldOperationsApi.getConsumptionEstimate).mockResolvedValue(estimate)
     await expectQueryData(() => useConsumptionEstimate(1, 4), estimate)
     expect(fieldOperationsApi.getConsumptionEstimate).toHaveBeenCalledWith(1, 4)

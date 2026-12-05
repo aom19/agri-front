@@ -35,17 +35,13 @@ function estimateFor(area: number): ConsumptionEstimate {
         quantity: area * 2,
       },
       {
-        resource_id: 5,
-        resource_name: 'Motorină',
-        category: 'fuel',
-        unit: 'l',
-        quantity_per_unit: 8,
-        quantity: area * 8,
+        resource_id: 2,
+        resource_name: 'Semințe',
+        category: 'seed',
+        unit: 'kg',
+        quantity_per_unit: 25,
+        quantity: area * 25,
       },
-    ],
-    fuel_resources: [
-      { resource_id: 5, resource_name: 'Motorină', unit: 'l', quantity: 900 },
-      { resource_id: 6, resource_name: 'Benzină', unit: 'l', quantity: 50 },
     ],
   }
 }
@@ -73,15 +69,13 @@ describe('CompleteOperationDialog', { timeout: 20000 }, () => {
     await waitFor(() => expect(fieldOperationsApi.complete).toHaveBeenCalled())
     expect(vi.mocked(fieldOperationsApi.complete).mock.calls[0][1]).toEqual({
       area_completed_ha: 10,
-      fuel_used_l: null,
-      fuel_resource_id: null,
       notes: '',
       resources: [],
       consume_from_template: true,
     })
   })
 
-  it('cere o estimare nouă la schimbarea suprafeței și trimite corecțiile și motorina', async () => {
+  it('cere o estimare nouă la schimbarea suprafeței și trimite corecțiile', async () => {
     renderWithProviders(<CompleteOperationDialog open operation={operation} onClose={vi.fn()} />)
     await screen.findByLabelText('Cantitate consumată Uree')
 
@@ -96,45 +90,16 @@ describe('CompleteOperationDialog', { timeout: 20000 }, () => {
     await userEvent.type(urea, '9,5')
     expect(screen.getByText('estimare: 8')).toBeInTheDocument()
 
-    // motorina raportată înlocuiește norma resursei de combustibil propuse din șablon
-    await userEvent.type(screen.getByLabelText('Combustibil consumat (l)'), '100')
-    expect(screen.getByLabelText('Cantitate consumată Motorină')).toHaveValue('100')
-    expect(screen.getByText('din câmpul de combustibil')).toBeInTheDocument()
+    // combustibilul nu se mai introduce: vine din alimentări (T62)
+    expect(screen.queryByLabelText(/Combustibil consumat/)).not.toBeInTheDocument()
+    expect(screen.getByText(/vine din alimentările utilajului/)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Finalizează lucrarea' }))
     await waitFor(() => expect(fieldOperationsApi.complete).toHaveBeenCalled())
     expect(vi.mocked(fieldOperationsApi.complete).mock.calls[0][1]).toMatchObject({
       area_completed_ha: 4,
-      fuel_used_l: 100,
-      fuel_resource_id: 5,
       resources: [{ resource_id: 1, quantity: 9.5 }],
       consume_from_template: true,
-    })
-  })
-
-  it('cere resursa de combustibil când nu poate fi propusă', async () => {
-    vi.mocked(fieldOperationsApi.getConsumptionEstimate).mockResolvedValue({
-      ...estimateFor(10),
-      items: [],
-    })
-    renderWithProviders(<CompleteOperationDialog open operation={operation} onClose={vi.fn()} />)
-    await screen.findByText(/Lucrarea nu are șablon cu resurse/)
-
-    await userEvent.type(screen.getByLabelText('Combustibil consumat (l)'), '30')
-    await userEvent.click(screen.getByRole('button', { name: 'Finalizează lucrarea' }))
-    expect(
-      await screen.findByText('Alege resursa de combustibil din care se scade consumul.')
-    ).toBeInTheDocument()
-    expect(fieldOperationsApi.complete).not.toHaveBeenCalled()
-
-    await userEvent.click(screen.getByLabelText('Din stocul'))
-    await userEvent.click(await screen.findByRole('option', { name: /Benzină/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Finalizează lucrarea' }))
-    await waitFor(() => expect(fieldOperationsApi.complete).toHaveBeenCalled())
-    expect(vi.mocked(fieldOperationsApi.complete).mock.calls[0][1]).toMatchObject({
-      fuel_used_l: 30,
-      fuel_resource_id: 6,
-      resources: [],
     })
   })
 
