@@ -19,7 +19,9 @@ export function WeatherSummary({ weather }: { weather?: CurrentWeather }) {
           {weather ? WEATHER_ICON_SYMBOLS[weather.icon] : '🌤'}
         </Box>
         <Box>
-          <Typography sx={{ fontSize: '0.75rem', color: '#a8bdb4' }}>Cantemir</Typography>
+          <Typography sx={{ fontSize: '0.75rem', color: '#a8bdb4' }}>
+            {weather?.location ?? 'Ferma'}
+          </Typography>
           <Typography sx={{ fontSize: '1.4rem', fontWeight: 700, lineHeight: 1.1 }}>
             {weather ? `${weather.temperature_c}°C` : 'Meteo indisponibil'}
           </Typography>

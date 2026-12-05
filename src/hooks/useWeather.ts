@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { weatherApi, type CurrentWeatherParams } from '../api/weather.api'
 
-export const CURRENT_WEATHER_KEY = ['current-weather', 'cantemir']
+// fără coordonate, serverul întoarce vremea pentru locația din setările fermei (T74)
+export const CURRENT_WEATHER_KEY = ['current-weather', 'farm']
 
 export function useCurrentWeather(params?: CurrentWeatherParams) {
     return useQuery({

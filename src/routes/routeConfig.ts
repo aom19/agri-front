@@ -21,6 +21,7 @@ import {
   HistoryOutlined,
   SpaOutlined,
   MapOutlined,
+  SettingsOutlined,
 } from '@mui/icons-material'
 type IconComponent = FC<SvgIconProps>
 export type NavLeaf = {
@@ -194,6 +195,13 @@ export const navConfig: NavSection[] = [
             permission: 'operations:read',
           },
         ],
+      },
+      {
+        type: 'leaf',
+        label: 'Setări fermă',
+        path: '/farm-settings',
+        icon: SettingsOutlined,
+        permission: 'settings:write',
       },
       {
         type: 'group',

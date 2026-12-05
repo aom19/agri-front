@@ -11,6 +11,7 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet'
 import type { MapFeature } from '../../../api/map.api'
 import { escapeHtml } from '../mapStyles'
+import { useMapDefaults } from '../../../hooks/useFarmSettings'
 
 /** Proprietățile minime ale unui teren de pe hartă. */
 export type ParcelProperties = { field_id: string; name: string }
@@ -27,8 +28,6 @@ type ParcelMapProps<P extends ParcelProperties> = {
   emptyText?: string
   height?: number | string
 }
-
-const DEFAULT_CENTER: [number, number] = [46.05, 28.2]
 
 /**
  * Pune datele noi în strat și încadrează harta pe terenuri, doar când se schimbă setul lor (la
@@ -78,6 +77,7 @@ export default function ParcelMap<P extends ParcelProperties>({
   emptyText = 'Nu există terenuri cu contur pe hartă.',
   height = 560,
 }: ParcelMapProps<P>) {
+  const mapDefaults = useMapDefaults()
   const layerRef = useRef<LeafletGeoJSON | null>(null)
   const [layer, setLayer] = useState<LeafletGeoJSON | null>(null)
   const attachLayer = useCallback((instance: LeafletGeoJSON | null) => {
@@ -133,7 +133,7 @@ export default function ParcelMap<P extends ParcelProperties>({
   return (
     <Box sx={{ position: 'relative', height, borderRadius: 2, overflow: 'hidden' }}>
       <MapContainer
-        center={DEFAULT_CENTER}
+        center={mapDefaults.center}
         zoom={11}
         scrollWheelZoom
         style={{ height: '100%', width: '100%' }}
