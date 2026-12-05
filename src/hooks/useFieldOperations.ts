@@ -106,6 +106,47 @@ export function useStartFieldOperation() {
   })
 }
 
+/** „Opresc pentru azi” (T60): lucrarea rămâne în lucru, cu progresul ales. */
+export function useStopFieldOperation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, progress }: { id: number; progress: number }) =>
+      fieldOperationsApi.stop(id, progress),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
+  })
+}
+
+/** Zilele de lucru ale lucrării; cheia e sub FIELD_OPERATIONS_KEY, ca start/stop să le reîncarce. */
+export function useWorkSessions(id: number | null | undefined) {
+  return useQuery({
+    queryKey: [...FIELD_OPERATIONS_KEY, 'sessions', id],
+    queryFn: () => fieldOperationsApi.sessions(id as number),
+    enabled: id != null,
+  })
+}
+
+export function useReviewWorkSession() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      sessionId,
+      startedAt,
+      endedAt,
+    }: {
+      id: number
+      sessionId: number
+      startedAt: string
+      endedAt: string
+    }) =>
+      fieldOperationsApi.reviewSession(id, sessionId, {
+        started_at: startedAt,
+        ended_at: endedAt,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
+  })
+}
+
 export function useDeleteFieldOperation() {
   const queryClient = useQueryClient()
   return useMutation({

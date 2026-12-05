@@ -44,11 +44,10 @@ import type {
   FieldOperationStatus,
   FieldOperationStatusCounts,
 } from '../../../api/fieldOperation.api'
-import { useNow } from '../../../hooks/useNow'
 import { formatDateTime } from '../../../utils/dateFormat'
 import { ACTIVE_STATUSES } from '../filters'
 import { estimatedWorkTime, formatHoursAndMinutes, getOverdueMs } from '../schedule'
-import { statusLabels } from '../status'
+import { operationStatusLabel } from '../status'
 import { CREW_ROLE_LABELS, supportCrewsLabel } from '../crews'
 import OperationConflictChip from './OperationConflictChip'
 
@@ -193,10 +192,10 @@ function Resources({
   )
 }
 
-/** Data planificată, timpul estimat de lucru și, pentru o lucrare în lucru, cât e depășit. */
-function Schedule({ item, now }: { item: FieldOperation; now: number }) {
+/** Data planificată, timpul estimat de lucru și, pentru o lucrare în lucru, cât e depășit din orele lucrate. */
+function Schedule({ item }: { item: FieldOperation }) {
   const estimate = estimatedWorkTime(item)
-  const overdueMs = getOverdueMs(item, now)
+  const overdueMs = getOverdueMs(item)
   return (
     <Stack spacing={0.25} sx={{ alignItems: 'flex-start' }}>
       <Typography sx={{ fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
@@ -208,7 +207,7 @@ function Schedule({ item, now }: { item: FieldOperation; now: number }) {
         </Typography>
       )}
       {overdueMs > 0 && (
-        <Tooltip title="Timpul estimat de lucru a fost depășit">
+        <Tooltip title="Orele lucrate au depășit timpul estimat de lucru">
           <Chip
             icon={<TimerOffOutlined />}
             label={
@@ -261,7 +260,6 @@ export default function FieldOperationsTable({
   statusTabs,
 }: Props) {
   const theme = useTheme()
-  const now = useNow()
   const tabs = statusTabs ? STATUS_TABS.filter((t) => statusTabs.includes(t.value)) : STATUS_TABS
   // pe telefon, cardurile înlocuiesc tabelul: 7 coloane nu încap fără scroll orizontal
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
@@ -371,7 +369,7 @@ export default function FieldOperationsTable({
                         {item.operation_type_name}
                       </Typography>
                       <Chip
-                        label={statusLabels[item.status]}
+                        label={operationStatusLabel(item)}
                         size="small"
                         color={statusColor(item.status)}
                         sx={{ flexShrink: 0 }}
@@ -380,7 +378,7 @@ export default function FieldOperationsTable({
                     <Typography noWrap sx={{ fontSize: '0.82rem' }}>
                       {item.field_name} · {formatArea(item.area_planned_ha)}
                     </Typography>
-                    <Schedule item={item} now={now} />
+                    <Schedule item={item} />
                     <Resources item={item} direction="row" />
                     <OperationConflictChip conflicts={item.conflicts} />
                   </Stack>
@@ -436,7 +434,7 @@ export default function FieldOperationsTable({
                     <Resources item={item} />
                   </TableCell>
                   <TableCell>
-                    <Schedule item={item} now={now} />
+                    <Schedule item={item} />
                   </TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontSize: '0.85rem' }}>
                     {formatArea(item.area_planned_ha)}
@@ -444,7 +442,7 @@ export default function FieldOperationsTable({
                   <TableCell>
                     <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
                       <Chip
-                        label={statusLabels[item.status]}
+                        label={operationStatusLabel(item)}
                         size="small"
                         color={statusColor(item.status)}
                       />

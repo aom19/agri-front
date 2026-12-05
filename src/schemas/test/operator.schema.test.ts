@@ -7,6 +7,7 @@ const valid = {
   phone: '+40 700 000 000',
   email: 'ion@x.ro',
   notes: '',
+  work_hours_per_day: '',
 }
 
 describe('operator.schema', () => {
@@ -24,6 +25,13 @@ describe('operator.schema', () => {
     })
     expect(result.success).toBe(false)
     expect(result.error!.issues.map((i) => i.path[0])).toEqual(['first_name', 'phone', 'email'])
+  })
+
+  it('programul pe zi e opțional, între 0,5 și 16 ore (T60)', () => {
+    expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: '10' }).success).toBe(true)
+    expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: '7,5' }).success).toBe(true)
+    expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: '20' }).success).toBe(false)
+    expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: 'opt' }).success).toBe(false)
   })
 
   it('are statusurile activ și inactiv', () => {

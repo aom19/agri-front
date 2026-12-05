@@ -8,6 +8,7 @@ import {
   TextField,
 } from '@mui/material'
 import type { OperatorFormErrors, OperatorFormValues } from '../../../schemas/operator.schema'
+import { useFarmSettings } from '../../../hooks/useFarmSettings'
 
 type FormMode = 'create' | 'edit' | 'view'
 
@@ -33,6 +34,8 @@ export default function OperatorFormModal({
   onChange,
 }: OperatorFormModalProps) {
   const isView = mode === 'view'
+  const { data: settings } = useFarmSettings()
+  const farmHours = settings?.work_hours_per_day ?? 8
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
@@ -94,6 +97,23 @@ export default function OperatorFormModal({
               fullWidth
             />
           </Stack>
+
+          <TextField
+            label="Program (ore pe zi)"
+            value={formState.work_hours_per_day}
+            onChange={(event) =>
+              onChange((prev) => ({ ...prev, work_hours_per_day: event.target.value }))
+            }
+            disabled={submitting || isView}
+            error={Boolean(errors.work_hours_per_day)}
+            helperText={
+              errors.work_hours_per_day ??
+              `Gol = programul fermei (${farmHours} h pe zi). Lucrările mai lungi se împart pe zile.`
+            }
+            placeholder={String(farmHours)}
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+            fullWidth
+          />
 
           <TextField
             label="Notițe"
