@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { aiAnalysisApi, type AiAnalysis } from '../../../api/aiAnalysis.api'
 import { cropsApi } from '../../../api/crops.api'
 import { useHasPermission } from '../../../hooks/usePermissions'
-import { renderWithProviders, setAuth } from '../../../test/utils'
+import { useAuthStore } from '../../../store/auth.store'
+import { useNotificationStore } from '../../../store/notification.store'
+import { createTestQueryClient, renderWithProviders, setAuth } from '../../../test/utils'
 import AiAnalysisTab from '../tabs/AiAnalysisTab'
 
 vi.mock('../../../api/aiAnalysis.api')
 vi.mock('../../../api/crops.api')
+vi.mock('../../../api/profile.api')
 vi.mock('../../../hooks/usePermissions', () => ({ useHasPermission: vi.fn() }))
 
 const season = {
@@ -69,7 +72,11 @@ const analysis: AiAnalysis = {
   created_at: '2026-12-03T10:00:00Z',
 }
 
-describe('AiAnalysisTab', () => {
+const asManager = () =>
+  useAuthStore.setState({ user: { id: 2, email: 'manager@x.ro', role: 'manager' } as never })
+
+// T65: analiza pe toată lățimea, formularul într-o fereastră, detaliile tehnice doar pentru admin.
+describe('AiAnalysisTab', { timeout: 20000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setAuth()
@@ -79,31 +86,63 @@ describe('AiAnalysisTab', () => {
     vi.mocked(aiAnalysisApi.get).mockResolvedValue(analysis)
   })
 
-  it('deschide cea mai recentă analiză a sezonului, cu economia și avertismentul pentru agronom', async () => {
+  it('deschide cea mai recentă analiză, cu cifrele mari sus și fără termeni tehnici', async () => {
+    asManager()
     renderWithProviders(<AiAnalysisTab />, { route: '/reports?tab=ai' })
 
     expect(await screen.findByText('Motorina pe Nord depășește norma cu 20%.')).toBeInTheDocument()
     expect(aiAnalysisApi.list).toHaveBeenCalledWith(3)
     expect(aiAnalysisApi.get).toHaveBeenCalledWith(7)
-    expect(screen.getByText(/Economie estimată: 5\.000 lei/)).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /Analiza \(1 salvate\)/ })).toHaveTextContent(
+      /Analiza din 03\.12\.2026.*Optimizarea consumurilor/
+    )
+    expect(screen.getByText('Economie estimată').nextSibling).toHaveTextContent('5.000 lei')
+    expect(screen.getByText('1 de confirmat cu un agronom')).toBeInTheDocument()
     expect(screen.getByText('De confirmat cu un agronom')).toBeInTheDocument()
     expect(screen.getByText('analiza solului')).toBeInTheDocument()
-    // numele modelelor nu apar în alegere, doar nivelurile raportului
-    expect(screen.getByRole('button', { name: /^Raport standard/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Raport premium/ })).toBeInTheDocument()
+    // costul, tokenii, modelul și datele trimise: doar pentru admin
+    expect(screen.queryByText(/tokeni/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/claude/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Detalii tehnice (admin)')).not.toBeInTheDocument()
   })
 
-  it('generează un raport premium după confirmarea costului', async () => {
-    vi.mocked(aiAnalysisApi.create).mockResolvedValue({ ...analysis, id: 8, tier: 'premium' })
+  it('adminul vede detaliile tehnice, cu costul în lei', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<AiAnalysisTab />, { route: '/reports?tab=ai' })
+    await user.click(await screen.findByText('Detalii tehnice (admin)'))
+    expect(screen.getByText(/≈ 0,32 lei/)).toBeInTheDocument()
+    expect(screen.getByText('claude-sonnet-5-5')).toBeInTheDocument()
+    expect(screen.getByText('Datele trimise modelului')).toBeInTheDocument()
+  })
+
+  it('filtrează recomandările pe categorie', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<AiAnalysisTab />, { route: '/reports?tab=ai' })
+    await screen.findByText('Motorina pe Nord depășește norma cu 20%.')
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+
+    await user.click(screen.getByText('Pesticide (1)'))
+    const shown = screen.getAllByRole('article')
+    expect(shown).toHaveLength(1)
+    expect(within(shown[0]).getByText('Revizuiește doza.')).toBeInTheDocument()
+  })
+
+  it('generează un raport premium din „Analiză nouă”, cu costul pe buton', async () => {
+    const user = userEvent.setup()
+    const created = { ...analysis, id: 8, tier: 'premium' as const }
+    vi.mocked(aiAnalysisApi.create).mockImplementation(async () => {
+      vi.mocked(aiAnalysisApi.list).mockResolvedValue([created, analysis])
+      return created
+    })
+    vi.mocked(aiAnalysisApi.get).mockImplementation(async (id) => (id === 8 ? created : analysis))
     renderWithProviders(<AiAnalysisTab />, { route: '/reports?tab=ai' })
     await screen.findByText('Motorina pe Nord depășește norma cu 20%.')
 
-    await userEvent.click(screen.getByRole('button', { name: /^Raport premium/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Generează analiza' }))
-    expect(await screen.findByText(/costă ~2–4 lei/)).toBeInTheDocument()
-    expect(aiAnalysisApi.create).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Analiză nouă' }))
+    const dialog = screen.getByRole('dialog', { name: 'Analiză nouă' })
+    await user.click(within(dialog).getByRole('button', { name: /^Raport premium/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Generează · ~2–4 lei' }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Generează' }))
     await waitFor(() =>
       expect(aiAnalysisApi.create).toHaveBeenCalledWith({
         season_id: 3,
@@ -111,6 +150,37 @@ describe('AiAnalysisTab', () => {
         tier: 'premium',
       })
     )
+    // analiza nouă se deschide singură și apare prima în selector
+    expect(await screen.findByText('Raport premium')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /Analiza \(2 salvate\)/ })).toHaveTextContent(
+      /\(premium\)/
+    )
+    expect(useNotificationStore.getState().message).toMatch(/Analiza AI e gata/)
+  })
+
+  it('generarea în curs se vede și după ce tabul se închide și se redeschide', async () => {
+    const user = userEvent.setup()
+    vi.mocked(aiAnalysisApi.create).mockReturnValue(new Promise(() => {}))
+    const queryClient = createTestQueryClient()
+    const first = renderWithProviders(<AiAnalysisTab />, { route: '/reports?tab=ai', queryClient })
+    await screen.findByText('Motorina pe Nord depășește norma cu 20%.')
+    await user.click(screen.getByRole('button', { name: 'Analiză nouă' }))
+    await user.click(screen.getByRole('button', { name: 'Generează · ~1–2 lei' }))
+
+    expect(await screen.findByRole('region', { name: 'Analiza se generează' })).toBeInTheDocument()
+    expect(screen.getByText('Citesc datele sezonului…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Analiză nouă' })).toBeDisabled()
+
+    first.unmount()
+    renderWithProviders(<AiAnalysisTab />, { route: '/reports?tab=ai', queryClient })
+    expect(await screen.findByRole('region', { name: 'Analiza se generează' })).toBeInTheDocument()
+  })
+
+  it('fără analize, explică ce face și oferă „Analiză nouă”', async () => {
+    vi.mocked(aiAnalysisApi.list).mockResolvedValue([])
+    renderWithProviders(<AiAnalysisTab />, { route: '/reports?tab=ai' })
+    expect(await screen.findByText('Nicio analiză AI pentru Sezon 2026')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Analiză nouă' })).toHaveLength(2)
   })
 
   it('fără ai_analysis:write, analizele se pot citi, dar nu genera', async () => {
@@ -120,6 +190,6 @@ describe('AiAnalysisTab', () => {
     renderWithProviders(<AiAnalysisTab />, { route: '/reports?tab=ai' })
 
     expect(await screen.findByText('Motorina pe Nord depășește norma cu 20%.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Generează analiza' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Analiză nouă' })).not.toBeInTheDocument()
   })
 })

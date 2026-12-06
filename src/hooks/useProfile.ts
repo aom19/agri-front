@@ -14,6 +14,13 @@ export function useProfile() {
   })
 }
 
+/** Codul rolului utilizatorului (admin, manager, operator…), ca în meniul aplicației. */
+export function useRoleCode(): string | undefined {
+  const { data: profile } = useProfile()
+  const user = useAuthStore((s) => s.user)
+  return (profile?.role_code ?? profile?.role ?? user?.role)?.toLowerCase()
+}
+
 export function useUpdateProfile() {
   const queryClient = useQueryClient()
   return useMutation({
