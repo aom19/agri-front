@@ -170,8 +170,9 @@ export default function ReportsPage() {
             Rapoarte
           </Typography>
           <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
-            Analize pe operațiuni, terenuri, flotă, operatori, stocuri, culturi și meteo, calculate
-            din datele fermei · {state.from} – {state.to}
+            {tab === 'ai'
+              ? 'Analiza AI a consumurilor și costurilor, pe sezon'
+              : `Analize pe operațiuni, terenuri, flotă, operatori, stocuri, culturi și meteo, calculate din datele fermei · ${state.from} – ${state.to}`}
           </Typography>
         </Box>
         <Stack
