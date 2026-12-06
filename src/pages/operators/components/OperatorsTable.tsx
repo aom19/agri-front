@@ -4,6 +4,7 @@ import {
   CheckCircleOutlined,
   DeleteOutlined,
   EditOutlined,
+  KeyOutlined,
   VisibilityOutlined,
 } from '@mui/icons-material'
 import {
@@ -33,6 +34,8 @@ type OperatorsTableProps = {
   onDelete: (operator: Operator) => void
   onDisable: (operator: Operator) => void
   onEnable: (operator: Operator) => void
+  /** Parola provizorie (T68). */
+  onSetPassword: (operator: Operator) => void
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
 }
@@ -43,6 +46,17 @@ function statusColor(status: string): 'success' | 'default' {
 
 function statusLabel(status: string): string {
   return status === 'active' ? 'Activ' : 'Inactiv'
+}
+
+/** Dacă operatorul se poate autentifica (T68). */
+function AccessChip({ operator }: { operator: Operator }) {
+  if (!operator.can_log_in) {
+    return <Chip label="Fără acces" size="small" variant="outlined" />
+  }
+  if (operator.must_change_password) {
+    return <Chip label="Parolă provizorie" size="small" color="info" variant="outlined" />
+  }
+  return <Chip label="Are acces" size="small" color="success" variant="outlined" />
 }
 
 export default function OperatorsTable({
@@ -56,6 +70,7 @@ export default function OperatorsTable({
   onDelete,
   onDisable,
   onEnable,
+  onSetPassword,
   footer,
 }: OperatorsTableProps) {
   return (
@@ -76,6 +91,9 @@ export default function OperatorsTable({
               <TableCell>
                 <Typography sx={{ fontWeight: 700 }}>Status</Typography>
               </TableCell>
+              <TableCell>
+                <Typography sx={{ fontWeight: 700 }}>Acces</Typography>
+              </TableCell>
               <TableCell align="right">
                 <Typography sx={{ fontWeight: 700 }}>Acțiuni</Typography>
               </TableCell>
@@ -94,6 +112,9 @@ export default function OperatorsTable({
                     size="small"
                     color={statusColor(operator.status)}
                   />
+                </TableCell>
+                <TableCell>
+                  <AccessChip operator={operator} />
                 </TableCell>
                 <TableCell align="right">
                   <Tooltip title="Vezi detalii">
@@ -114,6 +135,18 @@ export default function OperatorsTable({
                         aria-label="Editează operatorul"
                       >
                         <EditOutlined fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+
+                  {canWrite && operator.status === 'active' && (
+                    <Tooltip title="Parolă provizorie">
+                      <IconButton
+                        size="small"
+                        onClick={() => onSetPassword(operator)}
+                        aria-label="Parolă provizorie"
+                      >
+                        <KeyOutlined fontSize="small" />
                       </IconButton>
                     </Tooltip>
                   )}
@@ -162,7 +195,7 @@ export default function OperatorsTable({
 
             {operators.length === 0 && !isLoading && (
               <TableRow>
-                <TableCell colSpan={5}>
+                <TableCell colSpan={6}>
                   <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
                     Nu există operatori pentru filtrul curent.
                   </Box>

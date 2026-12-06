@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   forgotPasswordSchema,
   loginSchema,
+  toLoginRequest,
   registerSchema,
   resetPasswordSchema,
   strongPasswordSchema,
@@ -28,12 +29,24 @@ describe('auth.schema', () => {
     )
   })
 
-  it('validează login-ul', () => {
-    expect(loginSchema.safeParse({ email: 'ana@x.ro', password: 'x' }).success).toBe(true)
-    expect(messages(loginSchema.safeParse({ email: 'nu', password: '' }))).toEqual([
-      'Adresa de email invalidă',
+  it('validează login-ul: e-mail sau telefon (T68)', () => {
+    expect(loginSchema.safeParse({ login: 'ana@x.ro', password: 'x' }).success).toBe(true)
+    expect(loginSchema.safeParse({ login: '+40 744 555 666', password: 'x' }).success).toBe(true)
+    expect(messages(loginSchema.safeParse({ login: 'ana@', password: '' }))).toEqual([
+      'E-mail sau număr de telefon invalid',
       'Parola este obligatorie',
     ])
+    expect(messages(loginSchema.safeParse({ login: '0744', password: 'x' }))).toEqual([
+      'E-mail sau număr de telefon invalid',
+    ])
+    expect(toLoginRequest({ login: 'ana@x.ro', password: 'x' })).toEqual({
+      email: 'ana@x.ro',
+      password: 'x',
+    })
+    expect(toLoginRequest({ login: '0744 555 666', password: 'x' })).toEqual({
+      phone: '0744 555 666',
+      password: 'x',
+    })
   })
 
   it('cere ca parolele să coincidă la înregistrare și resetare', () => {

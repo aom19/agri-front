@@ -9,6 +9,7 @@ const valid = {
   notes: '',
   work_hours_per_day: '',
   hourly_rate: '',
+  password: '',
 }
 
 describe('operator.schema', () => {
@@ -35,6 +36,21 @@ describe('operator.schema', () => {
     expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: 'opt' }).success).toBe(
       false
     )
+  })
+
+  it('parola provizorie e opțională, de cel puțin 8 caractere, și cere telefon (T68)', () => {
+    expect(operatorFormSchema.safeParse({ ...valid, password: 'Kmrt-4826' }).success).toBe(true)
+    const short = operatorFormSchema.safeParse({ ...valid, password: 'scurt' })
+    expect(short.error?.issues.map((i) => i.path[0])).toEqual(['password'])
+    const noPhone = operatorFormSchema.safeParse({
+      ...valid,
+      phone: '',
+      email: '',
+      password: 'Kmrt-4826',
+    })
+    expect(noPhone.error?.issues.map((i) => i.message)).toEqual([
+      'Operatorul intră cu telefonul: completează întâi telefonul.',
+    ])
   })
 
   it('are statusurile activ și inactiv', () => {

@@ -68,7 +68,7 @@ export default function ChangePasswordForm({ submitLabel, onSuccess }: ChangePas
   const onSubmit = handleSubmit(async (data) => {
     try {
       await changePassword.mutateAsync(data)
-      show('Parola a fost modificată cu succes. Vei primi un email de confirmare.', 'success')
+      show('Parola a fost modificată cu succes.', 'success')
       reset()
       onSuccess?.()
     } catch (error) {

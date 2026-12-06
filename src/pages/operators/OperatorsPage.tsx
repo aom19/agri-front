@@ -8,6 +8,7 @@ import {
   useDeleteOperator,
   useDisableOperator,
   useEnableOperator,
+  useSetOperatorPassword,
   useUpdateOperator,
   OPERATOR_KEY,
 } from '../../hooks/useOperators'
@@ -21,7 +22,12 @@ import {
   type OperatorFormValues,
 } from '../../schemas/operator.schema'
 import { hourlyRateFromForm } from '../../schemas/hourlyRate'
-import { OperatorFormModal, OperatorsPageHeader, OperatorsTable } from './components'
+import {
+  OperatorFormModal,
+  OperatorPasswordDialog,
+  OperatorsPageHeader,
+  OperatorsTable,
+} from './components'
 import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
@@ -38,6 +44,7 @@ const initialFormState: OperatorFormValues = {
   notes: '',
   work_hours_per_day: '',
   hourly_rate: '',
+  password: '',
 }
 
 function mapOperatorToFormState(operator: Operator): OperatorFormValues {
@@ -50,8 +57,12 @@ function mapOperatorToFormState(operator: Operator): OperatorFormValues {
     work_hours_per_day:
       operator.work_hours_per_day != null ? String(operator.work_hours_per_day) : '',
     hourly_rate: operator.hourly_rate != null ? String(operator.hourly_rate) : '',
+    password: '',
   }
 }
+
+/** Cum intră operatorul (T68): telefonul, altfel e-mailul. */
+const loginOf = (operator: { phone: string; email: string }) => operator.phone || operator.email
 
 export default function OperatorsPage() {
   const [search, setSearch] = useState('')
@@ -62,6 +73,7 @@ export default function OperatorsPage() {
   const [formErrors, setFormErrors] = useState<OperatorFormErrors>({})
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [operatorToDelete, setOperatorToDelete] = useState<Operator | null>(null)
+  const [passwordFor, setPasswordFor] = useState<Operator | null>(null)
 
   const show = useNotificationStore((state) => state.show)
   const canWrite = useHasPermission('operators:write')
@@ -82,6 +94,7 @@ export default function OperatorsPage() {
   const deleteOperator = useDeleteOperator()
   const disableOperator = useDisableOperator()
   const enableOperator = useEnableOperator()
+  const setOperatorPassword = useSetOperatorPassword()
 
   const submitting = createOperator.isPending || updateOperator.isPending
   const deleting = deleteOperator.isPending
@@ -142,6 +155,7 @@ export default function OperatorsPage() {
       if (fieldErrors.work_hours_per_day?.[0])
         nextErrors.work_hours_per_day = fieldErrors.work_hours_per_day[0]
       if (fieldErrors.hourly_rate?.[0]) nextErrors.hourly_rate = fieldErrors.hourly_rate[0]
+      if (fieldErrors.password?.[0]) nextErrors.password = fieldErrors.password[0]
 
       setFormErrors(nextErrors)
       show('Verifică datele introduse în formular.', 'warning')
@@ -162,8 +176,16 @@ export default function OperatorsPage() {
 
     try {
       if (formMode === 'create') {
-        await createOperator.mutateAsync(payload)
-        show('Operatorul a fost creat.', 'success')
+        const created = await createOperator.mutateAsync({
+          ...payload,
+          password: parsedValues.password || undefined,
+        })
+        show(
+          parsedValues.password
+            ? `Operatorul a fost creat. Intră cu ${loginOf(created)} și parola provizorie.`
+            : 'Operatorul a fost creat.',
+          'success'
+        )
       } else if (formMode === 'edit' && selectedOperator) {
         await updateOperator.mutateAsync({ id: String(selectedOperator.id), payload })
         show('Operatorul a fost actualizat.', 'success')
@@ -192,6 +214,20 @@ export default function OperatorsPage() {
       show(`Operatorul „${operator.name}" a fost dezactivat.`, 'success')
     } catch (error) {
       show(getApiErrorMessage(error, 'Nu am putut dezactiva operatorul.'), 'error')
+    }
+  }
+
+  const handleSetPassword = async (password: string) => {
+    if (!passwordFor) return
+    try {
+      const updated = await setOperatorPassword.mutateAsync({ id: passwordFor.id, password })
+      show(
+        `Parola provizorie e setată. ${updated.name} intră cu ${loginOf(updated)} și o schimbă la prima intrare.`,
+        'success'
+      )
+      setPasswordFor(null)
+    } catch (error) {
+      show(getApiErrorMessage(error, 'Nu am putut seta parola.'), 'error')
     }
   }
 
@@ -244,6 +280,16 @@ export default function OperatorsPage() {
           onDelete={openDeleteDialog}
           onDisable={handleDisable}
           onEnable={handleEnable}
+          onSetPassword={setPasswordFor}
+        />
+      )}
+
+      {passwordFor && (
+        <OperatorPasswordDialog
+          operator={passwordFor}
+          submitting={setOperatorPassword.isPending}
+          onClose={() => setPasswordFor(null)}
+          onSubmit={handleSetPassword}
         />
       )}
 

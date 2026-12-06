@@ -11,11 +11,11 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { EmailOutlined, LockOutlined } from '@mui/icons-material'
+import { LockOutlined, PersonOutlined } from '@mui/icons-material'
 import { Link } from 'react-router-dom'
 import { PasswordField } from '../../components'
 import { useLogin } from '../../hooks/useAuth'
-import { loginSchema, type LoginForm } from '../../schemas/auth.schema'
+import { loginSchema, toLoginRequest, type LoginForm } from '../../schemas/auth.schema'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import AuthLayout from './AuthLayout'
 import DevLoginAccounts from './DevLoginAccounts'
@@ -29,10 +29,10 @@ export default function LoginPage() {
     formState: { errors },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { login: '', password: '' },
   })
 
-  const onSubmit = (data: LoginForm) => mutation.mutate(data)
+  const onSubmit = (data: LoginForm) => mutation.mutate(toLoginRequest(data))
 
   return (
     <AuthLayout
@@ -43,27 +43,29 @@ export default function LoginPage() {
         <Stack spacing={2.5}>
           {mutation.isError && (
             <Alert severity="error" sx={{ borderRadius: 2 }}>
-              {getApiErrorMessage(mutation.error, 'Email sau parolă incorectă.')}
+              {getApiErrorMessage(mutation.error, 'E-mail, telefon sau parolă incorectă.')}
             </Alert>
           )}
 
           <TextField
-            label="Email"
+            label="E-mail sau telefon"
             autoComplete="username"
             autoFocus
             fullWidth
-            error={!!errors.email || mutation.isError}
-            helperText={errors.email?.message}
+            error={!!errors.login || mutation.isError}
+            helperText={
+              errors.login?.message ?? 'Operatorii fără e-mail intră cu numărul de telefon.'
+            }
             slotProps={{
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
-                    <EmailOutlined sx={{ color: 'text.secondary', fontSize: 20 }} />
+                    <PersonOutlined sx={{ color: 'text.secondary', fontSize: 20 }} />
                   </InputAdornment>
                 ),
               },
             }}
-            {...register('email')}
+            {...register('login')}
           />
 
           <PasswordField

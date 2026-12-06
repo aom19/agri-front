@@ -1,7 +1,7 @@
 import { api } from './axios'
 
-export type LoginRequest = {
-  email: string
+/** Autentificarea cu e-mailul sau, pentru operatorii fără e-mail, cu telefonul (T68). */
+export type LoginRequest = ({ email: string; phone?: never } | { phone: string; email?: never }) & {
   password: string
 }
 

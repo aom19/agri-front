@@ -52,6 +52,15 @@ export function useUpdateOperator() {
   })
 }
 
+export function useSetOperatorPassword() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, password }: { id: number; password: string }) =>
+      operatorApi.setPassword(id, password),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: OPERATOR_KEY }),
+  })
+}
+
 export function useDeleteOperator() {
   const queryClient = useQueryClient()
   return useMutation({
