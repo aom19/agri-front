@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Box, Typography } from '@mui/material'
-import type {
-  GeoJSON as LeafletGeoJSON,
-  Layer,
-  LeafletMouseEvent,
-  Path,
-  PathOptions,
+import { Box, Button, Typography } from '@mui/material'
+import { ZoomOutMapOutlined } from '@mui/icons-material'
+import {
+  DomEvent,
+  geoJSON,
+  type GeoJSON as LeafletGeoJSON,
+  type Layer,
+  type LeafletMouseEvent,
+  type Path,
+  type PathOptions,
 } from 'leaflet'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet'
 import type { MapFeature } from '../../../api/map.api'
 import { escapeHtml } from '../mapStyles'
+import { mainGroupBounds } from '../mapBounds'
 import { useMapDefaults } from '../../../hooks/useFarmSettings'
 
 /** Proprietățile minime ale unui teren de pe hartă. */
@@ -26,36 +30,81 @@ type ParcelMapProps<P extends ParcelProperties> = {
   selectedId: string | null
   onSelect: (properties: P) => void
   emptyText?: string
-  height?: number | string
+  /** Înălțimea; acceptă și valori pe breakpoint-uri (`{ xs: 360, md: 'calc(...)' }`). */
+  height?: number | string | Record<string, number | string>
+  /** Butonul „Toate terenurile”, care încadrează și terenurile departe de fermă (T47). */
+  fitAllButton?: boolean
 }
 
+const FIT_PADDING: [number, number] = [24, 24]
+
 /**
- * Pune datele noi în strat și încadrează harta pe terenuri, doar când se schimbă setul lor (la
- * încărcare), nu la fiecare recolorare. Stă în interiorul hărții, ca să ruleze după ce harta și
- * stratul există.
+ * Pune datele noi în strat și încadrează harta pe grupul principal de terenuri, doar când se
+ * schimbă setul lor (la încărcare), nu la fiecare recolorare. Stă în interiorul hărții, ca să
+ * ruleze după ce harta și stratul există.
  */
 function SyncParcels<P>({
   layer,
   collection,
   boundsKey,
+  fitAllButton,
 }: {
   layer: LeafletGeoJSON | null
   collection: FeatureCollection<Geometry, P>
   boundsKey: string
+  fitAllButton: boolean
 }) {
   const map = useMap()
   const fittedKeyRef = useRef('')
+  // cadrele se calculează din date, nu din strat: grupul principal și toate terenurile
+  const frames = useMemo(
+    () =>
+      mainGroupBounds(
+        collection.features.map((feature) => geoJSON(feature as Feature).getBounds())
+      ),
+    [collection]
+  )
+  // „toate” e ales pentru setul curent de terenuri; un set nou pornește din nou de la fermă
+  const [allShownFor, setAllShownFor] = useState<string | null>(null)
+  const showingAll = allShownFor === boundsKey
   useEffect(() => {
     if (!layer) return
     layer.clearLayers()
     layer.addData(collection)
-    const bounds = layer.getBounds()
-    if (boundsKey && boundsKey !== fittedKeyRef.current && bounds.isValid()) {
-      map.fitBounds(bounds, { padding: [24, 24] })
-      fittedKeyRef.current = boundsKey
+    if (!boundsKey || boundsKey === fittedKeyRef.current || !frames.main) return
+    map.fitBounds(frames.main, { padding: FIT_PADDING })
+    fittedKeyRef.current = boundsKey
+  }, [layer, collection, boundsKey, map, frames])
+
+  // clicurile și tragerea pe buton nu ajung la hartă
+  const stopMapEvents = useCallback((element: HTMLElement | null) => {
+    if (element) {
+      DomEvent.disableClickPropagation(element)
+      DomEvent.disableScrollPropagation(element)
     }
-  }, [layer, collection, boundsKey, map])
-  return null
+  }, [])
+
+  const { main, all, outside } = frames
+  if (!fitAllButton || !main || !all) return null
+  // cu terenuri departe de fermă, butonul comută între toate și grupul principal
+  const backToFarm = showingAll && outside > 0
+  return (
+    <Box ref={stopMapEvents} sx={{ position: 'absolute', top: 10, right: 10, zIndex: 1000 }}>
+      <Button
+        size="small"
+        variant="contained"
+        color="inherit"
+        startIcon={<ZoomOutMapOutlined fontSize="small" />}
+        onClick={() => {
+          map.fitBounds(backToFarm ? main : all, { padding: FIT_PADDING })
+          setAllShownFor(backToFarm ? null : boundsKey)
+        }}
+        sx={{ bgcolor: 'background.paper', boxShadow: 2, textTransform: 'none' }}
+      >
+        {backToFarm ? 'Înapoi la fermă' : 'Toate terenurile'}
+      </Button>
+    </Box>
+  )
 }
 
 function tooltipHtml({ title, lines }: ParcelTooltip) {
@@ -76,6 +125,7 @@ export default function ParcelMap<P extends ParcelProperties>({
   onSelect,
   emptyText = 'Nu există terenuri cu contur pe hartă.',
   height = 560,
+  fitAllButton = false,
 }: ParcelMapProps<P>) {
   const mapDefaults = useMapDefaults()
   const layerRef = useRef<LeafletGeoJSON | null>(null)
@@ -143,7 +193,12 @@ export default function ParcelMap<P extends ParcelProperties>({
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         <GeoJSON ref={attachLayer} data={collection} style={styleFor} onEachFeature={bindFeature} />
-        <SyncParcels layer={layer} collection={collection} boundsKey={boundsKey} />
+        <SyncParcels
+          layer={layer}
+          collection={collection}
+          boundsKey={boundsKey}
+          fitAllButton={fitAllButton}
+        />
       </MapContainer>
       {features.length === 0 && (
         <Box

@@ -27,6 +27,7 @@ import {
   withHighlight,
   workStyle,
 } from '../mapStyles'
+import { MAP_HEIGHT, SELECT_HINT, SIDE_COLUMN_SX } from '../mapLayout'
 
 type MapWorksTabProps = {
   selectedId: string | null
@@ -172,7 +173,7 @@ export default function MapWorksTab({
     <Grid container spacing={2}>
       <Grid size={{ xs: 12, md: 8 }}>
         {isPending ? (
-          <Skeleton variant="rounded" height={560} />
+          <Skeleton variant="rounded" sx={{ height: MAP_HEIGHT }} />
         ) : (
           <ParcelMap
             features={data.features}
@@ -180,89 +181,95 @@ export default function MapWorksTab({
             getTooltip={workTooltip}
             selectedId={selectedId}
             onSelect={select}
+            height={MAP_HEIGHT}
+            fitAllButton
           />
         )}
       </Grid>
-      <Grid size={{ xs: 12, md: 4 }}>
-        <Stack spacing={2}>
+      <Grid size={{ xs: 12, md: 4 }} sx={SIDE_COLUMN_SX}>
+        <Stack spacing={2} useFlexGap>
           <MapLegend
             title="Etapa terenurilor"
             items={legend}
             activeKey={highlightKey}
             onToggle={onHighlight}
+            hint={selected ? undefined : SELECT_HINT}
             emptyText="Nu există terenuri cu contur pe hartă."
           />
-          <MapSidePanel
-            title={selected?.name}
-            fieldId={selected?.field_id}
-            subtitle={formatHa(selected?.area_ha)}
-            onClose={() => onSelect(null)}
-          >
-            {selected && (
-              <>
-                <PanelRow
-                  label="Etapa"
-                  value={
-                    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                      <Box
-                        aria-hidden
-                        sx={{
-                          width: 12,
-                          height: 12,
-                          borderRadius: 0.5,
-                          bgcolor: selected.stage_color ?? NO_CROP_COLOR,
-                        }}
-                      />
-                      <span>{selected.stage_label ?? 'Fără lucrări'}</span>
-                    </Stack>
-                  }
-                />
-                <PanelRow
-                  label="Stare"
-                  value={
-                    selected.stage_status === 'in_progress'
-                      ? 'În lucru'
-                      : selected.stage_status === 'done'
-                        ? 'Finalizată'
-                        : '-'
-                  }
-                />
-                <PanelRow
-                  label={selected.stage_status === 'in_progress' ? 'Începută' : 'Finalizată la'}
-                  value={formatDateTime(selected.stage_date)}
-                />
-                <PanelRow
-                  label="Zile în etapă"
-                  value={selected.days_in_stage == null ? '-' : formatInt(selected.days_in_stage)}
-                />
-                <PanelRow label="Urmează" value={nextWorkText(selected) ?? '-'} />
-                <Divider sx={{ my: 1.5 }} />
-                <Typography sx={{ fontWeight: 600, fontSize: '0.85rem', mb: 0.5 }}>
-                  Ultimele lucrări
-                </Typography>
-                {fieldWorks.isPending ? (
-                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                    <CircularProgress size={24} aria-label="Se încarcă lucrările" />
-                  </Box>
-                ) : fieldWorks.isError ? (
-                  <Alert severity="error">Nu am putut încărca lucrările terenului.</Alert>
-                ) : fieldWorks.data.works.length === 0 ? (
-                  <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
-                    Terenul nu are lucrări.
+          {/* pe telefon, detaliile terenului ales vin înaintea legendei */}
+          <Box sx={{ order: { xs: -1, md: 0 }, display: selected ? undefined : 'none' }}>
+            <MapSidePanel
+              title={selected?.name}
+              fieldId={selected?.field_id}
+              subtitle={formatHa(selected?.area_ha)}
+              onClose={() => onSelect(null)}
+            >
+              {selected && (
+                <>
+                  <PanelRow
+                    label="Etapa"
+                    value={
+                      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                        <Box
+                          aria-hidden
+                          sx={{
+                            width: 12,
+                            height: 12,
+                            borderRadius: 0.5,
+                            bgcolor: selected.stage_color ?? NO_CROP_COLOR,
+                          }}
+                        />
+                        <span>{selected.stage_label ?? 'Fără lucrări'}</span>
+                      </Stack>
+                    }
+                  />
+                  <PanelRow
+                    label="Stare"
+                    value={
+                      selected.stage_status === 'in_progress'
+                        ? 'În lucru'
+                        : selected.stage_status === 'done'
+                          ? 'Finalizată'
+                          : '-'
+                    }
+                  />
+                  <PanelRow
+                    label={selected.stage_status === 'in_progress' ? 'Începută' : 'Finalizată la'}
+                    value={formatDateTime(selected.stage_date)}
+                  />
+                  <PanelRow
+                    label="Zile în etapă"
+                    value={selected.days_in_stage == null ? '-' : formatInt(selected.days_in_stage)}
+                  />
+                  <PanelRow label="Urmează" value={nextWorkText(selected) ?? '-'} />
+                  <Divider sx={{ my: 1.5 }} />
+                  <Typography sx={{ fontWeight: 600, fontSize: '0.85rem', mb: 0.5 }}>
+                    Ultimele lucrări
                   </Typography>
-                ) : (
-                  <Box sx={{ maxHeight: 420, overflowY: 'auto' }}>
-                    {fieldWorks.data.works.map((work, index) => (
-                      <Box key={work.id}>
-                        {index > 0 && <Divider />}
-                        <FieldWorkItem work={work} />
-                      </Box>
-                    ))}
-                  </Box>
-                )}
-              </>
-            )}
-          </MapSidePanel>
+                  {fieldWorks.isPending ? (
+                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+                      <CircularProgress size={24} aria-label="Se încarcă lucrările" />
+                    </Box>
+                  ) : fieldWorks.isError ? (
+                    <Alert severity="error">Nu am putut încărca lucrările terenului.</Alert>
+                  ) : fieldWorks.data.works.length === 0 ? (
+                    <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
+                      Terenul nu are lucrări.
+                    </Typography>
+                  ) : (
+                    <Box sx={{ maxHeight: { xs: 420, md: 'none' }, overflowY: 'auto' }}>
+                      {fieldWorks.data.works.map((work, index) => (
+                        <Box key={work.id}>
+                          {index > 0 && <Divider />}
+                          <FieldWorkItem work={work} />
+                        </Box>
+                      ))}
+                    </Box>
+                  )}
+                </>
+              )}
+            </MapSidePanel>
+          </Box>
         </Stack>
       </Grid>
     </Grid>

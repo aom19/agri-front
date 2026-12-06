@@ -80,6 +80,7 @@ export default function FieldMapModal({
             selectedId={selectedId}
             onSelect={(properties) => setSelectedId(properties.field_id)}
             emptyText="Nu există terenuri cu contur pe hartă."
+            fitAllButton
           />
         </Box>
         {selected && (

@@ -22,6 +22,8 @@ type MapLegendProps = {
   activeKey?: string | null
   /** apăsarea unui rând îl alege; a doua apăsare pe același rând renunță la evidențiere */
   onToggle?: (key: string | null) => void
+  /** Rândul de îndrumare de sub titlu; implicit, cum se evidențiază un rând. */
+  hint?: string
 }
 
 export default function MapLegend({
@@ -30,14 +32,13 @@ export default function MapLegend({
   emptyText = 'Nimic de afișat.',
   activeKey = null,
   onToggle,
+  hint = 'Apasă pe un rând ca să-i evidențiezi terenurile pe hartă.',
 }: MapLegendProps) {
   return (
     <Card component="section" aria-label={title} sx={{ p: 2 }}>
       <Typography sx={{ fontWeight: 600, fontSize: '0.95rem' }}>{title}</Typography>
       {onToggle && (
-        <Typography sx={{ color: 'text.secondary', fontSize: '0.75rem', mb: 1 }}>
-          Apasă pe un rând ca să-i evidențiezi terenurile pe hartă.
-        </Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: '0.75rem', mb: 1 }}>{hint}</Typography>
       )}
       {items.length === 0 ? (
         <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>{emptyText}</Typography>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CloseOutlined, TouchAppOutlined } from '@mui/icons-material'
+import { CloseOutlined } from '@mui/icons-material'
 import { Link as RouterLink } from 'react-router-dom'
 import { Box, Button, Card, IconButton, Stack, Typography } from '@mui/material'
 import { useHasPermission } from '../../../hooks/usePermissions'
@@ -13,7 +13,7 @@ type MapSidePanelProps = {
   fieldId?: string
 }
 
-/** Panoul cu detaliile terenului ales pe hartă; fără selecție arată un îndemn. */
+/** Panoul cu detaliile terenului ales pe hartă; fără selecție nu apare (îndrumarea e în legendă). */
 export default function MapSidePanel({
   title,
   subtitle,
@@ -22,21 +22,10 @@ export default function MapSidePanel({
   fieldId,
 }: MapSidePanelProps) {
   const canOpenField = useHasPermission('fields:read')
-  if (!title) {
-    return (
-      <Card sx={{ p: 3, height: '100%', display: 'flex', alignItems: 'center' }}>
-        <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', width: '100%' }}>
-          <TouchAppOutlined sx={{ color: 'text.secondary' }} />
-          <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
-            Apasă pe un teren ca să-i vezi detaliile.
-          </Typography>
-        </Stack>
-      </Card>
-    )
-  }
+  if (!title) return null
 
   return (
-    <Card component="section" aria-label={`Detalii ${title}`} sx={{ p: 2.5, height: '100%' }}>
+    <Card component="section" aria-label={`Detalii ${title}`} sx={{ p: 2.5 }}>
       <Stack
         direction="row"
         sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}
