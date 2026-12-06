@@ -23,6 +23,7 @@ import {
   MapOutlined,
   SettingsOutlined,
   LocalGasStationOutlined,
+  CalendarMonthOutlined,
 } from '@mui/icons-material'
 type IconComponent = FC<SvgIconProps>
 export type NavLeaf = {
@@ -98,6 +99,14 @@ export const navConfig: NavSection[] = [
         path: '/field-operations',
         icon: EventNoteOutlined,
         permission: 'field_operations:read',
+      },
+      {
+        type: 'leaf',
+        label: 'Calendar',
+        path: '/planning',
+        icon: CalendarMonthOutlined,
+        permission: 'field_operations:write',
+        hiddenForRoles: ['operator'],
       },
       {
         type: 'leaf',

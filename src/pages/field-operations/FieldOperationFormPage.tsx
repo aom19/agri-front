@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowBackOutlined } from '@mui/icons-material'
 import {
   Box,
@@ -64,8 +64,10 @@ export default function FieldOperationFormPage({ mode }: Props) {
   const updateMutation = useUpdateFieldOperation()
   const submitting = createMutation.isPending || updateMutation.isPending
 
-  const [formState, setFormState] = useState<FieldOperationFormState>(
-    initialFieldOperationFormState
+  const [searchParams] = useSearchParams()
+  // din calendar (T78): ziua, programul fermei și operatorul sau utilajul rândului vin precompletate
+  const [formState, setFormState] = useState<FieldOperationFormState>(() =>
+    isCreate ? prefilledFormState(searchParams) : initialFieldOperationFormState
   )
   const [formErrors, setFormErrors] = useState<FieldOperationFormErrors>({})
   const [loadedId, setLoadedId] = useState<number | null>(null)
@@ -81,7 +83,8 @@ export default function FieldOperationFormPage({ mode }: Props) {
     return 'Operațiune nouă'
   }, [isEdit, isView])
 
-  const goBack = () => navigate('/field-operations')
+  const returnTo = safeReturnPath(searchParams.get('return'))
+  const goBack = () => navigate(returnTo ?? '/field-operations')
 
   const handleSubmit = async () => {
     const errors = validateFieldOperation(formState)
@@ -157,4 +160,27 @@ export default function FieldOperationFormPage({ mode }: Props) {
       </Paper>
     </Box>
   )
+}
+
+const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+const ID = /^\d+$/
+
+/** Lucrare nouă cu începutul, sfârșitul, operatorul sau utilajul din adresă (calendarul, T78). */
+function prefilledFormState(params: URLSearchParams): FieldOperationFormState {
+  const value = (key: string, pattern: RegExp) => {
+    const raw = params.get(key) ?? ''
+    return pattern.test(raw) ? raw : ''
+  }
+  return {
+    ...initialFieldOperationFormState,
+    planned_start_at: value('start', LOCAL_DATE_TIME),
+    planned_end_at: value('end', LOCAL_DATE_TIME),
+    operator_id: value('operator_id', ID),
+    machine_id: value('machine_id', ID),
+  }
+}
+
+/** Doar o pagină din aplicație: „/planning?week=…”, nu o adresă externă. */
+function safeReturnPath(path: string | null): string | null {
+  return path && path.startsWith('/') && !path.startsWith('//') ? path : null
 }
