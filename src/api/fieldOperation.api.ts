@@ -152,10 +152,11 @@ export type FieldOperationResourceUsage = {
 
 export type FieldOperationCompletionPayload = {
   actual_end_at?: string | null
-  area_completed_ha?: number | null
-  machine_hours?: number | null
   notes?: string
-  /** Cu consume_from_template, corectează consumul calculat din normele șablonului. */
+  /**
+   * Corectează consumul calculat din normele șablonului; doar cu drept de scriere pe stocuri.
+   * Fără câmpurile astea, serverul scade după normă × suprafața planificată (T63).
+   */
   resources?: FieldOperationResourceUsage[]
   consume_from_template?: boolean
   /** Orele utilajelor din echipajele de sprijin, când diferă de ale lucrării. */

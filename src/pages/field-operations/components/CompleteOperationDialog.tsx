@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CloseOutlined, TaskAltOutlined } from '@mui/icons-material'
+import { CloseOutlined, ExpandMoreOutlined, TaskAltOutlined } from '@mui/icons-material'
 import {
   Alert,
   Box,
@@ -7,6 +7,7 @@ import {
   Checkbox,
   Chip,
   CircularProgress,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
@@ -22,12 +23,16 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import type { FieldOperation, FieldOperationResourceUsage } from '../../../api/fieldOperation.api'
+import type {
+  FieldOperation,
+  FieldOperationCompletionPayload,
+  FieldOperationResourceUsage,
+} from '../../../api/fieldOperation.api'
 import {
   useCompleteFieldOperation,
   useConsumptionEstimate,
 } from '../../../hooks/useFieldOperations'
-import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
+import { useHasPermission } from '../../../hooks/usePermissions'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 import { formatQuantity, toNumber } from '../completion.helpers'
@@ -57,48 +62,50 @@ type CompleteOperationFormProps = {
   onClose: () => void
 }
 
-// Formularul este montat doar cât timp dialogul este deschis, deci pornește mereu cu valori curate.
-// Consumul după normă este calculat doar de server: formularul afișează estimarea primită și
-// trimite doar corecțiile făcute de utilizator.
+// Finalizarea e un buton și, opțional, observațiile (T63): orele vin din zilele de lucru,
+// suprafața e toată cea planificată, combustibilul din alimentări, iar resursele se scad după
+// normă. Lista resurselor e restrânsă; o ajustează doar cine are drept de scriere pe stocuri.
+// Formularul e montat doar cât timp dialogul e deschis, deci pornește mereu cu valori curate.
 function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProps) {
   const show = useNotificationStore((state) => state.show)
   const complete = useCompleteFieldOperation()
+  const canAdjustStock = useHasPermission('resources:write')
+  const canAdjustHours = useHasPermission('field_operations:write')
 
-  const [area, setArea] = useState(
-    operation.area_planned_ha != null ? String(operation.area_planned_ha) : ''
-  )
   const [notes, setNotes] = useState('')
+  const [showResources, setShowResources] = useState(false)
   const [consume, setConsume] = useState(true)
   const [overrides, setOverrides] = useState<Record<number, string>>({})
   // orele utilajelor de sprijin, pe id-ul echipajului; gol = orele lucrării
+  const [showCrewHours, setShowCrewHours] = useState(false)
   const [crewHours, setCrewHours] = useState<Record<number, string>>({})
-  const crewsWithMachine = (operation.support_crews ?? []).filter((crew) => crew.machine_id)
-  // orele vin din zilele de lucru (T61); utilajele de sprijin le primesc implicit
-  const workedHours = Math.round((operation.worked_hours ?? 0) * 100) / 100
   const [error, setError] = useState<string | null>(null)
 
-  const areaValue = toNumber(area)
-  const estimateArea = useDebouncedValue(
-    areaValue != null && areaValue >= 0 ? areaValue : null,
-    300
-  )
-  const {
-    data: estimate,
-    isPending: estimateLoading,
-    isFetching: estimateFetching,
-  } = useConsumptionEstimate(operation.id, estimateArea)
-
+  const crewsWithMachine = canAdjustHours
+    ? (operation.support_crews ?? []).filter((crew) => crew.machine_id)
+    : []
+  const workedHours = Math.round((operation.worked_hours ?? 0) * 100) / 100
+  // estimarea pe suprafața planificată: „Am terminat” = toată suprafața
+  const { data: estimate, isPending: estimateLoading } = useConsumptionEstimate(operation.id, null)
   const rows = estimate?.items ?? []
+  const area = estimate?.area_ha ?? operation.area_planned_ha
 
-  const recalculateFromArea = (value: string) => {
-    setArea(value)
-    setOverrides({})
-  }
-
-  const handleSubmit = () => {
-    if (area.trim() !== '' && (areaValue == null || areaValue < 0)) {
-      setError('Suprafața realizată trebuie să fie un număr pozitiv.')
-      return
+  const buildPayload = (): FieldOperationCompletionPayload | null => {
+    const payload: FieldOperationCompletionPayload = { notes }
+    if (canAdjustStock && (!consume || Object.keys(overrides).length > 0)) {
+      const resources: FieldOperationResourceUsage[] = []
+      if (consume) {
+        for (const [resourceId, value] of Object.entries(overrides)) {
+          const quantity = toNumber(value)
+          if (quantity == null || quantity < 0) {
+            setError('Cantitățile consumate trebuie să fie numere pozitive.')
+            return null
+          }
+          resources.push({ resource_id: Number(resourceId), quantity })
+        }
+      }
+      payload.consume_from_template = consume
+      payload.resources = resources
     }
     const crewHoursPayload: { crew_id: number; machine_hours: number }[] = []
     for (const [crewId, value] of Object.entries(crewHours)) {
@@ -106,34 +113,20 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
       const crewValue = toNumber(value)
       if (crewValue == null || crewValue < 0) {
         setError('Orele utilajelor de sprijin trebuie să fie numere pozitive.')
-        return
+        return null
       }
       crewHoursPayload.push({ crew_id: Number(crewId), machine_hours: crewValue })
     }
-    const resources: FieldOperationResourceUsage[] = []
-    if (consume) {
-      for (const [resourceId, value] of Object.entries(overrides)) {
-        const quantity = toNumber(value)
-        if (quantity == null || quantity < 0) {
-          setError('Cantitățile consumate trebuie să fie numere pozitive.')
-          return
-        }
-        resources.push({ resource_id: Number(resourceId), quantity })
-      }
-    }
-    setError(null)
+    if (crewHoursPayload.length > 0) payload.crew_hours = crewHoursPayload
+    return payload
+  }
 
+  const handleSubmit = () => {
+    const payload = buildPayload()
+    if (!payload) return
+    setError(null)
     complete.mutate(
-      {
-        id: operation.id,
-        payload: {
-          area_completed_ha: areaValue,
-          notes,
-          resources,
-          consume_from_template: consume,
-          ...(crewHoursPayload.length > 0 ? { crew_hours: crewHoursPayload } : {}),
-        },
-      },
+      { id: operation.id, payload },
       {
         onSuccess: (result) => {
           show(
@@ -150,6 +143,13 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
       }
     )
   }
+
+  const summary = [
+    workedHours > 0 ? `${formatHours(workedHours)} lucrate` : null,
+    area != null ? `${formatQuantity(area)} ha` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <>
@@ -170,63 +170,15 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
       </DialogTitle>
       <DialogContent sx={{ pt: 0 }}>
         <Stack spacing={2}>
-          <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
-            Înregistrează datele reale ale lucrării. Momentul finalizării este acum, iar durata
-            reală se calculează față de momentul pornirii.
-          </Typography>
+          <Box>
+            {summary && <Typography sx={{ fontWeight: 800 }}>{summary}</Typography>}
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
+              Nu e nimic de completat: orele vin din zilele de lucru, suprafața e toată cea
+              planificată, iar motorina din alimentări.
+            </Typography>
+          </Box>
           <TextField
-            label="Suprafață realizată (ha)"
-            value={area}
-            onChange={(event) => recalculateFromArea(event.target.value)}
-            size="small"
-            fullWidth
-            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-            helperText={
-              workedHours > 0
-                ? `Ore lucrate: ${formatHours(workedHours)}, din zilele de lucru; se adaugă și la orele utilajului.`
-                : 'Orele lucrate vin din zilele de lucru.'
-            }
-          />
-          {crewsWithMachine.length > 0 && (
-            <Stack spacing={1} component="section" aria-label="Orele echipajelor de sprijin">
-              <Typography sx={{ fontWeight: 800, fontSize: '0.9rem' }}>
-                Orele utilajelor de sprijin
-              </Typography>
-              <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem', mt: '0 !important' }}>
-                Implicit au orele lucrării, din zilele de lucru. Completează doar dacă un utilaj a
-                lucrat mai puțin sau mai mult.
-              </Typography>
-              <Box
-                sx={{
-                  display: 'grid',
-                  gap: 1.5,
-                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                }}
-              >
-                {crewsWithMachine.map((crew) => (
-                  <TextField
-                    key={crew.id}
-                    label={`Ore ${crew.machine_name ?? 'utilaj'}`}
-                    value={crewHours[crew.id] ?? ''}
-                    onChange={(event) =>
-                      setCrewHours((current) => ({ ...current, [crew.id]: event.target.value }))
-                    }
-                    placeholder={workedHours > 0 ? String(workedHours) : undefined}
-                    size="small"
-                    fullWidth
-                    slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-                    helperText={`${CREW_ROLE_LABELS[crew.role]}${crew.operator_name ? ` · ${crew.operator_name}` : ''}`}
-                  />
-                ))}
-              </Box>
-            </Stack>
-          )}
-          <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
-            Combustibilul nu se mai introduce: vine din alimentările utilajului, împărțite pe
-            lucrări după orele lucrate.
-          </Typography>
-          <TextField
-            label="Observații la finalizare"
+            label="Observații (opțional)"
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             size="small"
@@ -242,98 +194,180 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
               sx={{ alignItems: 'center', color: 'text.secondary' }}
             >
               <CircularProgress size={16} />
-              <Typography sx={{ fontSize: '0.85rem' }}>
-                Se calculează consumul estimat...
-              </Typography>
-            </Stack>
-          ) : rows.length > 0 ? (
-            <Stack spacing={1}>
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={consume}
-                    onChange={(event) => setConsume(event.target.checked)}
-                  />
-                }
-                label="Scade din stoc resursele consumate (după normele șablonului, ajustabile)"
-              />
-              <Table size="small" sx={{ opacity: estimateFetching ? 0.6 : 1 }}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Resursă</TableCell>
-                    <TableCell align="right">Normă / ha</TableCell>
-                    <TableCell align="right" sx={{ width: 170 }}>
-                      Cantitate consumată
-                    </TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.map((row) => {
-                    const override = overrides[row.resource_id]
-                    const isEstimate = override == null
-                    return (
-                      <TableRow key={row.resource_id}>
-                        <TableCell>{row.resource_name}</TableCell>
-                        <TableCell align="right">
-                          {formatQuantity(row.quantity_per_unit)} {row.unit}
-                        </TableCell>
-                        <TableCell align="right">
-                          <TextField
-                            value={override ?? String(row.quantity)}
-                            onChange={(event) =>
-                              setOverrides((current) => ({
-                                ...current,
-                                [row.resource_id]: event.target.value,
-                              }))
-                            }
-                            size="small"
-                            disabled={!consume}
-                            helperText={
-                              isEstimate ? undefined : `estimare: ${formatQuantity(row.quantity)}`
-                            }
-                            slotProps={{
-                              htmlInput: {
-                                inputMode: 'decimal',
-                                style: { textAlign: 'right' },
-                                'aria-label': `Cantitate consumată ${row.resource_name}`,
-                              },
-                              input: {
-                                startAdornment: isEstimate ? (
-                                  <Chip label="estimare" size="small" sx={{ mr: 1 }} />
-                                ) : undefined,
-                              },
-                            }}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-              <Typography sx={{ color: 'text.secondary', fontSize: '0.78rem' }}>
-                Estimarea este normă × suprafață realizată și se recalculează când schimbi
-                suprafața. Valorile modificate înlocuiesc estimarea.
-              </Typography>
+              <Typography sx={{ fontSize: '0.85rem' }}>Se calculează consumul...</Typography>
             </Stack>
           ) : (
-            <Alert severity="info">
-              Lucrarea nu are șablon cu resurse de scăzut. Alte consumuri pot fi înregistrate manual
-              din pagina Stocuri.
-            </Alert>
+            rows.length > 0 && (
+              <Box>
+                <Button
+                  size="small"
+                  onClick={() => setShowResources((value) => !value)}
+                  aria-expanded={showResources}
+                  endIcon={
+                    <ExpandMoreOutlined
+                      sx={{ transform: showResources ? 'rotate(180deg)' : 'none' }}
+                    />
+                  }
+                  sx={{ px: 0, fontWeight: 800 }}
+                >
+                  {consume
+                    ? `Se scad din stoc ${rows.length} ${rows.length === 1 ? 'resursă' : 'resurse'}, după normă`
+                    : 'Nu se scade nimic din stoc'}
+                </Button>
+                <Collapse in={showResources}>
+                  <Stack spacing={1} sx={{ pt: 1 }}>
+                    {canAdjustStock && (
+                      <FormControlLabel
+                        control={
+                          <Checkbox
+                            checked={consume}
+                            onChange={(event) => setConsume(event.target.checked)}
+                          />
+                        }
+                        label="Scade din stoc resursele consumate"
+                      />
+                    )}
+                    <Table size="small">
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>Resursă</TableCell>
+                          <TableCell align="right">Normă / ha</TableCell>
+                          <TableCell align="right" sx={{ width: canAdjustStock ? 200 : 'auto' }}>
+                            Cantitate
+                          </TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {rows.map((row) => {
+                          const override = overrides[row.resource_id]
+                          return (
+                            <TableRow key={row.resource_id}>
+                              <TableCell>{row.resource_name}</TableCell>
+                              <TableCell align="right">
+                                {formatQuantity(row.quantity_per_unit)} {row.unit}
+                              </TableCell>
+                              <TableCell align="right">
+                                {canAdjustStock ? (
+                                  <TextField
+                                    value={override ?? String(row.quantity)}
+                                    onChange={(event) =>
+                                      setOverrides((current) => ({
+                                        ...current,
+                                        [row.resource_id]: event.target.value,
+                                      }))
+                                    }
+                                    size="small"
+                                    disabled={!consume}
+                                    helperText={
+                                      override == null
+                                        ? undefined
+                                        : `normă: ${formatQuantity(row.quantity)}`
+                                    }
+                                    slotProps={{
+                                      htmlInput: {
+                                        inputMode: 'decimal',
+                                        style: { textAlign: 'right' },
+                                        'aria-label': `Cantitate consumată ${row.resource_name}`,
+                                      },
+                                      input: {
+                                        startAdornment:
+                                          override == null ? (
+                                            <Chip label="normă" size="small" sx={{ mr: 1 }} />
+                                          ) : undefined,
+                                      },
+                                    }}
+                                  />
+                                ) : (
+                                  `${formatQuantity(row.quantity)} ${row.unit}`
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </Table>
+                    <Typography sx={{ color: 'text.secondary', fontSize: '0.78rem' }}>
+                      {canAdjustStock
+                        ? 'Norma × suprafața planificată. Scade o cantitate dacă a rămas ceva nefolosit.'
+                        : 'Norma × suprafața planificată. Dacă a rămas ceva nefolosit, spune-i managerului.'}
+                    </Typography>
+                  </Stack>
+                </Collapse>
+              </Box>
+            )
+          )}
+
+          {crewsWithMachine.length > 0 && (
+            <Box component="section" aria-label="Orele echipajelor de sprijin">
+              <Button
+                size="small"
+                onClick={() => setShowCrewHours((value) => !value)}
+                aria-expanded={showCrewHours}
+                endIcon={
+                  <ExpandMoreOutlined
+                    sx={{ transform: showCrewHours ? 'rotate(180deg)' : 'none' }}
+                  />
+                }
+                sx={{ px: 0, fontWeight: 800 }}
+              >
+                Orele utilajelor de sprijin
+              </Button>
+              <Collapse in={showCrewHours}>
+                <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem', mb: 1 }}>
+                  Implicit au orele lucrării, din zilele de lucru. Completează doar dacă un utilaj a
+                  lucrat mai puțin sau mai mult.
+                </Typography>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gap: 1.5,
+                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                  }}
+                >
+                  {crewsWithMachine.map((crew) => (
+                    <TextField
+                      key={crew.id}
+                      label={`Ore ${crew.machine_name ?? 'utilaj'}`}
+                      value={crewHours[crew.id] ?? ''}
+                      onChange={(event) =>
+                        setCrewHours((current) => ({ ...current, [crew.id]: event.target.value }))
+                      }
+                      placeholder={workedHours > 0 ? String(workedHours) : undefined}
+                      size="small"
+                      fullWidth
+                      slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+                      helperText={`${CREW_ROLE_LABELS[crew.role]}${crew.operator_name ? ` · ${crew.operator_name}` : ''}`}
+                    />
+                  ))}
+                </Box>
+              </Collapse>
+            </Box>
           )}
 
           {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={onClose} disabled={complete.isPending}>
+      <DialogActions
+        sx={{ px: 3, pb: 2.5, flexDirection: { xs: 'column-reverse', sm: 'row' }, gap: 1 }}
+      >
+        <Button
+          onClick={onClose}
+          disabled={complete.isPending}
+          sx={{ width: { xs: '100%', sm: 'auto' } }}
+        >
           Renunță
         </Button>
         <Button
           variant="contained"
+          size="large"
           startIcon={<TaskAltOutlined />}
           onClick={handleSubmit}
           disabled={complete.isPending}
+          sx={{
+            width: { xs: '100%', sm: 'auto' },
+            ml: { xs: '0 !important', sm: 1 },
+            fontWeight: 900,
+          }}
         >
           {complete.isPending ? 'Se finalizează...' : 'Finalizează lucrarea'}
         </Button>
