@@ -206,6 +206,22 @@ export default function MachineFormModal({
           </FormControl>
 
           <TextField
+            label="Cost pe oră (lei, fără motorină)"
+            value={formState.hourlyRate}
+            onChange={(event) => onChange((prev) => ({ ...prev, hourlyRate: event.target.value }))}
+            disabled={submitting || isView}
+            error={Boolean(errors.hourlyRate)}
+            helperText={
+              errors.hourlyRate ??
+              (isView
+                ? undefined
+                : 'Amortizare și întreținere, pentru costul lucrărilor. Gol = nu se socotește.')
+            }
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+            fullWidth
+          />
+
+          <TextField
             label="Notițe"
             value={formState.notes}
             onChange={(event) => onChange((prev) => ({ ...prev, notes: event.target.value }))}

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { hourlyRateSchema } from './hourlyRate'
 
 export const operatorStatusValues = ['active', 'inactive'] as const
 
@@ -37,6 +38,8 @@ export const operatorFormSchema = z.object({
       },
       { message: 'Programul trebuie să fie între 0,5 și 16 ore pe zi.' }
     ),
+  /** Tariful pe oră pentru manoperă (T77); gol = fără manoperă în cost. */
+  hourly_rate: hourlyRateSchema,
 })
 
 /** Orele pe zi din formular: număr, sau null pentru programul fermei. */

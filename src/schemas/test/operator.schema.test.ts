@@ -31,7 +31,9 @@ describe('operator.schema', () => {
     expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: '10' }).success).toBe(true)
     expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: '7,5' }).success).toBe(true)
     expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: '20' }).success).toBe(false)
-    expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: 'opt' }).success).toBe(false)
+    expect(operatorFormSchema.safeParse({ ...valid, work_hours_per_day: 'opt' }).success).toBe(
+      false
+    )
   })
 
   it('are statusurile activ și inactiv', () => {

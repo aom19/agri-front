@@ -20,6 +20,7 @@ import {
   type OperatorFormErrors,
   type OperatorFormValues,
 } from '../../schemas/operator.schema'
+import { hourlyRateFromForm } from '../../schemas/hourlyRate'
 import { OperatorFormModal, OperatorsPageHeader, OperatorsTable } from './components'
 import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
@@ -36,6 +37,7 @@ const initialFormState: OperatorFormValues = {
   email: '',
   notes: '',
   work_hours_per_day: '',
+  hourly_rate: '',
 }
 
 function mapOperatorToFormState(operator: Operator): OperatorFormValues {
@@ -47,6 +49,7 @@ function mapOperatorToFormState(operator: Operator): OperatorFormValues {
     notes: operator.notes ?? '',
     work_hours_per_day:
       operator.work_hours_per_day != null ? String(operator.work_hours_per_day) : '',
+    hourly_rate: operator.hourly_rate != null ? String(operator.hourly_rate) : '',
   }
 }
 
@@ -138,6 +141,7 @@ export default function OperatorsPage() {
       if (fieldErrors.notes?.[0]) nextErrors.notes = fieldErrors.notes[0]
       if (fieldErrors.work_hours_per_day?.[0])
         nextErrors.work_hours_per_day = fieldErrors.work_hours_per_day[0]
+      if (fieldErrors.hourly_rate?.[0]) nextErrors.hourly_rate = fieldErrors.hourly_rate[0]
 
       setFormErrors(nextErrors)
       show('Verifică datele introduse în formular.', 'warning')
@@ -153,6 +157,7 @@ export default function OperatorsPage() {
       email: parsedValues.email,
       notes: parsedValues.notes,
       work_hours_per_day: workHoursFromForm(parsedValues.work_hours_per_day),
+      hourly_rate: hourlyRateFromForm(parsedValues.hourly_rate),
     }
 
     try {

@@ -116,6 +116,20 @@ export default function OperatorFormModal({
           />
 
           <TextField
+            label="Tarif pe oră (lei)"
+            value={formState.hourly_rate}
+            onChange={(event) => onChange((prev) => ({ ...prev, hourly_rate: event.target.value }))}
+            disabled={submitting || isView}
+            error={Boolean(errors.hourly_rate)}
+            helperText={
+              errors.hourly_rate ??
+              (isView ? undefined : 'Pentru manopera din costul lucrărilor. Gol = nu se socotește.')
+            }
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+            fullWidth
+          />
+
+          <TextField
             label="Notițe"
             value={formState.notes}
             onChange={(event) => onChange((prev) => ({ ...prev, notes: event.target.value }))}

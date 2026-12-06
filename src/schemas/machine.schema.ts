@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { hourlyRateSchema } from './hourlyRate'
 
 export const machineTypeValues = [
   'tractor',
@@ -64,6 +65,8 @@ export const machineFormSchema = z.object({
   fuelType: z.enum(fuelTypeValues, { message: 'Tipul de combustibil este invalid.' }),
   status: z.enum(machineStatusValues, { message: 'Statusul mașinii este invalid.' }),
   notes: z.string().trim(),
+  /** Costul pe oră de lucru, fără motorină (T77); gol = fără cost de utilaj. */
+  hourlyRate: hourlyRateSchema,
 })
 
 export type MachineFormValues = z.infer<typeof machineFormSchema>

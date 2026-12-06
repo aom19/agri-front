@@ -1,7 +1,13 @@
 import { Button, Chip, Grid, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { BarChart } from '@mui/x-charts/BarChart'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { ReportCropStat, ReportFieldCropRow, ReportFilters } from '../../../api/reports.api'
+import type {
+  CostBreakdown,
+  CropRevenue,
+  ReportCropStat,
+  ReportFieldCropRow,
+  ReportFilters,
+} from '../../../api/reports.api'
 import { useReportCrops } from '../../../hooks/useReports'
 import ChartCard from '../components/ChartCard'
 import { ReportError, ReportLoading } from '../components/ReportStates'
@@ -18,6 +24,63 @@ import {
 
 type CropsTabProps = {
   filters: ReportFilters
+}
+
+/** Componentele costului complet (T77), în ordinea din grafic și din tabel. */
+const COST_PARTS: { key: keyof CostBreakdown; label: string }[] = [
+  { key: 'consumables_cost', label: 'Consumabile' },
+  { key: 'fuel_cost', label: 'Motorină' },
+  { key: 'labour_cost', label: 'Manoperă' },
+  { key: 'machine_cost', label: 'Utilaje' },
+]
+
+function perHa(value: number, area: number | null | undefined) {
+  return area && area > 0 ? value / area : null
+}
+
+/** Coloanele costului pe hectar pe componente, plus venitul și profitul (T77). */
+function costColumns<T extends CostBreakdown & CropRevenue>(
+  area: (row: T) => number | null | undefined
+): ReportColumn<T>[] {
+  return [
+    ...COST_PARTS.map(
+      (part): ReportColumn<T> => ({
+        key: part.key,
+        label: `${part.label} / ha`,
+        align: 'right',
+        render: (row) => formatDecimal(perHa(row[part.key], area(row)), 0),
+        csv: (row) => perHa(row[part.key], area(row)),
+      })
+    ),
+    {
+      key: 'revenue',
+      label: 'Venit',
+      align: 'right',
+      render: (row) => formatDecimal(row.revenue, 0),
+      csv: (row) => row.revenue,
+    },
+    {
+      key: 'profit',
+      label: 'Profit',
+      align: 'right',
+      render: (row) =>
+        row.profit == null ? (
+          '-'
+        ) : (
+          <Typography
+            component="span"
+            sx={{
+              fontWeight: 800,
+              fontSize: 'inherit',
+              color: row.profit < 0 ? 'error.main' : 'success.main',
+            }}
+          >
+            {formatDecimal(row.profit, 0)}
+          </Typography>
+        ),
+      csv: (row) => row.profit,
+    },
+  ]
 }
 
 const cropColumns: ReportColumn<ReportCropStat>[] = [
@@ -81,6 +144,7 @@ const cropColumns: ReportColumn<ReportCropStat>[] = [
     render: (row) => formatDecimal(row.cost_per_ha, 2),
     csv: (row) => row.cost_per_ha,
   },
+  ...costColumns<ReportCropStat>((row) => row.planted_area_ha),
 ]
 
 const statusMeta: Record<string, { label: string; color: 'success' | 'default' | 'warning' }> = {
@@ -191,6 +255,7 @@ const itemColumns: ReportColumn<ReportFieldCropRow>[] = [
     render: (row) => formatDecimal(row.cost_per_ha, 2),
     csv: (row) => row.cost_per_ha,
   },
+  ...costColumns<ReportFieldCropRow>((row) => row.planted_area_ha),
 ]
 
 export default function CropsTab({ filters }: CropsTabProps) {
@@ -234,6 +299,7 @@ export default function CropsTab({ filters }: CropsTabProps) {
     (item) => item.yield_per_ha != null || item.expected_yield_per_ha != null
   )
   const unit = data.by_crop[0]?.yield_unit ?? 't'
+  const costItems = data.by_crop.filter((item) => item.real_cost > 0 && item.planted_area_ha > 0)
 
   return (
     <Stack spacing={2.5}>
@@ -259,8 +325,9 @@ export default function CropsTab({ filters }: CropsTabProps) {
           ))}
         </TextField>
         <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
-          Costurile includ lucrările legate de fiecare cultură pe teren; paiele și alte produse
-          secundare apar separat, nu în producție.
+          Costul real cuprinde consumabilele, motorina din alimentări, manopera și utilajele
+          lucrărilor legate de fiecare cultură (manopera și utilajele după tarifele pe oră). Venitul
+          vine din vânzările recoltei în sezon; paiele apar separat.
         </Typography>
         <Button
           size="small"
@@ -307,10 +374,60 @@ export default function CropsTab({ filters }: CropsTabProps) {
           <StatTile
             label="Cost real"
             value={formatCompact(data.totals.real_cost)}
-            hint="ieșiri din stoc legate de lucrări"
+            hint="consumabile, motorină, manoperă, utilaje"
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
+          <StatTile
+            label="Cost / ha"
+            value={formatDecimal(perHa(data.totals.real_cost, data.totals.planted_area_ha), 0)}
+            hint="lei pe hectar cultivat"
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
+          <StatTile
+            label="Venit"
+            value={formatCompact(data.totals.revenue)}
+            hint="vânzări de recoltă în sezon"
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
+          <StatTile
+            label="Profit"
+            value={formatCompact(data.totals.profit)}
+            hint={data.totals.revenue == null ? 'apare după prima vânzare' : 'venit − cost real'}
           />
         </Grid>
       </Grid>
+
+      <ChartCard
+        title="Cost pe hectar pe componente"
+        subtitle="Lei pe hectar cultivat, pe cultură"
+        isEmpty={costItems.length === 0}
+        emptyText="Costurile apar după primele lucrări legate de culturi."
+      >
+        <BarChart
+          layout="horizontal"
+          yAxis={[{ scaleType: 'band', data: costItems.map((item) => item.crop_name), width: 130 }]}
+          xAxis={[{ valueFormatter: (value: number) => formatCompact(value) }]}
+          series={COST_PARTS.map((part, index) => ({
+            data: costItems.map((item) => perHa(item[part.key], item.planted_area_ha) ?? 0),
+            label: part.label,
+            stack: 'cost',
+            color: SERIES_COLORS[index % SERIES_COLORS.length],
+            valueFormatter: (value: number | null) => `${formatDecimal(value, 0)} lei/ha`,
+          }))}
+          grid={{ vertical: true }}
+          height={Math.max(220, costItems.length * 48 + 80)}
+          slotProps={{
+            legend: {
+              position: { vertical: 'bottom', horizontal: 'center' },
+              direction: 'horizontal',
+            },
+          }}
+          margin={{ left: 0, right: 16, top: 8 }}
+        />
+      </ChartCard>
 
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, lg: 7 }}>
