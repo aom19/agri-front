@@ -18,12 +18,19 @@ export type Operator = {
   work_hours_per_day?: number | null
   /** Tariful pe oră, în lei, pentru manoperă (T77). */
   hourly_rate?: number | null
+  /** Contul e activ, are parolă și un telefon sau e-mail cu care intră (T68). */
+  can_log_in?: boolean
+  /** Are încă parola provizorie pusă de manager. */
+  must_change_password?: boolean
 }
 
 export type OperatorPayload = Pick<
   Operator,
   'first_name' | 'last_name' | 'phone' | 'email' | 'notes' | 'work_hours_per_day' | 'hourly_rate'
->
+> & {
+  /** Parola provizorie (T68), doar la creare; operatorul o schimbă la prima intrare. */
+  password?: string
+}
 
 export const operatorApi = {
   /** O pagină de operatori; căutarea `q` e în nume, telefon, e-mail. */
@@ -46,4 +53,8 @@ export const operatorApi = {
 
   enableOperator: (id: string) =>
     api.patch<Operator>(`/operators/${id}/enable`).then((r) => r.data),
+
+  /** Parola provizorie (T68): închide sesiunile operatorului; o schimbă la prima intrare. */
+  setPassword: (id: number, password: string) =>
+    api.put<Operator>(`/operators/${id}/password`, { password }).then((r) => r.data),
 }

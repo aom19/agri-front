@@ -1,12 +1,17 @@
+import { AutorenewOutlined } from '@mui/icons-material'
 import {
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
+  InputAdornment,
   Stack,
   TextField,
+  Tooltip,
 } from '@mui/material'
+import { generateTemporaryPassword } from '../../../utils/password'
 import type { OperatorFormErrors, OperatorFormValues } from '../../../schemas/operator.schema'
 import { useFarmSettings } from '../../../hooks/useFarmSettings'
 
@@ -91,12 +96,48 @@ export default function OperatorFormModal({
               disabled={submitting || isView}
               error={Boolean(errors.email)}
               helperText={
-                errors.email ??
-                (isView ? undefined : 'Contul operatorului. Fără e-mail nu se poate autentifica.')
+                errors.email ?? (isView ? undefined : 'Opțional: fără e-mail intră cu telefonul.')
               }
               fullWidth
             />
           </Stack>
+
+          {mode === 'create' && (
+            <TextField
+              label="Parolă provizorie"
+              value={formState.password}
+              onChange={(event) => onChange((prev) => ({ ...prev, password: event.target.value }))}
+              disabled={submitting}
+              error={Boolean(errors.password)}
+              helperText={
+                errors.password ??
+                'Opțional: cu ea operatorul intră imediat (cu telefonul) și și-o schimbă la prima intrare. Gol = fără acces încă.'
+              }
+              autoComplete="off"
+              fullWidth
+              slotProps={{
+                htmlInput: { spellCheck: false, style: { fontFamily: 'monospace' } },
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <Tooltip title="Generează o parolă">
+                        <IconButton
+                          aria-label="Generează o parolă"
+                          onClick={() =>
+                            onChange((prev) => ({ ...prev, password: generateTemporaryPassword() }))
+                          }
+                          disabled={submitting}
+                          edge="end"
+                        >
+                          <AutorenewOutlined fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+          )}
 
           <TextField
             label="Program (ore pe zi)"

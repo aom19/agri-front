@@ -23,7 +23,10 @@ export default function ForgotPasswordPage() {
   const onSubmit = (data: ForgotPasswordForm) => mutation.mutate(data)
 
   return (
-    <AuthLayout title="Recuperare parolă" subtitle="Introdu adresa de email asociată contului tău.">
+    <AuthLayout
+      title="Recuperare parolă"
+      subtitle="Introdu adresa de email asociată contului tău. Intri cu telefonul? Cere managerului o parolă provizorie nouă."
+    >
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <Stack spacing={2.5}>
           {mutation.isSuccess && (

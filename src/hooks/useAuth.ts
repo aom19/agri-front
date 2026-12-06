@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/auth.store'
-import { authApi } from '../api/auth.api'
+import { authApi, type LoginRequest } from '../api/auth.api'
 import { DASHBOARD_CARDS_KEY } from './useDashboardCards'
 import { FIELD_OPERATIONS_KEY } from './useFieldOperations'
 import { PERMISSIONS_KEY } from './usePermissions'
 import { PROFILE_KEY } from './useProfile'
 import type {
-  LoginForm,
   RegisterForm,
   ForgotPasswordForm,
   ResetPasswordForm,
@@ -21,7 +20,7 @@ export function useLogin() {
   const setMustChangePassword = useAuthStore((s) => s.setMustChangePassword)
 
   return useMutation({
-    mutationFn: (data: LoginForm) => authApi.login(data),
+    mutationFn: (data: LoginRequest) => authApi.login(data),
     onSuccess: ({ data }) => {
       queryClient.removeQueries({ queryKey: DASHBOARD_CARDS_KEY })
       queryClient.removeQueries({ queryKey: FIELD_OPERATIONS_KEY })
