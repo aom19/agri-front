@@ -1,5 +1,5 @@
-import { Fragment, useState } from 'react'
-import { Link as RouterLink } from 'react-router-dom'
+import { Fragment, useState, type ReactNode } from 'react'
+import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import {
   AddOutlined,
   FileDownloadOutlined,
@@ -69,17 +69,83 @@ import { downloadCsv } from '../reports/reportUtils'
 import StatTile from '../reports/components/StatTile'
 import DocumentDialog from './components/DocumentDialog'
 import { documentGroups } from './documentGroups'
+import SalePricesTab from './prices/SalePricesTab'
 
 const KEYS = ['tab', 'from', 'to', 'resources', 'category', 'partner', 'actor'] as const
 
 /** Cel mult atâtea rânduri în exportul CSV. */
 const CSV_LIMIT = 5000
 
+type PageTab = 'purchase' | 'sale' | 'suggestions'
+
+/** Valoarea din URL a tabului (`tab=`): achizițiile sunt implicite. */
+const TAB_PARAM: Record<PageTab, string> = {
+  purchase: '',
+  sale: 'sales',
+  suggestions: 'suggestions',
+}
+
+function PageHeader({ subtitle, actions }: { subtitle: string; actions?: ReactNode }) {
+  return (
+    <Stack
+      direction={{ xs: 'column', sm: 'row' }}
+      sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' }, mb: 2, gap: 1.5 }}
+    >
+      <Box>
+        <Typography variant="h5" sx={{ fontWeight: 700 }}>
+          Achiziții și vânzări
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {subtitle}
+        </Typography>
+      </Box>
+      {actions}
+    </Stack>
+  )
+}
+
+function PageTabs({ value, onChange }: { value: PageTab; onChange: (next: PageTab) => void }) {
+  return (
+    <Tabs
+      value={value}
+      onChange={(_, next: PageTab) => onChange(next)}
+      variant="scrollable"
+      allowScrollButtonsMobile
+      sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
+    >
+      <Tab value="purchase" label="Achiziții" />
+      <Tab value="sale" label="Vânzări" />
+      <Tab value="suggestions" label="Sugestii vânzări" />
+    </Tabs>
+  )
+}
+
+/** Tabul „Sugestii vânzări” (T82): fără filtre și fără lista de documente. */
+function SuggestionsView() {
+  const { update } = useUrlFilters(KEYS)
+  return (
+    <Box sx={{ p: { xs: 2, md: 4 } }}>
+      <PageHeader subtitle="Când merită să vinzi: prețul pieței din România și prețurile tale, lună cu lună." />
+      <PageTabs
+        value="suggestions"
+        onChange={(next) => update({ tab: TAB_PARAM[next], partner: '', actor: '' })}
+      />
+      <SalePricesTab />
+    </Box>
+  )
+}
+
 /**
  * Achizițiile și vânzările fermei: doar mișcările cu partener extern (furnizor sau client), cu
- * totalurile filtrului, efectul achizițiilor asupra prețului mediu și marja vânzărilor.
+ * totalurile filtrului, efectul achizițiilor asupra prețului mediu și marja vânzărilor; plus
+ * prețurile de vânzare pe luni, ale pieței și ale fermei (T82).
  */
 export default function PurchasesSalesPage() {
+  const [params] = useSearchParams()
+  return params.get('tab') === 'suggestions' ? <SuggestionsView /> : <MovementsView />
+}
+
+function MovementsView() {
   const { values, update, reset } = useUrlFilters(KEYS)
   const tab: 'purchase' | 'sale' = values.tab === 'sales' ? 'sale' : 'purchase'
   const isPurchase = tab === 'purchase'
@@ -235,49 +301,35 @@ export default function PurchasesSalesPage() {
 
   return (
     <Box sx={{ p: { xs: 2, md: 4 } }}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' }, mb: 2, gap: 1.5 }}
-      >
-        <Box>
-          <Typography variant="h5" sx={{ fontWeight: 700 }}>
-            Achiziții și vânzări
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Facturile de la furnizori și vânzările către clienți, cu prețul mediu și marja.
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-          <Button
-            variant="outlined"
-            startIcon={exporting ? <CircularProgress size={16} /> : <FileDownloadOutlined />}
-            onClick={exportCsv}
-            disabled={exporting || !page?.total}
-          >
-            Export CSV
-          </Button>
-          {canWrite && (
+      <PageHeader
+        subtitle="Facturile de la furnizori și vânzările către clienți, cu prețul mediu și marja."
+        actions={
+          <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
             <Button
-              variant="contained"
-              startIcon={<AddOutlined />}
-              onClick={() => setDocumentReason(tab)}
+              variant="outlined"
+              startIcon={exporting ? <CircularProgress size={16} /> : <FileDownloadOutlined />}
+              onClick={exportCsv}
+              disabled={exporting || !page?.total}
             >
-              {isPurchase ? 'Achiziție nouă' : 'Vânzare nouă'}
+              Export CSV
             </Button>
-          )}
-        </Stack>
-      </Stack>
-
-      <Tabs
-        value={tab}
-        onChange={(_, next: string) =>
-          update({ tab: next === 'sale' ? 'sales' : '', partner: '', actor: '' })
+            {canWrite && (
+              <Button
+                variant="contained"
+                startIcon={<AddOutlined />}
+                onClick={() => setDocumentReason(tab)}
+              >
+                {isPurchase ? 'Achiziție nouă' : 'Vânzare nouă'}
+              </Button>
+            )}
+          </Stack>
         }
-        sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
-      >
-        <Tab value="purchase" label="Achiziții" />
-        <Tab value="sale" label="Vânzări" />
-      </Tabs>
+      />
+
+      <PageTabs
+        value={tab}
+        onChange={(next) => update({ tab: TAB_PARAM[next], partner: '', actor: '' })}
+      />
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {isPurchase ? (
