@@ -118,10 +118,10 @@ const history: SalePriceHistory = {
   ],
 }
 
-const route = '/purchases-sales?tab=suggestions'
+const route = '/purchases-sales?tab=market'
 
 // T82: prețul pieței (euro sau lei) și vânzările fermei, pe anul curent sau anul trecut.
-describe('Sugestii vânzări: prețuri', { timeout: 20000 }, () => {
+describe('Prețuri de piață', { timeout: 20000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setAuth()
@@ -137,7 +137,7 @@ describe('Sugestii vânzări: prețuri', { timeout: 20000 }, () => {
     // în listă, ultimul preț: al pieței pentru grâu, al vânzării pentru lucernă
     expect(within(list).getByText('4.200 lei/t')).toBeInTheDocument()
     expect(within(list).getByText('1.500 lei/t')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Sugestii vânzări' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Prețuri de piață' })).toHaveAttribute(
       'aria-selected',
       'true'
     )
