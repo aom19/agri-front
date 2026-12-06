@@ -1,6 +1,8 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '../store/auth.store'
 import { useNotificationStore } from '../store/notification.store'
+import { useConnectionStore } from '../store/connection.store'
+import { isNetworkError, isSessionRejected } from './network'
 
 if (!import.meta.env.VITE_API_BASE_URL) {
   throw new Error('VITE_API_BASE_URL nu este definit. Verifică fișierul .env')
@@ -51,9 +53,14 @@ useAuthStore.subscribe((state, prevState) => {
 })
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    useConnectionStore.getState().setOnline(true)
+    return response
+  },
   async (error) => {
     const originalRequest: InternalAxiosRequestConfig = error.config
+    // banda „Fără conexiune” (T71): orice cerere fără răspuns înseamnă că nu e semnal
+    useConnectionStore.getState().setOnline(!isNetworkError(error))
 
     // Parolă provizorie: serverul refuză orice altceva cu 403 + cod; interfața redirecționează
     if (
@@ -114,10 +121,16 @@ api.interceptors.response.use(
       return api(originalRequest)
     } catch (err) {
       processQueue(err, null)
-      useAuthStore.getState().logout()
-      useNotificationStore
-        .getState()
-        .show('Sesiunea a expirat. Te-ai deconectat automat.', 'warning')
+      // Deconectare doar când serverul refuză sesiunea (T71). Fără semnal sau cu serverul căzut,
+      // sesiunea rămâne: cererea eșuează acum, iar următoarea reîncearcă reîmprospătarea.
+      if (isSessionRejected(err)) {
+        useAuthStore.getState().logout()
+        useNotificationStore
+          .getState()
+          .show('Sesiunea a expirat. Te-ai deconectat automat.', 'warning')
+      } else if (isNetworkError(err)) {
+        useConnectionStore.getState().setOnline(false)
+      }
       return Promise.reject(err)
     } finally {
       isRefreshing = false

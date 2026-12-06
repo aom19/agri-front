@@ -12,6 +12,7 @@ import {
 } from '@mui/material'
 import type { FieldOperation } from '../../../api/fieldOperation.api'
 import { useStopFieldOperation } from '../../../hooks/useFieldOperations'
+import { isQueued, offlineLabel, QUEUED_MESSAGE } from '../../../offline/offlineActions'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 
@@ -45,10 +46,11 @@ function StopForTodayForm({ operation, onClose }: Omit<Props, 'open'>) {
 
   const submit = () => {
     stop.mutate(
-      { id: operation.id, progress },
+      { id: operation.id, progress, label: offlineLabel('Opresc pentru azi', operation) },
       {
-        onSuccess: () => {
-          show(`Ai oprit pentru azi. Lucrarea e gata ${progress}%.`, 'success')
+        onSuccess: (result) => {
+          if (isQueued(result)) show(QUEUED_MESSAGE, 'warning')
+          else show(`Ai oprit pentru azi. Lucrarea e gata ${progress}%.`, 'success')
           onClose()
         },
         onError: (error) => show(getApiErrorMessage(error, 'Nu am putut opri lucrul.'), 'error'),

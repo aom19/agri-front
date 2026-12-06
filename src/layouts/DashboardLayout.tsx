@@ -55,6 +55,7 @@ import {
   type NavLeaf,
 } from '../routes/routeConfig'
 import NotificationListItem from '../components/NotificationListItem'
+import ConnectionBanner from '../components/ConnectionBanner'
 
 const SIDEBAR_WIDTH = 240
 
@@ -678,6 +679,8 @@ export default function DashboardLayout() {
             </Stack>
           </Toolbar>
         </AppBar>
+
+        <ConnectionBanner />
 
         {/* Page content */}
         <Box component="main" sx={{ flex: 1, p: { xs: 2, sm: 3 } }}>

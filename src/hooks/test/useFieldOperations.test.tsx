@@ -60,7 +60,7 @@ describe('useFieldOperations', () => {
     const simple = [
       await runMutation(() => useCreateFieldOperation(), payload),
       await runMutation(() => useUpdateFieldOperation(), { id: 1, payload }),
-      await runMutation(() => useStartFieldOperation(), 1),
+      await runMutation(() => useStartFieldOperation(), { id: 1, label: 'Încep lucrul' }),
       await runMutation(() => useDeleteFieldOperation(), 1),
     ]
     for (const run of simple) {
@@ -70,6 +70,7 @@ describe('useFieldOperations', () => {
     const completed = await runMutation(() => useCompleteFieldOperation(), {
       id: 1,
       payload: { notes: 'gata' },
+      label: 'Am terminat',
     })
     expect(fieldOperationsApi.complete).toHaveBeenCalledWith(1, { notes: 'gata' })
     expect(invalidatedKeys(completed.invalidate)).toEqual([

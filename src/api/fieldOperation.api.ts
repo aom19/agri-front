@@ -279,13 +279,22 @@ export const fieldOperationsApi = {
     api
       .patch<FieldOperationCompletionResult>(`/field-operations/${id}/complete`, payload)
       .then((r) => r.data),
-  start: (id: number) =>
-    api.patch<FieldOperation>(`/field-operations/${id}/start`).then((r) => r.data),
-
-  /** „Opresc pentru azi”: închide ziua de lucru cu cât e gata (0–99%). */
-  stop: (id: number, progressPercent: number) =>
+  /** Cu `startedAt`: ora reală a apăsării, pentru o pornire trimisă după ce a revenit semnalul (T71). */
+  start: (id: number, startedAt?: string) =>
     api
-      .post<FieldOperation>(`/field-operations/${id}/stop`, { progress_percent: progressPercent })
+      .patch<FieldOperation>(
+        `/field-operations/${id}/start`,
+        startedAt ? { started_at: startedAt } : undefined
+      )
+      .then((r) => r.data),
+
+  /** „Opresc pentru azi”: închide ziua de lucru cu cât e gata (0–99%); `endedAt` ca la start. */
+  stop: (id: number, progressPercent: number, endedAt?: string) =>
+    api
+      .post<FieldOperation>(`/field-operations/${id}/stop`, {
+        progress_percent: progressPercent,
+        ...(endedAt ? { ended_at: endedAt } : {}),
+      })
       .then((r) => r.data),
 
   sessions: (id: number) =>

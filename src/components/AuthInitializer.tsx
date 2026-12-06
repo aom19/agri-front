@@ -2,11 +2,13 @@ import { useEffect, useRef } from 'react'
 import axios from 'axios'
 import { useAuthStore } from '../store/auth.store'
 import { useNotificationStore } from '../store/notification.store'
+import { isSessionRejected } from '../api/network'
 
 /**
  * La montare, dacă există un refreshToken salvat, apelează /auth/refresh
  * pentru a valida sesiunea și a obține un accessToken proaspăt.
- * Dacă refresh-ul eșuează (token expirat/invalid), face logout automat.
+ * Dacă serverul refuză sesiunea (token expirat/invalid), face logout automat; fără semnal sau cu
+ * serverul căzut, sesiunea salvată rămâne (T71) și se reîmprospătează la prima cerere cu 401.
  */
 export default function AuthInitializer() {
   const refreshToken = useAuthStore((s) => s.refreshToken)
@@ -32,7 +34,8 @@ export default function AuthInitializer() {
       .then((res) => {
         setTokens(res.data.access_token, res.data.refresh_token)
       })
-      .catch(() => {
+      .catch((error) => {
+        if (!isSessionRejected(error)) return
         logout()
         show('Sesiunea a expirat. Te-ai deconectat automat.', 'warning')
       })
