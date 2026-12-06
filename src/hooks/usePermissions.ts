@@ -44,14 +44,9 @@ export function usePermissionById(id: string) {
   })
 }
 
-
-
 export function usePermissionSet(): Set<string> {
   const { data: permissions } = usePermissions()
-  return useMemo(
-    () => new Set(permissions?.map((p) => p.name) ?? []),
-    [permissions],
-  )
+  return useMemo(() => new Set(permissions?.map((p) => p.name) ?? []), [permissions])
 }
 
 export function useHasPermission(permission: string): boolean {

@@ -22,7 +22,12 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material'
-import { AddOutlined, LocalGasStationOutlined, UndoOutlined } from '@mui/icons-material'
+import {
+  AddOutlined,
+  EditOutlined,
+  LocalGasStationOutlined,
+  UndoOutlined,
+} from '@mui/icons-material'
 import type { Refuel } from '../../api/refuels.api'
 import ResponsiveTable from '../../components/ResponsiveTable'
 import TablePaginationBar from '../../components/TablePaginationBar'
@@ -36,6 +41,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters'
 import { formatDateTime } from '../../utils/dateFormat'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import { formatLei, formatStockQuantity } from '../../utils/stockMovements'
+import CorrectRefuelDialog from './components/CorrectRefuelDialog'
 import RefuelDialog from './components/RefuelDialog'
 
 const FILTER_KEYS = ['machine_id', 'resource_id', 'from', 'to', 'cancelled'] as const
@@ -77,6 +83,7 @@ export default function RefuelsPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [toCancel, setToCancel] = useState<Refuel | null>(null)
+  const [toCorrect, setToCorrect] = useState<Refuel | null>(null)
   const [cancelError, setCancelError] = useState<string | null>(null)
 
   const selectedMachine = machines.find((machine) => machine.id === filter.machine_id)
@@ -303,11 +310,22 @@ export default function RefuelsPage() {
                         <TableCell>{refuel.notes || '–'}</TableCell>
                         <TableCell align="right">
                           {canWrite && !cancelled && (
-                            <Tooltip title="Anulează alimentarea (combustibilul revine în stoc)">
-                              <IconButton size="small" onClick={() => setToCancel(refuel)}>
-                                <UndoOutlined fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
+                            <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
+                              <Tooltip title="Corectează momentul sau orele de pe bord">
+                                <IconButton
+                                  size="small"
+                                  aria-label={`Corectează alimentarea ${refuel.machine_name}`}
+                                  onClick={() => setToCorrect(refuel)}
+                                >
+                                  <EditOutlined fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Anulează alimentarea (combustibilul revine în stoc)">
+                                <IconButton size="small" onClick={() => setToCancel(refuel)}>
+                                  <UndoOutlined fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            </Stack>
                           )}
                         </TableCell>
                       </TableRow>
@@ -328,6 +346,8 @@ export default function RefuelsPage() {
           initialMachineId={filter.machine_id}
         />
       )}
+
+      {toCorrect && <CorrectRefuelDialog refuel={toCorrect} onClose={() => setToCorrect(null)} />}
 
       <ModalConfirmAction
         open={toCancel != null}

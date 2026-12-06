@@ -62,5 +62,8 @@ export const refuelsApi = {
     api.get<RefuelPage>('/refuels', { params: listParams(params) }).then((r) => r.data),
   create: (payload: CreateRefuelPayload) =>
     api.post<Refuel>('/refuels', payload).then((r) => r.data),
+  /** Momentul corect și orele de pe bord (T72); litrii lucrărilor se recalculează. */
+  correct: (id: number, payload: { refueled_at: string; hour_meter: number | null }) =>
+    api.patch<Refuel>(`/refuels/${id}`, payload).then((r) => r.data),
   cancel: (id: number) => api.post<Refuel>(`/refuels/${id}/cancel`).then((r) => r.data),
 }

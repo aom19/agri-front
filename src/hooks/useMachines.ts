@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useAuthStore } from "../store/auth.store"
-import { machineApi, type Machine } from "../api/machine.api"
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuthStore } from '../store/auth.store'
+import { machineApi, type Machine } from '../api/machine.api'
 
 export const MACHINE_KEY = ['my-machines']
 
@@ -29,7 +29,6 @@ export function useMachineById(id: string) {
     gcTime: 10 * 60 * 1000,
   })
 }
-
 
 export function useCreateMachine() {
   const queryClient = useQueryClient()

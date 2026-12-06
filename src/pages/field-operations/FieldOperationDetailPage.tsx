@@ -782,7 +782,13 @@ export default function FieldOperationDetailPage() {
             </Paper>
           )}
 
-          <WorkSessionsCard operationId={operation.id} canReview={canWrite} />
+          <WorkSessionsCard
+            operationId={operation.id}
+            canReview={canWrite}
+            canAddDay={
+              canWrite && (operation.status === 'planned' || operation.status === 'in_progress')
+            }
+          />
 
           {supportOnly && myCrew && (operationPlanned || operationStarted) && (
             <Paper

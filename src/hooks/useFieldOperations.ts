@@ -147,6 +147,29 @@ export function useReviewWorkSession() {
   })
 }
 
+export function useAddWorkSession() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      startedAt,
+      endedAt,
+      progressPercent,
+    }: {
+      id: number
+      startedAt: string
+      endedAt: string
+      progressPercent: number | null
+    }) =>
+      fieldOperationsApi.addSession(id, {
+        started_at: startedAt,
+        ended_at: endedAt,
+        progress_percent: progressPercent,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
+  })
+}
+
 export function useDeleteFieldOperation() {
   const queryClient = useQueryClient()
   return useMutation({
