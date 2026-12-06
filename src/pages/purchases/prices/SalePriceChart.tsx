@@ -39,6 +39,7 @@ export default function SalePriceChart({
   eurRate: number | null
 }) {
   const unit = resourceUnitLabel(resource.unit)
+  const hasResource = resource.resource_id != null
   const money = (value: number | null | undefined) => formatMoney(value, currency)
   const perUnit = (value: number | null | undefined) =>
     value == null ? '–' : `${money(value)}/${unit}`
@@ -103,6 +104,9 @@ export default function SalePriceChart({
       </Typography>
       <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary', mb: 1.5 }}>
         Prețul mediu pe lună în {year}, {currency === 'eur' ? '€' : 'lei'}/{unit}
+        {resource.resource_name && resource.resource_name !== resource.name
+          ? ` · stocul: ${resource.resource_name}`
+          : ''}
       </Typography>
 
       <Stack direction="row" spacing={3} useFlexGap sx={{ flexWrap: 'wrap', mb: 1.5 }}>
@@ -120,25 +124,38 @@ export default function SalePriceChart({
         {resource.market_product && (
           <Fact label={`Media pieței în ${year}`} value={perUnit(average(market))} />
         )}
-        <Fact
-          label="Ultima ta vânzare"
-          value={perUnit(lastFarm)}
-          hint={
-            resource.last_farm_sale_date ? formatIsoDay(resource.last_farm_sale_date) : undefined
-          }
-        />
-        <Fact
-          label="În stoc"
-          value={`${formatDecimal(resource.stock_quantity, 1)} ${unit}`}
-          hint={
-            resource.market_product && lastMarket != null && resource.stock_quantity > 0
-              ? `≈ ${money(resource.stock_quantity * lastMarket)} la prețul pieței`
-              : undefined
-          }
-        />
-        <Fact label="Cost mediu" value={perUnit(averageCost)} />
-        <Fact label={`Vândut în ${year}`} value={`${formatDecimal(sold, 1)} ${unit}`} />
+        {hasResource && (
+          <>
+            <Fact
+              label="Ultima ta vânzare"
+              value={perUnit(lastFarm)}
+              hint={
+                resource.last_farm_sale_date
+                  ? formatIsoDay(resource.last_farm_sale_date)
+                  : undefined
+              }
+            />
+            <Fact
+              label="În stoc"
+              value={`${formatDecimal(resource.stock_quantity, 1)} ${unit}`}
+              hint={
+                resource.market_product && lastMarket != null && resource.stock_quantity > 0
+                  ? `≈ ${money(resource.stock_quantity * lastMarket)} la prețul pieței`
+                  : undefined
+              }
+            />
+            <Fact label="Cost mediu" value={perUnit(averageCost)} />
+            <Fact label={`Vândut în ${year}`} value={`${formatDecimal(sold, 1)} ${unit}`} />
+          </>
+        )}
       </Stack>
+
+      {!hasResource && (
+        <Alert severity="info" variant="outlined" sx={{ mb: 1.5, py: 0 }}>
+          Cultura nu are încă o resursă de recoltă: vezi doar prețul pieței. Stocul și vânzările
+          apar după prima recoltă înregistrată.
+        </Alert>
+      )}
 
       {!resource.market_product && (
         <Alert severity="info" variant="outlined" sx={{ mb: 1.5, py: 0 }}>

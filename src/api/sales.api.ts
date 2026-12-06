@@ -14,14 +14,20 @@ export type SalePriceMonth = {
   farm_quantity: number
 }
 
+/** Un rând din lista de vânzare: o cultură din catalog sau o resursă vândută fără cultură. */
 export type SalePriceResource = {
-  resource_id: number
+  /** „crop-3” sau „resource-12” */
+  key: string
+  /** numele culturii sau, fără cultură, al resursei */
   name: string
+  crop_id: number | null
+  /** lipsește când cultura nu are încă o resursă de recoltă (doar prețul pieței) */
+  resource_id: number | null
+  resource_name: string | null
   unit: string
   stock_quantity: number
   /** prețul mediu din stoc, în lei pe unitate */
   average_cost: number
-  crop_name: string | null
   /** lipsește când produsul nu are un preț public de piață (ex. lucernă, paie) */
   market_product: string | null
   market_label: string | null

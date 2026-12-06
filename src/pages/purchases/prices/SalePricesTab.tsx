@@ -36,7 +36,7 @@ export default function SalePricesTab() {
   const theme = useTheme()
   const compact = useMediaQuery(theme.breakpoints.down('md'))
   const { data, isPending, isError, refetch } = useSalePriceHistory()
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [yearChoice, setYearChoice] = useState<'current' | 'previous'>('current')
   const [currency, setCurrency] = useState<Currency>('lei')
 
@@ -46,7 +46,7 @@ export default function SalePricesTab() {
   const year = yearChoice === 'current' ? currentYear : currentYear - 1
   // implicit, primul produs cu preț de piață
   const selected =
-    resources.find((resource) => resource.resource_id === selectedId) ??
+    resources.find((resource) => resource.key === selectedId) ??
     resources.find((resource) => resource.market_product) ??
     resources[0] ??
     null
@@ -108,8 +108,8 @@ export default function SalePricesTab() {
   if (!selected) {
     return (
       <Card sx={{ p: 3, textAlign: 'center', color: 'text.secondary' }}>
-        Nu există încă recoltă de vândut. Produsele apar aici după ce legi o cultură de resursa ei
-        de recoltă sau după primele vânzări.
+        Catalogul de culturi e gol. Adaugă culturile în Culturi; prețurile pieței și vânzările tale
+        apar aici pentru fiecare.
       </Card>
     )
   }
@@ -142,11 +142,11 @@ export default function SalePricesTab() {
               fullWidth
               size="small"
               label="Produsul"
-              value={String(selected.resource_id)}
-              onChange={(event) => setSelectedId(Number(event.target.value))}
+              value={selected.key}
+              onChange={(event) => setSelectedId(event.target.value)}
             >
               {resources.map((resource) => (
-                <MenuItem key={resource.resource_id} value={String(resource.resource_id)}>
+                <MenuItem key={resource.key} value={resource.key}>
                   {resource.name}
                 </MenuItem>
               ))}
@@ -159,14 +159,18 @@ export default function SalePricesTab() {
                   const unit = resourceUnitLabel(resource.unit)
                   return (
                     <ListItemButton
-                      key={resource.resource_id}
-                      selected={resource.resource_id === selected.resource_id}
-                      onClick={() => setSelectedId(resource.resource_id)}
+                      key={resource.key}
+                      selected={resource.key === selected.key}
+                      onClick={() => setSelectedId(resource.key)}
                       divider
                     >
                       <ListItemText
                         primary={resource.name}
-                        secondary={`În stoc: ${formatDecimal(resource.stock_quantity, 1)} ${unit}`}
+                        secondary={
+                          resource.resource_id == null
+                            ? 'Fără resursă de recoltă'
+                            : `În stoc: ${formatDecimal(resource.stock_quantity, 1)} ${unit}`
+                        }
                         slotProps={{ primary: { sx: { fontWeight: 600 } } }}
                       />
                       <Typography

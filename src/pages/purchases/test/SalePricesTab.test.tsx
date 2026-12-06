@@ -48,12 +48,14 @@ const history: SalePriceHistory = {
   market_updated_at: '2026-12-06T10:00:00Z',
   resources: [
     {
-      resource_id: 16,
+      key: 'crop-8',
       name: 'Lucernă',
+      crop_id: 8,
+      resource_id: 16,
+      resource_name: 'Recoltă Lucernă',
       unit: 't',
       stock_quantity: 3,
       average_cost: 0,
-      crop_name: 'Lucernă',
       market_product: null,
       market_label: null,
       last_market_eur: null,
@@ -65,12 +67,14 @@ const history: SalePriceHistory = {
       months: [month(2026, 6, { farm_lei: 1500, farm_eur: 75, farm_quantity: 2 })],
     },
     {
+      key: 'crop-1',
+      name: 'Grâu',
+      crop_id: 1,
       resource_id: 12,
-      name: 'Recoltă Grâu',
+      resource_name: 'Recoltă Grâu',
       unit: 't',
       stock_quantity: 120,
       average_cost: 2000,
-      crop_name: 'Grâu',
       market_product: 'wheat',
       market_label: 'grâu panificabil',
       last_market_eur: 210,
@@ -90,6 +94,26 @@ const history: SalePriceHistory = {
           farm_quantity: 10,
         }),
       ],
+    },
+    // în catalog, fără resursă de recoltă: doar prețul pieței
+    {
+      key: 'crop-6',
+      name: 'Soia',
+      crop_id: 6,
+      resource_id: null,
+      resource_name: null,
+      unit: 't',
+      stock_quantity: 0,
+      average_cost: 0,
+      market_product: 'soy',
+      market_label: 'soia',
+      last_market_eur: 400,
+      last_market_lei: 8000,
+      last_market_week: '2026-11-15',
+      last_farm_lei: null,
+      last_farm_eur: null,
+      last_farm_sale_date: null,
+      months: [month(2026, 11, { market_eur: 400, market_lei: 8000 })],
     },
   ],
 }
@@ -119,7 +143,7 @@ describe('Sugestii vânzări: prețuri', { timeout: 20000 }, () => {
     )
 
     // implicit grâul, primul cu preț de piață
-    const card = screen.getByRole('region', { name: 'Recoltă Grâu' })
+    const card = screen.getByRole('region', { name: 'Grâu' })
     const chart = within(card).getByTestId('price-chart')
     expect(chart).toHaveTextContent(
       'Piața (grâu panificabil): - - - - - - - - - 4000 4200 - | Vânzările tale: - - - - - - - - - - 3610 -'
@@ -143,8 +167,18 @@ describe('Sugestii vânzări: prețuri', { timeout: 20000 }, () => {
     expect(within(card).getByTestId('price-chart')).not.toHaveTextContent('Vânzările tale')
     expect(screen.getByText(/1 € = 20 lei \(BNM, 06\.12\.2026\)/)).toBeInTheDocument()
 
-    // lucerna: fără preț de piață, doar vânzările
+    // soia, fără resursă de recoltă: doar piața, fără stoc și vânzări (anul curent, în euro)
     await user.click(screen.getByRole('button', { name: 'Anul curent (2026)' }))
+    expect(within(list).getByText('Fără resursă de recoltă')).toBeInTheDocument()
+    await user.click(within(list).getByText('Soia'))
+    const soy = screen.getByRole('region', { name: 'Soia' })
+    expect(within(soy).getByText(/nu are încă o resursă de recoltă/)).toBeInTheDocument()
+    expect(within(soy).queryByText('În stoc')).not.toBeInTheDocument()
+    expect(within(soy).getByTestId('price-chart')).toHaveTextContent(
+      'Piața (soia): - - - - - - - - - - 400 -'
+    )
+
+    // lucerna: fără preț de piață, doar vânzările
     await user.click(within(list).getByText('Lucernă'))
     expect(screen.getByRole('region', { name: 'Lucernă' })).toBeInTheDocument()
     expect(screen.getByText(/nu există un preț public de piață/)).toBeInTheDocument()
@@ -163,9 +197,9 @@ describe('Sugestii vânzări: prețuri', { timeout: 20000 }, () => {
     expect(await screen.findByText(/nu au fost încă preluate/)).toBeInTheDocument()
   })
 
-  it('fără produse de vânzare arată ce trebuie făcut', async () => {
+  it('fără culturi în catalog arată ce trebuie făcut', async () => {
     vi.mocked(salesApi.getPriceHistory).mockResolvedValue({ ...history, resources: [] })
     renderWithProviders(<PurchasesSalesPage />, { route })
-    expect(await screen.findByText(/Nu există încă recoltă de vândut/)).toBeInTheDocument()
+    expect(await screen.findByText(/Catalogul de culturi e gol/)).toBeInTheDocument()
   })
 })
