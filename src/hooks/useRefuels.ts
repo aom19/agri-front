@@ -31,6 +31,20 @@ export function useCreateRefuel() {
   })
 }
 
+export function useCorrectRefuel() {
+  const invalidate = useInvalidateAfterRefuel()
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number
+      payload: { refueled_at: string; hour_meter: number | null }
+    }) => refuelsApi.correct(id, payload),
+    onSuccess: invalidate,
+  })
+}
+
 export function useCancelRefuel() {
   const invalidate = useInvalidateAfterRefuel()
   return useMutation({

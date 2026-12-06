@@ -291,6 +291,12 @@ export const fieldOperationsApi = {
   sessions: (id: number) =>
     api.get<WorkSession[]>(`/field-operations/${id}/sessions`).then((r) => r.data),
 
+  /** Zi de lucru trecută, introdusă de manager (T72); progresul e opțional (0–99%). */
+  addSession: (
+    id: number,
+    payload: { started_at: string; ended_at: string; progress_percent?: number | null }
+  ) => api.post<WorkSession>(`/field-operations/${id}/sessions`, payload).then((r) => r.data),
+
   reviewSession: (
     id: number,
     sessionId: number,
