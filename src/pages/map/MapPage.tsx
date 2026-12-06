@@ -1,7 +1,8 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Box, Tab, Tabs, Typography } from '@mui/material'
-import { EventNoteOutlined, GrassOutlined } from '@mui/icons-material'
+import { Box, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography } from '@mui/material'
+import { EventNoteOutlined, GrassOutlined, InfoOutlined } from '@mui/icons-material'
+import { useSeasons } from '../../hooks/useCrops'
 import MapCropsTab from './tabs/MapCropsTab'
 import MapWorksTab from './tabs/MapWorksTab'
 
@@ -32,6 +33,9 @@ export default function MapPage() {
     [setSearchParams]
   )
   const highlight = useCallback((key: string | null) => setParams({ highlight: key }), [setParams])
+  const { data: seasons } = useSeasons()
+  // fără sezon în URL, harta culturilor arată sezonul activ
+  const shownSeason = seasonId || String(seasons?.find((item) => item.is_active)?.id ?? '')
   const selectField = useCallback(
     (fieldId: string | null) => setParams({ field: fieldId }),
     [setParams]
@@ -39,33 +43,61 @@ export default function MapPage() {
 
   return (
     <Box>
-      <Box sx={{ mb: 2 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: '1.5rem', color: '#0d1f17' }}>
-          Hartă fermă
-        </Typography>
-        <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
-          Terenurile colorate după cultura din sezon sau după etapa în care se află acum. Apasă pe
-          un teren pentru detalii.
-        </Typography>
-      </Box>
-
-      <Tabs
-        value={tab}
-        // evidențierea ține de legenda tab-ului, deci se pierde la schimbarea lui
-        onChange={(_, value: TabKey) =>
-          setParams({ tab: value === 'crops' ? null : value, highlight: null })
-        }
-        aria-label="Tipul hărții"
-        sx={{ mb: 2 }}
+      {/* un singur rând deasupra hărții (T47): titlu, taburi, sezonul */}
+      <Stack
+        direction="row"
+        useFlexGap
+        sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 3, rowGap: 1, mb: 2 }}
       >
-        <Tab value="crops" label="Culturi" icon={<GrassOutlined />} iconPosition="start" />
-        <Tab value="works" label="Lucrări" icon={<EventNoteOutlined />} iconPosition="start" />
-      </Tabs>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+          <Typography
+            component="h1"
+            sx={{ fontWeight: 700, fontSize: '1.5rem', color: '#0d1f17', whiteSpace: 'nowrap' }}
+          >
+            Hartă fermă
+          </Typography>
+          <Tooltip title="Terenurile colorate după cultura din sezon sau după etapa în care se află acum. Apasă pe un teren pentru detalii; schimbă sezonul ca să vezi rotația culturilor.">
+            <InfoOutlined
+              tabIndex={0}
+              aria-label="Despre hartă"
+              sx={{ fontSize: 18, color: 'text.secondary' }}
+            />
+          </Tooltip>
+        </Stack>
+        <Tabs
+          value={tab}
+          // evidențierea ține de legenda tab-ului, deci se pierde la schimbarea lui
+          onChange={(_, value: TabKey) =>
+            setParams({ tab: value === 'crops' ? null : value, highlight: null })
+          }
+          aria-label="Tipul hărții"
+          sx={{ minHeight: 40, '& .MuiTab-root': { minHeight: 40, py: 0.5 } }}
+        >
+          <Tab value="crops" label="Culturi" icon={<GrassOutlined />} iconPosition="start" />
+          <Tab value="works" label="Lucrări" icon={<EventNoteOutlined />} iconPosition="start" />
+        </Tabs>
+        {tab === 'crops' && (
+          <TextField
+            select
+            size="small"
+            label="Sezon"
+            value={shownSeason}
+            onChange={(event) => setParams({ season_id: event.target.value })}
+            sx={{ ml: { sm: 'auto' }, minWidth: 220 }}
+          >
+            {(seasons ?? []).map((item) => (
+              <MenuItem key={item.id} value={String(item.id)}>
+                {item.name}
+                {item.is_active ? ' (activ)' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+      </Stack>
 
       {tab === 'crops' ? (
         <MapCropsTab
           seasonId={seasonId}
-          onSeasonChange={(value) => setParams({ season_id: value })}
           selectedId={selectedId}
           onSelect={selectField}
           highlightKey={highlightKey}
