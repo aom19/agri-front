@@ -6,6 +6,7 @@ import {
   type FieldOperationsPageFilter,
   type FieldOperationCompletionPayload,
   type FieldOperationConflictParams,
+  type FieldOperationSchedulePayload,
 } from '../api/fieldOperation.api'
 import { useAuthStore } from '../store/auth.store'
 import { isQueued, runOrQueue } from '../offline/offlineActions'
@@ -226,5 +227,15 @@ export function useCompleteFieldOperation() {
       queryClient.invalidateQueries({ queryKey: ['reports'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard-cards'] })
     },
+  })
+}
+
+/** Mută o lucrare planificată pe altă zi din calendar (T78). */
+export function useRescheduleFieldOperation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: FieldOperationSchedulePayload }) =>
+      fieldOperationsApi.reschedule(id, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
   })
 }

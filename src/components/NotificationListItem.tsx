@@ -10,6 +10,7 @@ import {
   WarningAmberOutlined,
   TaskAltOutlined,
   PersonRemoveOutlined,
+  EventRepeatOutlined,
 } from '@mui/icons-material'
 import type { UserNotification } from '../api/notifications.api'
 import { formatDateTime } from '../utils/dateFormat'
@@ -54,6 +55,15 @@ function notificationMeta(notification: UserNotification) {
       accent: '#2563eb',
       tint: '#eff6ff',
       ring: 'rgba(37, 99, 235, 0.18)',
+    }
+  }
+  if (type === 'operation_rescheduled') {
+    return {
+      label: 'Lucrare mutată',
+      Icon: EventRepeatOutlined,
+      accent: '#7c3aed',
+      tint: '#f5f3ff',
+      ring: 'rgba(124, 58, 237, 0.18)',
     }
   }
   if (type === 'operation_unassigned') {

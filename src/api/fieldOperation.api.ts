@@ -219,6 +219,11 @@ export type FieldOperationSort =
 /** Numărul lucrărilor pe status, pentru aceleași filtre ca lista (fără status). */
 export type FieldOperationStatusCounts = Record<FieldOperationStatus | 'total', number>
 
+export type FieldOperationSchedulePayload = {
+  planned_start_at: string
+  planned_end_at?: string | null
+}
+
 export type FieldOperationsFilter = {
   /** Un status sau o listă separată prin virgulă (planned,in_progress). */
   status?: FieldOperationStatus | string
@@ -231,6 +236,9 @@ export type FieldOperationsFilter = {
   /** Începutul planificat în [planned_from, planned_to), ISO 8601. */
   planned_from?: string
   planned_to?: string
+  /** Intervalul planificat atinge [active_from, active_to): săptămâna din calendar (T78). */
+  active_from?: string
+  active_to?: string
   /** Ordonarea; implicit cele mai recente primele. */
   sort?: FieldOperationSort
 }
@@ -267,6 +275,10 @@ export const fieldOperationsApi = {
 
   update: (id: number, payload: FieldOperationPayload) =>
     api.patch<FieldOperation>(`/field-operations/${id}`, payload).then((r) => r.data),
+
+  /** Mută o lucrare planificată pe alt interval, fără să atingă restul (calendarul, T78). */
+  reschedule: (id: number, payload: FieldOperationSchedulePayload) =>
+    api.patch<FieldOperation>(`/field-operations/${id}/schedule`, payload).then((r) => r.data),
 
   getConsumptionEstimate: (id: number, areaHa?: number | null) =>
     api
