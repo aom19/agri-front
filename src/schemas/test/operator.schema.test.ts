@@ -8,6 +8,7 @@ const valid = {
   email: 'ion@x.ro',
   notes: '',
   work_hours_per_day: '',
+  hourly_rate: '',
 }
 
 describe('operator.schema', () => {

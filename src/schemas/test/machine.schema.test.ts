@@ -18,6 +18,7 @@ const valid = {
   fuelType: 'diesel',
   status: 'active',
   notes: '',
+  hourlyRate: '',
 }
 
 describe('machine.schema', () => {
