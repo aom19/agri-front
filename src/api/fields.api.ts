@@ -11,7 +11,8 @@ export type Field = {
   name: string
   cadastral_number?: string | null
   area_ha: number | null
-  geometry: GeoJSONPolygon
+  /** null: terenul nu are încă contur pe hartă (ex. importat fără poligon, T75). */
+  geometry: GeoJSONPolygon | null
   created_at: string
   updated_at: string
 }
@@ -20,8 +21,13 @@ export type UpsertFieldRequest = {
   name: string
   cadastral_number?: string | null
   area_ha?: number | null
-  geometry: GeoJSONPolygon
+  /** null: fără contur; atunci suprafața e obligatorie. */
+  geometry: GeoJSONPolygon | null
 }
+
+/** Rezultatul importului (T75): cu probleme nu se salvează nimic. */
+export type FieldImportResponse = { created: number; fields: Field[] }
+export type FieldImportProblem = { index: number; message: string }
 
 export type FieldListParams = PageParams & {
   /** Nume sau număr cadastral. */
@@ -44,4 +50,7 @@ export const fieldsApi = {
   update: (id: string, payload: UpsertFieldRequest) =>
     api.patch<Field>(`/fields/${id}`, payload).then((r) => r.data),
   delete: (id: string) => api.delete(`/fields/${id}`),
+  /** Import din fișier (T75): toate sau niciunul; cu probleme, răspuns 400 cu `problems`. */
+  importMany: (fields: UpsertFieldRequest[]) =>
+    api.post<FieldImportResponse>('/fields/import', { fields }).then((r) => r.data),
 }

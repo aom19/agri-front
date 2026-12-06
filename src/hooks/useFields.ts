@@ -27,6 +27,15 @@ export function useCreateField() {
   })
 }
 
+export function useImportFields() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (fields: UpsertFieldRequest[]) => fieldsApi.importMany(fields),
+    // harta și rapoartele citesc și ele terenurile
+    onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
 export function useUpdateField() {
   const queryClient = useQueryClient()
   return useMutation({

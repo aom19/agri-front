@@ -112,7 +112,11 @@ export default function FieldFormModal({
               value={draft.areaHaInput}
               onChange={(event) => onChangeArea(event.target.value)}
               slotProps={{ input: { readOnly: isViewMode } }}
-              helperText={`Estimare din poligon: ${estimatedArea.toFixed(2)} ha`}
+              helperText={
+                draft.points.length > 0
+                  ? `Estimare din poligon: ${estimatedArea.toFixed(2)} ha`
+                  : 'Fără contur pe hartă, suprafața e obligatorie.'
+              }
               fullWidth
             />
             <TextField

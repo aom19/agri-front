@@ -1,4 +1,4 @@
-import { AddOutlined, MapOutlined } from '@mui/icons-material'
+import { AddOutlined, MapOutlined, UploadFileOutlined } from '@mui/icons-material'
 import { Box, Button, Chip, Stack, Typography } from '@mui/material'
 
 type FieldsPageHeaderProps = {
@@ -7,6 +7,8 @@ type FieldsPageHeaderProps = {
   activeFilterCount: number
   onOpenMap: () => void
   onCreate: () => void
+  /** Import din GeoJSON/KML (T75); lipsă = fără buton. */
+  onImport?: () => void
 }
 
 export default function FieldsPageHeader({
@@ -15,6 +17,7 @@ export default function FieldsPageHeader({
   activeFilterCount,
   onOpenMap,
   onCreate,
+  onImport,
 }: FieldsPageHeaderProps) {
   return (
     <Stack
@@ -59,6 +62,11 @@ export default function FieldsPageHeader({
         <Button variant="outlined" startIcon={<MapOutlined />} onClick={onOpenMap}>
           Vezi toate terenurile
         </Button>
+        {onImport && (
+          <Button variant="outlined" startIcon={<UploadFileOutlined />} onClick={onImport}>
+            Importă
+          </Button>
+        )}
         <Button variant="contained" startIcon={<AddOutlined />} onClick={onCreate}>
           Teren nou
         </Button>

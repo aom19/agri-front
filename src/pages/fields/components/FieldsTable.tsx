@@ -11,6 +11,7 @@ import {
   Box,
   Card,
   CardContent,
+  Chip,
   IconButton,
   Stack,
   TableBody,
@@ -118,6 +119,14 @@ export default function FieldsTable({
               <TableRow key={field.id} hover>
                 <TableCell sx={{ fontWeight: 600 }}>
                   <FieldLink fieldId={field.id} name={field.name} />
+                  {!field.geometry && (
+                    <Chip
+                      label="fără contur"
+                      size="small"
+                      variant="outlined"
+                      sx={{ ml: 1, height: 20, fontSize: '0.7rem' }}
+                    />
+                  )}
                 </TableCell>
                 <TableCell>{field.cadastral_number || '—'}</TableCell>
                 <TableCell>{field.area_ha == null ? '—' : field.area_ha.toFixed(2)}</TableCell>
