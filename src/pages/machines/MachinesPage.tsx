@@ -20,6 +20,7 @@ import {
   type MachineFormErrors,
   type MachineFormValues,
 } from '../../schemas/machine.schema'
+import { hourlyRateFromForm } from '../../schemas/hourlyRate'
 import { MachineFormModal, MachinesPageHeader, MachinesTable } from './components'
 import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
@@ -42,6 +43,7 @@ const initialFormState: MachineFormState = {
   fuelType: '',
   status: 'active',
   notes: '',
+  hourlyRate: '',
 }
 
 function mapMachineToFormState(machine: Machine): MachineFormState {
@@ -70,6 +72,7 @@ function mapMachineToFormState(machine: Machine): MachineFormState {
     fuelType: safeFuelType,
     status: safeStatus,
     notes: machine.notes ?? '',
+    hourlyRate: machine.hourly_rate != null ? String(machine.hourly_rate) : '',
   }
 }
 
@@ -161,6 +164,7 @@ export default function MachinesPage() {
       if (fieldErrors.fuelType?.[0]) nextErrors.fuelType = fieldErrors.fuelType[0]
       if (fieldErrors.status?.[0]) nextErrors.status = fieldErrors.status[0]
       if (fieldErrors.notes?.[0]) nextErrors.notes = fieldErrors.notes[0]
+      if (fieldErrors.hourlyRate?.[0]) nextErrors.hourlyRate = fieldErrors.hourlyRate[0]
 
       setFormErrors(nextErrors)
       show('Verifică datele introduse în formular.', 'warning')
@@ -182,6 +186,7 @@ export default function MachinesPage() {
       fuel_type: parsedValues.fuelType || null,
       status: parsedValues.status,
       notes: parsedValues.notes || null,
+      hourly_rate: hourlyRateFromForm(parsedValues.hourlyRate),
     }
 
     try {

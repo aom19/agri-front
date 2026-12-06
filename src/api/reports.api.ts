@@ -280,19 +280,34 @@ export const reportsApi = {
   getStocks: fetchReport<ReportStocks>('stocks'),
 }
 
-export type ReportCropStat = {
-  crop_id: number
-  crop_name: string
-  yield_unit: string
-  fields_count: number
-  planted_area_ha: number
-  production_total: number
-  yield_per_ha?: number | null
-  expected_yield_per_ha?: number | null
-  estimated_cost: number
-  real_cost: number
-  cost_per_ha?: number | null
+/** Costul complet pe componente (T77); suma lor e costul real. */
+export type CostBreakdown = {
+  consumables_cost: number
+  fuel_cost: number
+  labour_cost: number
+  machine_cost: number
 }
+
+/** Venitul din vânzările recoltei și profitul = venit − cost real; lipsesc fără vânzări. */
+export type CropRevenue = {
+  revenue?: number | null
+  profit?: number | null
+}
+
+export type ReportCropStat = CostBreakdown &
+  CropRevenue & {
+    crop_id: number
+    crop_name: string
+    yield_unit: string
+    fields_count: number
+    planted_area_ha: number
+    production_total: number
+    yield_per_ha?: number | null
+    expected_yield_per_ha?: number | null
+    estimated_cost: number
+    real_cost: number
+    cost_per_ha?: number | null
+  }
 
 export type ReportSecondaryProduct = {
   resource_id: number
@@ -302,26 +317,29 @@ export type ReportSecondaryProduct = {
   total_value: number
 }
 
-export type ReportFieldCropRow = FieldCrop & {
-  operations_count: number
-  estimated_cost: number
-  real_cost: number
-  cost_per_ha?: number | null
-  /** Intrări manuale legate de cultură pe altă resursă decât cea de recoltă (ex. paie). */
-  secondary_products: ReportSecondaryProduct[]
-}
+export type ReportFieldCropRow = FieldCrop &
+  CostBreakdown &
+  CropRevenue & {
+    operations_count: number
+    estimated_cost: number
+    real_cost: number
+    cost_per_ha?: number | null
+    /** Intrări manuale legate de cultură pe altă resursă decât cea de recoltă (ex. paie). */
+    secondary_products: ReportSecondaryProduct[]
+  }
 
 export type ReportCrops = {
   season?: Season | null
   seasons: Season[]
-  totals: {
-    fields_count: number
-    planted_area_ha: number
-    production_total: number
-    yield_per_ha?: number | null
-    estimated_cost: number
-    real_cost: number
-  }
+  totals: CostBreakdown &
+    CropRevenue & {
+      fields_count: number
+      planted_area_ha: number
+      production_total: number
+      yield_per_ha?: number | null
+      estimated_cost: number
+      real_cost: number
+    }
   by_crop: ReportCropStat[]
   items: ReportFieldCropRow[]
 }
