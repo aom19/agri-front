@@ -26,6 +26,7 @@ import { useFieldOperationConflicts } from '../../../hooks/useFieldOperations'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { conflictParamsFromForm, describeConflict } from '../conflict.helpers'
 import SupportCrewsEditor from './SupportCrewsEditor'
+import PlannedWeather from './PlannedWeather'
 import {
   FIELD_OPERATION_STATUSES,
   type FieldOperationStatus,
@@ -517,6 +518,15 @@ export default function FieldOperationForm({
             }}
           />
         </Stack>
+
+        {(state.status === 'planned' || state.status === 'in_progress') && (
+          <PlannedWeather
+            start={state.planned_start_at}
+            end={state.planned_end_at}
+            limits={selectedTemplate?.weather_limits}
+            templateName={selectedTemplate?.name}
+          />
+        )}
 
         {conflictParams && conflicts && conflicts.length > 0 ? (
           <Alert severity="warning">

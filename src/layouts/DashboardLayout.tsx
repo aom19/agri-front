@@ -56,19 +56,9 @@ import {
 } from '../routes/routeConfig'
 import NotificationListItem from '../components/NotificationListItem'
 import ConnectionBanner from '../components/ConnectionBanner'
+import { weatherIconSymbols } from '../utils/weather'
 
 const SIDEBAR_WIDTH = 240
-
-const weatherIconSymbols = {
-  sunny: '☀️',
-  moon: '🌙',
-  partly_cloudy: '🌤',
-  cloudy: '☁️',
-  rain: '🌧',
-  snow: '❄️',
-  showers: '🌦',
-  storm: '⛈',
-}
 
 function navItemSx(isActive: boolean): SxProps<Theme> {
   return {

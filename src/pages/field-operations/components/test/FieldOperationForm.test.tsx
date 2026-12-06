@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/utils'
@@ -8,6 +8,9 @@ import { initialFieldOperationFormState, type FieldOperationFormState } from '..
 import type { OperationTemplate } from '../../../../api/operation.api'
 import type { Machine } from '../../../../api/machine.api'
 import type { Implement } from '../../../../api/implement.api'
+import { weatherApi, type WeatherForecast } from '../../../../api/weather.api'
+
+vi.mock('../../../../api/weather.api')
 
 // T56: „Recoltare grâu” cere o combină și propune 1–2 transporturi (tractor sau camionetă cu remorcă).
 const harvestTemplate = {
@@ -42,7 +45,13 @@ const implementItems = [
   { id: 11, name: 'Remorcă 12t', type: 'trailer' },
 ] as Implement[]
 
-function Harness({ initial }: { initial: FieldOperationFormState }) {
+function Harness({
+  initial,
+  templates = [harvestTemplate],
+}: {
+  initial: FieldOperationFormState
+  templates?: OperationTemplate[]
+}) {
   const [state, setState] = useState(initial)
   return (
     <FieldOperationForm
@@ -50,7 +59,7 @@ function Harness({ initial }: { initial: FieldOperationFormState }) {
       state={state}
       errors={{}}
       fields={[]}
-      operationTemplates={[harvestTemplate]}
+      operationTemplates={templates}
       machines={machines}
       implementItems={implementItems}
       operators={[]}
@@ -98,4 +107,65 @@ describe('FieldOperationForm cu template cu echipaje', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Adaugă echipaj de sprijin' }))
     expect(screen.getByText(/propune cel mult 2 transport; ai 3/)).toBeInTheDocument()
   }, 20000)
+})
+
+// T80: zilele planificate apar cu prognoza; cele peste pragurile template-ului dau avertisment.
+describe('FieldOperationForm cu prognoza meteo', () => {
+  const sprayTemplate = {
+    id: 4,
+    operation_type: 'herbicide_application',
+    name: 'Erbicidat',
+    description: '',
+    unit: 'ha',
+    created_at: '',
+    updated_at: '',
+    weather_limits: {
+      max_precipitation_mm: 2,
+      max_wind_kmh: 15,
+      min_temperature_c: null,
+      max_temperature_c: null,
+    },
+  } as OperationTemplate
+  const day = (date: string, precipitation: number, wind: number) => ({
+    date,
+    weather_code: precipitation > 0 ? 61 : 0,
+    condition: precipitation > 0 ? 'Ploaie' : 'Senin',
+    icon: precipitation > 0 ? ('rain' as const) : ('sunny' as const),
+    temperature_min_c: 8,
+    temperature_max_c: 18,
+    precipitation_mm: precipitation,
+    wind_max_kmh: wind,
+  })
+  const forecast: WeatherForecast = {
+    location: 'Ferma',
+    source: 'Open-Meteo',
+    fetched_at: '',
+    days: [day('2026-12-06', 0, 5), day('2026-12-07', 8.4, 22), day('2026-12-08', 0, 9)],
+  }
+
+  it('marchează ziua cu ploaie și vânt peste prag', async () => {
+    vi.mocked(weatherApi.getForecast).mockResolvedValue(forecast)
+    renderWithProviders(
+      <Harness
+        templates={[sprayTemplate]}
+        initial={{
+          ...initialFieldOperationFormState,
+          operation_template_id: '4',
+          planned_start_at: '2026-12-07T08:00',
+          planned_end_at: '2026-12-08T18:00',
+        }}
+      />
+    )
+
+    expect(
+      await screen.findByText(/O zi din plan are vreme nepotrivită pentru „Erbicidat”/)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Ploaie 8,4 mm \(prag 2 mm\), Vânt 22 km\/h \(prag 15 km\/h\)/)
+    ).toBeInTheDocument()
+    // doar zilele din plan, nu toată prognoza
+    expect(
+      within(screen.getByRole('list', { name: 'Prognoza pe zile' })).getAllByRole('listitem')
+    ).toHaveLength(2)
+  })
 })

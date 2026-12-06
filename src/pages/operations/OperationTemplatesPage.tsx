@@ -43,6 +43,13 @@ import type {
   TemplateResourcePayload,
 } from '../../api/operation.api'
 import TemplateCrewsEditor from './components/TemplateCrewsEditor'
+import TemplateWeatherLimitsEditor from './components/TemplateWeatherLimitsEditor'
+import {
+  EMPTY_WEATHER_LIMITS_FORM,
+  weatherLimitsFromForm,
+  weatherLimitsToForm,
+  type WeatherLimitsForm,
+} from './weatherLimits.helpers'
 import { CREW_ROLE_LABELS, crewCountLabel } from '../field-operations/crews'
 import { ModalConfirmAction } from '../../components'
 import { useHasPermission } from '../../hooks/usePermissions'
@@ -126,6 +133,8 @@ export default function OperationTemplatesPage() {
   const [machineTypes, setMachineTypes] = useState<string[]>([])
   const [implementTypes, setImplementTypes] = useState<string[]>([])
   const [supportCrews, setSupportCrews] = useState<TemplateCrew[]>([])
+  const [weatherLimits, setWeatherLimits] = useState<WeatherLimitsForm>(EMPTY_WEATHER_LIMITS_FORM)
+  const [weatherLimitsError, setWeatherLimitsError] = useState<string>()
 
   const show = useNotificationStore((s) => s.show)
   const canWrite = useHasPermission('operations:write')
@@ -159,6 +168,8 @@ export default function OperationTemplatesPage() {
     setMachineTypes([])
     setImplementTypes([])
     setSupportCrews([])
+    setWeatherLimits(EMPTY_WEATHER_LIMITS_FORM)
+    setWeatherLimitsError(undefined)
     setFormOpen(true)
   }
 
@@ -182,6 +193,8 @@ export default function OperationTemplatesPage() {
     setMachineTypes(item.machine_types ?? [])
     setImplementTypes(item.implement_types ?? [])
     setSupportCrews(item.support_crews ?? [])
+    setWeatherLimits(weatherLimitsToForm(item.weather_limits))
+    setWeatherLimitsError(undefined)
     setFormErrors({})
     setFormOpen(true)
   }
@@ -237,6 +250,12 @@ export default function OperationTemplatesPage() {
 
   const handleSubmit = async () => {
     const validation = operationTemplateFormSchema.safeParse(formState)
+    const limits = weatherLimitsFromForm(weatherLimits)
+    setWeatherLimitsError(limits.error)
+    if (limits.error && validation.success) {
+      show('Verifică pragurile de vreme.', 'warning')
+      return
+    }
     if (!validation.success) {
       const fieldErrors = validation.error.flatten().fieldErrors
       const nextErrors: OperationTemplateFormErrors = {}
@@ -269,6 +288,7 @@ export default function OperationTemplatesPage() {
       machine_types: machineTypes,
       implement_types: implementTypes,
       support_crews: supportCrews,
+      weather_limits: limits.limits,
     }
 
     try {
@@ -639,6 +659,14 @@ export default function OperationTemplatesPage() {
               crews={supportCrews}
               disabled={submitting || isView}
               onChange={setSupportCrews}
+            />
+
+            <Divider />
+            <TemplateWeatherLimitsEditor
+              value={weatherLimits}
+              error={weatherLimitsError}
+              disabled={submitting || isView}
+              onChange={setWeatherLimits}
             />
 
             {/* Template Resources */}

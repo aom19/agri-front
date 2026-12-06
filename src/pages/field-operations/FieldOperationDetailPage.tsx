@@ -52,6 +52,8 @@ import { estimatedWorkTime, formatHours, getOverdueMs } from './schedule'
 import { fuelPerHaLabel, fuelUsedLabel } from './fuel'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
 import OperationConflictChip from './components/OperationConflictChip'
+import WeatherWarningChip from './components/WeatherWarningChip'
+import { useWeatherWarnings } from '../../hooks/useWeather'
 import { conflictSharedLabel } from './conflict.helpers'
 import { CREW_ROLE_LABELS, crewOfOperator, operationCrews, type CrewView } from './crews'
 import { useProfile } from '../../hooks/useProfile'
@@ -287,6 +289,10 @@ export default function FieldOperationDetailPage() {
   const [completeOpen, setCompleteOpen] = useState(false)
   const [stopOpen, setStopOpen] = useState(false)
 
+  const active = operation?.status === 'planned' || operation?.status === 'in_progress'
+  const { data: weatherWarnings } = useWeatherWarnings(canWrite && active)
+  const weatherWarning = weatherWarnings?.find((w) => w.field_operation_id === operation?.id)
+
   const progress = getProgress(operation)
   const tone = statusTone(operation?.status ?? 'planned')
   const fieldGeometry = operation?.field_geometry
@@ -437,6 +443,11 @@ export default function FieldOperationDetailPage() {
                 <Box sx={{ bgcolor: '#fff', borderRadius: '16px' }}>
                   <OperationConflictChip conflicts={operation.conflicts} />
                 </Box>
+                {weatherWarning && (
+                  <Box sx={{ bgcolor: '#fff', borderRadius: '16px' }}>
+                    <WeatherWarningChip warning={weatherWarning} />
+                  </Box>
+                )}
                 {operation.refueled_today_l != null &&
                   (operation.status === 'planned' || operation.status === 'in_progress') && (
                     <Chip
