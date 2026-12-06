@@ -76,13 +76,13 @@ const KEYS = ['tab', 'from', 'to', 'resources', 'category', 'partner', 'actor'] 
 /** Cel mult atâtea rânduri în exportul CSV. */
 const CSV_LIMIT = 5000
 
-type PageTab = 'purchase' | 'sale' | 'suggestions'
+type PageTab = 'purchase' | 'sale' | 'market'
 
 /** Valoarea din URL a tabului (`tab=`): achizițiile sunt implicite. */
 const TAB_PARAM: Record<PageTab, string> = {
   purchase: '',
   sale: 'sales',
-  suggestions: 'suggestions',
+  market: 'market',
 }
 
 function PageHeader({ subtitle, actions }: { subtitle: string; actions?: ReactNode }) {
@@ -115,19 +115,19 @@ function PageTabs({ value, onChange }: { value: PageTab; onChange: (next: PageTa
     >
       <Tab value="purchase" label="Achiziții" />
       <Tab value="sale" label="Vânzări" />
-      <Tab value="suggestions" label="Sugestii vânzări" />
+      <Tab value="market" label="Prețuri de piață" />
     </Tabs>
   )
 }
 
-/** Tabul „Sugestii vânzări” (T82): fără filtre și fără lista de documente. */
-function SuggestionsView() {
+/** Tabul „Prețuri de piață” (T82): fără filtre și fără lista de documente. */
+function MarketPricesView() {
   const { update } = useUrlFilters(KEYS)
   return (
     <Box sx={{ p: { xs: 2, md: 4 } }}>
       <PageHeader subtitle="Când merită să vinzi: prețul pieței din România și prețurile tale, lună cu lună." />
       <PageTabs
-        value="suggestions"
+        value="market"
         onChange={(next) => update({ tab: TAB_PARAM[next], partner: '', actor: '' })}
       />
       <SalePricesTab />
@@ -142,7 +142,7 @@ function SuggestionsView() {
  */
 export default function PurchasesSalesPage() {
   const [params] = useSearchParams()
-  return params.get('tab') === 'suggestions' ? <SuggestionsView /> : <MovementsView />
+  return params.get('tab') === 'market' ? <MarketPricesView /> : <MovementsView />
 }
 
 function MovementsView() {

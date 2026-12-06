@@ -28,7 +28,7 @@ import { formatMoney, latestPrice, type Currency } from './salePrices.helpers'
 const toggleSx = { textTransform: 'none', px: 2 } as const
 
 /**
- * Tabul „Sugestii vânzări” (T82): în stânga produsele care se vând, în dreapta prețul pe luni al
+ * Tabul „Prețuri de piață” (T82): în stânga produsele care se vând, în dreapta prețul pe luni al
  * celui ales: piața din România (Comisia Europeană, în euro sau în lei la cursul BNM) și
  * vânzările fermei, pentru anul curent sau anul trecut.
  */
@@ -122,7 +122,7 @@ export default function SalePricesTab() {
         sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', mb: 2 }}
       >
         <Typography component="h2" sx={{ fontWeight: 700, fontSize: '1.1rem' }}>
-          Prețul de vânzare
+          Prețul pieței și prețurile tale
         </Typography>
         {controls}
       </Stack>
