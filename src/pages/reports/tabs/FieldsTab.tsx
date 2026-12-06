@@ -22,6 +22,7 @@ import {
   sequentialColor,
 } from '../reportUtils'
 import { useMapDefaults } from '../../../hooks/useFarmSettings'
+import FieldLink from '../../../components/FieldLink'
 
 type FieldsTabProps = {
   filters: ReportFilters
@@ -36,7 +37,7 @@ function FitBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
 }
 
 const columns: ReportColumn<ReportFieldRow>[] = [
-  { key: 'name', label: 'Teren', render: (row) => row.name },
+  { key: 'name', label: 'Teren', render: (row) => <FieldLink fieldId={row.id} name={row.name} /> },
   { key: 'cadastral', label: 'Nr. cadastral', render: (row) => row.cadastral_number ?? '-' },
   {
     key: 'area',

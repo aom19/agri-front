@@ -1,16 +1,27 @@
 import type { ReactNode } from 'react'
 import { CloseOutlined, TouchAppOutlined } from '@mui/icons-material'
-import { Box, Card, IconButton, Stack, Typography } from '@mui/material'
+import { Link as RouterLink } from 'react-router-dom'
+import { Box, Button, Card, IconButton, Stack, Typography } from '@mui/material'
+import { useHasPermission } from '../../../hooks/usePermissions'
 
 type MapSidePanelProps = {
   title?: string
   subtitle?: string
   onClose: () => void
   children?: ReactNode
+  /** Terenul ales: panoul primește „Deschide terenul” (T48). */
+  fieldId?: string
 }
 
 /** Panoul cu detaliile terenului ales pe hartă; fără selecție arată un îndemn. */
-export default function MapSidePanel({ title, subtitle, onClose, children }: MapSidePanelProps) {
+export default function MapSidePanel({
+  title,
+  subtitle,
+  onClose,
+  children,
+  fieldId,
+}: MapSidePanelProps) {
+  const canOpenField = useHasPermission('fields:read')
   if (!title) {
     return (
       <Card sx={{ p: 3, height: '100%', display: 'flex', alignItems: 'center' }}>
@@ -41,6 +52,18 @@ export default function MapSidePanel({ title, subtitle, onClose, children }: Map
         </IconButton>
       </Stack>
       {children}
+      {fieldId && canOpenField && (
+        <Button
+          component={RouterLink}
+          to={`/fields/${fieldId}`}
+          variant="outlined"
+          size="small"
+          fullWidth
+          sx={{ mt: 2 }}
+        >
+          Deschide terenul
+        </Button>
+      )}
     </Card>
   )
 }

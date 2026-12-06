@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { MapOutlined } from '@mui/icons-material'
 import { Box, CircularProgress, InputAdornment, TextField } from '@mui/material'
 import type { LatLngTuple } from 'leaflet'
@@ -88,6 +89,10 @@ function parseAreaFilter(value: string): number | undefined {
 }
 
 export default function FieldsPage() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const editParam = searchParams.get('edit')
+  const [openedEdit, setOpenedEdit] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [dialogMode, setDialogMode] = useState<'edit' | 'view'>('edit')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -227,6 +232,15 @@ export default function FieldsPage() {
     if (pending) return
     setDialogOpen(false)
     resetDraft()
+    // venit din pagina terenului (T48): după editare, înapoi acolo
+    if (editParam) navigate(`/fields/${editParam}`)
+  }
+
+  // `/fields?edit=<id>` deschide direct editarea terenului (butonul „Editează” din pagina lui)
+  if (editParam && editParam !== openedEdit && fields) {
+    setOpenedEdit(editParam)
+    const target = fields.find((item) => item.id === editParam)
+    if (target) openEditDialog(target)
   }
 
   const removeLastPoint = () => {

@@ -50,6 +50,7 @@ import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
 import TablePaginationBar from '../../components/TablePaginationBar'
 import ResponsiveTable from '../../components/ResponsiveTable'
+import FieldLink from '../../components/FieldLink'
 
 /**
  * Culturile pe terenuri: ce crește pe fiecare teren, în ce stare, cu producția și recolta.
@@ -281,7 +282,9 @@ export default function FieldCropsPage() {
                       item.status !== 'open' ? { '& td': { color: 'text.secondary' } } : undefined
                     }
                   >
-                    <TableCell sx={{ fontWeight: 600 }}>{item.field_name}</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>
+                      <FieldLink fieldId={item.field_id} name={item.field_name} />
+                    </TableCell>
                     <TableCell>{item.crop_name}</TableCell>
                     <TableCell>
                       <FieldCropStatusChip item={item} />
