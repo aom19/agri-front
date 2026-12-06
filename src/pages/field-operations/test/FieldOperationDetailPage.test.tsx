@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { fieldOperationsApi, type FieldOperation } from '../../../api/fieldOperation.api'
 import { permissionsApi, type Permission } from '../../../api/permissions.api'
 import { profileApi, type UserProfile } from '../../../api/profile.api'
+import { weatherApi } from '../../../api/weather.api'
 import type { AxiosResponse } from 'axios'
 import { renderWithProviders, setAuth } from '../../../test/utils'
 import FieldOperationDetailPage from '../FieldOperationDetailPage'
@@ -12,6 +13,7 @@ import FieldOperationDetailPage from '../FieldOperationDetailPage'
 vi.mock('../../../api/fieldOperation.api')
 vi.mock('../../../api/permissions.api')
 vi.mock('../../../api/profile.api')
+vi.mock('../../../api/weather.api')
 
 const planned = {
   id: 7,
@@ -255,5 +257,39 @@ describe('FieldOperationDetailPage – zile de lucru', { timeout: 20000 }, () =>
     expect(within(card).getByText('De verificat')).toBeInTheDocument()
     // corectarea e a managerului
     expect(within(card).queryByRole('button', { name: /Corectează/ })).not.toBeInTheDocument()
+  })
+})
+
+// T80: managerul vede pe lucrare zilele planificate în care prognoza trece de pragurile template-ului.
+describe('FieldOperationDetailPage – vremea în zilele planificate', { timeout: 20000 }, () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setAuth()
+    vi.mocked(permissionsApi.getMyPermissions).mockResolvedValue(
+      permissions('field_operations:read', 'field_operations:write', 'field_operations:execute')
+    )
+  })
+
+  it('arată avertismentul de vreme cu zilele și motivele', async () => {
+    vi.mocked(fieldOperationsApi.getById).mockResolvedValue(planned)
+    vi.mocked(weatherApi.getWarnings).mockResolvedValue([
+      { field_operation_id: 8, days: [] },
+      {
+        field_operation_id: 7,
+        days: [
+          {
+            date: '2026-12-08',
+            condition: 'Ploaie',
+            icon: 'rain',
+            reasons: ['Ploaie 12 mm (prag 10 mm)'],
+          },
+        ],
+      },
+    ])
+    renderPage()
+
+    const chip = await screen.findByText('Vreme nepotrivită')
+    await userEvent.hover(chip)
+    expect(await screen.findByText(/Ploaie 12 mm \(prag 10 mm\)/)).toBeInTheDocument()
   })
 })

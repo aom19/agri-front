@@ -29,6 +29,7 @@ import {
   type FieldOperationsFilterState,
 } from './filters'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { useWeatherWarnings } from '../../hooks/useWeather'
 import { operationFilterParams } from '../../schemas/operation.schema'
 import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
@@ -38,6 +39,11 @@ export default function FieldOperationsPage() {
   const navigate = useNavigate()
   const show = useNotificationStore((s) => s.show)
   const canWrite = useHasPermission('field_operations:write')
+  const { data: weatherWarnings } = useWeatherWarnings(canWrite)
+  const weatherWarningsById = useMemo(
+    () => new Map((weatherWarnings ?? []).map((w) => [w.field_operation_id, w])),
+    [weatherWarnings]
+  )
 
   // Filtrele stau în URL (revenirea din detalii le păstrează) și se aplică toate în API.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -166,6 +172,7 @@ export default function FieldOperationsPage() {
         status={filterState.status}
         onStatusChange={(next) => updateFilters({ status: next })}
         statusCounts={statusCounts}
+        weatherWarnings={weatherWarningsById}
         sort={sort}
         onSortChange={setSort}
       />

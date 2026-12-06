@@ -50,6 +50,8 @@ import { estimatedWorkTime, formatHoursAndMinutes, getOverdueMs } from '../sched
 import { operationStatusLabel } from '../status'
 import { CREW_ROLE_LABELS, supportCrewsLabel } from '../crews'
 import OperationConflictChip from './OperationConflictChip'
+import WeatherWarningChip from './WeatherWarningChip'
+import type { FieldOperationWeatherWarning } from '../../../api/weather.api'
 
 type Props = {
   items: FieldOperation[]
@@ -69,6 +71,8 @@ type Props = {
   statusCounts?: FieldOperationStatusCounts
   sort: FieldOperationSort | ''
   onSortChange: (sort: FieldOperationSort | '') => void
+  /** Avertismentele de vreme pe lucrare (T80), după id. */
+  weatherWarnings?: Map<number, FieldOperationWeatherWarning>
   /** Tab-urile de status afișate (valorile din STATUS_TABS); implicit toate. */
   statusTabs?: string[]
 }
@@ -258,6 +262,7 @@ export default function FieldOperationsTable({
   sort,
   onSortChange,
   statusTabs,
+  weatherWarnings,
 }: Props) {
   const theme = useTheme()
   const tabs = statusTabs ? STATUS_TABS.filter((t) => statusTabs.includes(t.value)) : STATUS_TABS
@@ -381,6 +386,7 @@ export default function FieldOperationsTable({
                     <Schedule item={item} />
                     <Resources item={item} direction="row" />
                     <OperationConflictChip conflicts={item.conflicts} />
+                    <WeatherWarningChip warning={weatherWarnings?.get(item.id)} />
                   </Stack>
                 </ListItemButton>
               </ListItem>
@@ -447,6 +453,7 @@ export default function FieldOperationsTable({
                         color={statusColor(item.status)}
                       />
                       <OperationConflictChip conflicts={item.conflicts} />
+                      <WeatherWarningChip warning={weatherWarnings?.get(item.id)} />
                     </Stack>
                   </TableCell>
                   <TableCell align="right" onClick={(event) => event.stopPropagation()}>

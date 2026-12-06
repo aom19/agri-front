@@ -1,4 +1,5 @@
 import { api } from './axios'
+import type { WeatherLimits } from './weather.api'
 import type { OperationTypeValue } from '../schemas/operation.schema'
 import { listParams, type PageParams, type Paginated } from './pagination'
 
@@ -46,6 +47,7 @@ export type OperationTemplate = {
   machine_types?: string[]
   implement_types?: string[]
   support_crews?: TemplateCrew[]
+  weather_limits?: WeatherLimits
 }
 
 export type TemplateResourcePayload = {
@@ -64,6 +66,7 @@ export type OperationTemplatePayload = {
   machine_types?: string[]
   implement_types?: string[]
   support_crews?: TemplateCrew[]
+  weather_limits?: WeatherLimits
 }
 
 export const operationApi = {
