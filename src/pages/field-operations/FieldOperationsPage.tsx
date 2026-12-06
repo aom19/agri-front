@@ -21,6 +21,7 @@ import {
   FieldOperationsPageHeader,
   FieldOperationsTable,
 } from './components'
+import FromPackageDialog from './components/FromPackageDialog'
 import {
   EMPTY_FIELD_OPERATIONS_FILTERS,
   FILTER_PARAMS,
@@ -113,6 +114,7 @@ export default function FieldOperationsPage() {
   const items = itemsPage?.items
   const deleteMutation = useDeleteFieldOperation()
 
+  const [fromPackageOpen, setFromPackageOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [toDelete, setToDelete] = useState<FieldOperation | null>(null)
 
@@ -148,6 +150,7 @@ export default function FieldOperationsPage() {
     <Box sx={{ p: { xs: 2, md: 4 } }}>
       <FieldOperationsPageHeader
         onCreate={openCreate}
+        onCreateFromPackage={() => setFromPackageOpen(true)}
         canWrite={canWrite}
         total={statusCounts?.total}
       />
@@ -176,6 +179,8 @@ export default function FieldOperationsPage() {
         sort={sort}
         onSortChange={setSort}
       />
+
+      {fromPackageOpen && <FromPackageDialog onClose={() => setFromPackageOpen(false)} />}
 
       <ModalConfirmAction
         open={deleteOpen}

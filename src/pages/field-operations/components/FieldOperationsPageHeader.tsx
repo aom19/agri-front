@@ -1,14 +1,21 @@
-import { AddOutlined, BuildOutlined } from '@mui/icons-material'
+import { AddOutlined, BuildOutlined, PlaylistAddOutlined } from '@mui/icons-material'
 import { Box, Button, Stack, Typography } from '@mui/material'
 
 type Props = {
   onCreate: () => void
+  /** Planificarea mai multor lucrări dintr-un pachet (T58). */
+  onCreateFromPackage: () => void
   canWrite: boolean
   /** Numărul lucrărilor pentru filtrele curente (fără status). */
   total?: number
 }
 
-export default function FieldOperationsPageHeader({ onCreate, canWrite, total }: Props) {
+export default function FieldOperationsPageHeader({
+  onCreate,
+  onCreateFromPackage,
+  canWrite,
+  total,
+}: Props) {
   return (
     <Stack
       direction={{ xs: 'column', sm: 'row' }}
@@ -36,14 +43,25 @@ export default function FieldOperationsPageHeader({ onCreate, canWrite, total }:
       </Box>
 
       {canWrite && (
-        <Button
-          variant="contained"
-          startIcon={<AddOutlined />}
-          onClick={onCreate}
-          sx={{ alignSelf: { xs: 'stretch', sm: 'flex-start' } }}
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignSelf: { xs: 'stretch', sm: 'flex-start' },
+            '& > *': { flex: { xs: 1, sm: 'none' } },
+          }}
         >
-          Operațiune nouă
-        </Button>
+          <Button
+            variant="outlined"
+            startIcon={<PlaylistAddOutlined />}
+            onClick={onCreateFromPackage}
+          >
+            Din pachet
+          </Button>
+          <Button variant="contained" startIcon={<AddOutlined />} onClick={onCreate}>
+            Operațiune nouă
+          </Button>
+        </Stack>
       )}
     </Stack>
   )
