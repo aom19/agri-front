@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { MapOutlined } from '@mui/icons-material'
 import { Box, CircularProgress, InputAdornment, TextField } from '@mui/material'
-import type { LatLngTuple } from 'leaflet'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import { ModalConfirmAction } from '../../components'
 import { useNotificationStore } from '../../store/notification.store'
@@ -13,12 +12,10 @@ import {
   useFields,
   useUpdateField,
 } from '../../hooks/useFields'
-import {
-  fieldsApi,
-  type Field,
-  type GeoJSONPolygon,
-  type UpsertFieldRequest,
-} from '../../api/fields.api'
+import { fieldsApi, type Field, type UpsertFieldRequest } from '../../api/fields.api'
+import { estimateAreaHa, geoJSONToPoints, pointsToGeoJSON } from './fieldGeometry'
+import FieldImportDialog from './import/FieldImportDialog'
+import { useHasPermission } from '../../hooks/usePermissions'
 import {
   FieldFiltersModal,
   FieldFormModal,
@@ -31,55 +28,6 @@ import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import TablePaginationBar from '../../components/TablePaginationBar'
-
-function geoJSONToPoints(geometry: GeoJSONPolygon): LatLngTuple[] {
-  const outerRing = geometry.coordinates[0] ?? []
-  if (outerRing.length === 0) return []
-
-  const withoutClosure = [...outerRing]
-  if (outerRing.length > 1) {
-    const first = outerRing[0]
-    const last = outerRing[outerRing.length - 1]
-    if (first[0] === last[0] && first[1] === last[1]) {
-      withoutClosure.pop()
-    }
-  }
-
-  return withoutClosure.map((coordinate) => [coordinate[1], coordinate[0]])
-}
-
-function pointsToGeoJSON(points: LatLngTuple[]): GeoJSONPolygon {
-  const ring = points.map((point) => [point[1], point[0]])
-  if (ring.length > 0) {
-    const first = ring[0]
-    const last = ring[ring.length - 1]
-    if (first[0] !== last[0] || first[1] !== last[1]) {
-      ring.push([first[0], first[1]])
-    }
-  }
-
-  return {
-    type: 'Polygon',
-    coordinates: [ring],
-  }
-}
-
-function estimateAreaHa(points: LatLngTuple[]): number {
-  if (points.length < 3) return 0
-
-  const earthRadius = 6378137
-  const radians = Math.PI / 180
-  let area = 0
-
-  for (let i = 0; i < points.length; i += 1) {
-    const p1 = points[i]
-    const p2 = points[(i + 1) % points.length]
-    area += (p2[1] - p1[1]) * radians * (2 + Math.sin(p1[0] * radians) + Math.sin(p2[0] * radians))
-  }
-
-  const areaM2 = Math.abs((area * earthRadius * earthRadius) / 2)
-  return areaM2 / 10000
-}
 
 /** Filtrul de suprafață din formular: gol sau invalid = fără filtru. */
 function parseAreaFilter(value: string): number | undefined {
@@ -97,6 +45,8 @@ export default function FieldsPage() {
   const [dialogMode, setDialogMode] = useState<'edit' | 'view'>('edit')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [mapViewOpen, setMapViewOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const canWrite = useHasPermission('fields:write')
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [fieldToDelete, setFieldToDelete] = useState<Field | null>(null)
   const [nameFilter, setNameFilter] = useState('')
@@ -289,8 +239,9 @@ export default function FieldsPage() {
       show('Numele terenului este obligatoriu.', 'warning')
       return
     }
-    if (draft.points.length < 3) {
-      show('Poligonul trebuie să aibă cel puțin 3 puncte.', 'warning')
+    // fără niciun punct, terenul se salvează fără contur (T75), dar cu suprafața
+    if (draft.points.length > 0 && draft.points.length < 3) {
+      show('Conturul trebuie să aibă cel puțin 3 puncte (sau curăță-l).', 'warning')
       return
     }
 
@@ -299,12 +250,16 @@ export default function FieldsPage() {
       show('Suprafața trebuie să fie un număr valid mai mare sau egal cu 0.', 'warning')
       return
     }
+    if (draft.points.length === 0 && !areaHa) {
+      show('Fără contur pe hartă, completează suprafața terenului.', 'warning')
+      return
+    }
 
     const payload: UpsertFieldRequest = {
       name: draft.name.trim(),
       cadastral_number: draft.cadastralNumber.trim() || null,
       area_ha: areaHa,
-      geometry: pointsToGeoJSON(draft.points),
+      geometry: draft.points.length > 0 ? pointsToGeoJSON(draft.points) : null,
     }
 
     if (draft.id) {
@@ -339,7 +294,12 @@ export default function FieldsPage() {
         activeFilterCount={activeFilterCount}
         onOpenMap={openMapView}
         onCreate={openCreateDialog}
+        onImport={canWrite ? () => setImportOpen(true) : undefined}
       />
+
+      {importOpen && (
+        <FieldImportDialog existing={fields ?? []} onClose={() => setImportOpen(false)} />
+      )}
 
       <Box sx={{ mb: 2 }}>
         <TextField

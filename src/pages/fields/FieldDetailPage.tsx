@@ -86,7 +86,7 @@ export default function FieldDetailPage() {
   const openCrop = crops?.find((crop) => crop.status === 'open')
   const features = useMemo<MapFeature<ParcelProperties>[]>(
     () =>
-      field && (field.geometry?.coordinates[0]?.length ?? 0) > 0
+      field?.geometry && field.geometry.coordinates[0]?.length > 0
         ? [
             {
               type: 'Feature',

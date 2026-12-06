@@ -4,8 +4,8 @@ import type { CurrentWeather } from '../../api/weather.api'
 import { DEFAULT_CENTER } from './constants/weather.constants'
 import type { MapField, WeatherLayer } from './types/weather.types'
 
-export function geoJSONToPoints(geometry: GeoJSONPolygon): LatLngTuple[] {
-    const outerRing = geometry.coordinates[0] ?? []
+export function geoJSONToPoints(geometry: GeoJSONPolygon | null): LatLngTuple[] {
+    const outerRing = geometry?.coordinates[0] ?? []
     if (outerRing.length === 0) return []
 
     const withoutClosure = [...outerRing]
@@ -49,7 +49,8 @@ export function getMapBounds(fields: MapField[]): LatLngBoundsExpression | null 
 }
 
 export function toMapFields(fields: Field[]): MapField[] {
-    return fields.map((field) => {
+    // terenurile fără contur (T75) n-au loc pe hartă
+    return fields.filter((field) => (field.geometry?.coordinates[0]?.length ?? 0) >= 4).map((field) => {
         const points = geoJSONToPoints(field.geometry)
         return {
             id: field.id,
