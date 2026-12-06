@@ -250,7 +250,7 @@ export default function RefuelsPage() {
         ) : (
           <>
             <TableContainer>
-              <ResponsiveTable size="small">
+              <ResponsiveTable size="small" cardsBelow="md">
                 <TableHead>
                   <TableRow>
                     <TableCell>Utilaj</TableCell>

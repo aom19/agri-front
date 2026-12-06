@@ -8,15 +8,21 @@ type Props = {
   /** Pragurile template-ului: zilele care le depășesc sunt marcate (T80). */
   limits?: WeatherLimits
   dense?: boolean
+  /** Zilele trec pe rândul următor în loc să se deruleze (pentru coloane înguste). */
+  wrap?: boolean
 }
 
-/** Zilele de prognoză pe un rând care se derulează orizontal; zilele nepotrivite au chenar roșu. */
-export default function ForecastDays({ days, limits, dense = false }: Props) {
+/**
+ * Zilele de prognoză pe un rând care se derulează orizontal (sau, cu `wrap`, trec pe rândul
+ * următor); zilele nepotrivite au chenar roșu.
+ */
+export default function ForecastDays({ days, limits, dense = false, wrap = false }: Props) {
   return (
     <Stack
       direction="row"
       spacing={1}
-      sx={{ overflowX: 'auto', pb: 0.5 }}
+      useFlexGap
+      sx={{ overflowX: wrap ? 'visible' : 'auto', flexWrap: wrap ? 'wrap' : 'nowrap', pb: 0.5 }}
       role="list"
       aria-label="Prognoza pe zile"
     >
@@ -38,7 +44,7 @@ export default function ForecastDays({ days, limits, dense = false }: Props) {
               aria-label={`${forecastDayLabel(day.date)}: ${details.join(', ')}`}
               sx={{
                 minWidth: dense ? 64 : 76,
-                flexShrink: 0,
+                flex: wrap ? '1 0 auto' : '0 0 auto',
                 px: 1,
                 py: dense ? 0.5 : 0.75,
                 borderRadius: 1.5,

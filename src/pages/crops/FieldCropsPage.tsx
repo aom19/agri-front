@@ -257,7 +257,11 @@ export default function FieldCropsPage() {
           </Typography>
         ) : (
           <Box sx={{ overflow: 'auto' }}>
-            <ResponsiveTable size="small">
+            <ResponsiveTable
+              size="small"
+              cardsBelow="md"
+              sx={{ '& .MuiTableCell-root': { px: { md: 1 } } }}
+            >
               <TableHead>
                 <TableRow>
                   <TableCell>Teren</TableCell>

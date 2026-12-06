@@ -266,8 +266,8 @@ export default function FieldOperationsTable({
 }: Props) {
   const theme = useTheme()
   const tabs = statusTabs ? STATUS_TABS.filter((t) => statusTabs.includes(t.value)) : STATUS_TABS
-  // pe telefon, cardurile înlocuiesc tabelul: 7 coloane nu încap fără scroll orizontal
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
+  // pe telefon și pe tabletă, cardurile înlocuiesc tabelul: 7 coloane nu încap fără scroll orizontal
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const [menu, setMenu] = useState<{ anchor: HTMLElement; item: FieldOperation } | null>(null)
   const activeTab = tabs.some((t) => t.value === status) ? status : (tabs[0]?.value ?? '')
 

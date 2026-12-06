@@ -239,7 +239,7 @@ export default function FieldDetailPage() {
                 Prognoza pe 7 zile {forecast ? `· ${forecast.location}` : ''}
               </Typography>
               {forecast ? (
-                <ForecastDays days={forecast.days.slice(0, 7)} dense />
+                <ForecastDays days={forecast.days.slice(0, 7)} dense wrap />
               ) : (
                 <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
                   Prognoza nu e disponibilă acum.

@@ -15,7 +15,6 @@ import {
   FormControlLabel,
   IconButton,
   Stack,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -39,6 +38,7 @@ import { formatQuantity, toNumber } from '../completion.helpers'
 import { CREW_ROLE_LABELS } from '../crews'
 import { formatHours } from '../schedule'
 import { isQueued, offlineLabel, QUEUED_MESSAGE } from '../../../offline/offlineActions'
+import ResponsiveTable from '../../../components/ResponsiveTable'
 
 type CompleteOperationDialogProps = {
   open: boolean
@@ -233,7 +233,7 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
                         label="Scade din stoc resursele consumate"
                       />
                     )}
-                    <Table size="small">
+                    <ResponsiveTable size="small">
                       <TableHead>
                         <TableRow>
                           <TableCell>Resursă</TableCell>
@@ -291,7 +291,7 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
                           )
                         })}
                       </TableBody>
-                    </Table>
+                    </ResponsiveTable>
                     <Typography sx={{ color: 'text.secondary', fontSize: '0.78rem' }}>
                       {canAdjustStock
                         ? 'Norma × suprafața planificată. Scade o cantitate dacă a rămas ceva nefolosit.'

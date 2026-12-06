@@ -272,7 +272,11 @@ export default function ResourcesPage() {
             <Card>
               <CardContent sx={{ p: { xs: 0, sm: 2 }, '&:last-child': { pb: { xs: 0, sm: 2 } } }}>
                 <Box sx={{ overflowX: 'auto' }}>
-                  <ResponsiveTable size="small" sx={{ '& .MuiTableCell-root': { px: { sm: 1 } } }}>
+                  <ResponsiveTable
+                    size="small"
+                    cardsBelow="md"
+                    sx={{ '& .MuiTableCell-root': { px: { md: 1 } } }}
+                  >
                     <TableHead>
                       <TableRow>
                         <TableCell>Nume</TableCell>

@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Table, type TableProps } from '@mui/material'
 import type { Theme } from '@mui/material/styles'
+import type { SystemStyleObject } from '@mui/system'
+import { cardsMedia, screenOnly } from './responsiveTable.helpers'
 
 /** Coloana de acțiuni (butoanele de la final) e recunoscută după eticheta din antet. */
 const ACTIONS_LABELS = new Set(['', 'actiuni'])
@@ -20,6 +22,14 @@ function cssString(value: string) {
   return `"${value.replace(/["\\]/g, '\\$&')}"`
 }
 
+type ResponsiveTableProps = TableProps & {
+  /**
+   * Până la ce lățime rândurile sunt carduri: `sm` (implicit) doar pe telefon; `md` și pe tabletă,
+   * unde cardurile stau pe două coloane. `md` e pentru tabelele late, care pe tabletă n-ar încăpea.
+   */
+  cardsBelow?: 'sm' | 'md'
+}
+
 /**
  * Un tabel MUI care, pe telefon, își arată fiecare rând ca un card: prima coloană e titlul,
  * celelalte apar ca „etichetă: valoare”, cu eticheta luată din antetul tabelului, iar coloana
@@ -27,7 +37,12 @@ function cssString(value: string) {
  *
  * Se folosește exact ca `Table`; antetul trebuie să aibă câte o celulă pentru fiecare coloană.
  */
-export default function ResponsiveTable({ sx, children, ...props }: TableProps) {
+export default function ResponsiveTable({
+  sx,
+  children,
+  cardsBelow = 'sm',
+  ...props
+}: ResponsiveTableProps) {
   const ref = useRef<HTMLTableElement>(null)
   const [labels, setLabels] = useState<string[]>([])
 
@@ -38,7 +53,7 @@ export default function ResponsiveTable({ sx, children, ...props }: TableProps) 
   })
 
   const columnRules = Object.fromEntries(
-    labels.flatMap((label, index) => {
+    labels.flatMap((label, index): [string, SystemStyleObject<Theme>][] => {
       const selector = `& tbody td:nth-of-type(${index + 1})`
       if (index === 0) return []
       if (isActionsLabel(label)) {
@@ -54,7 +69,7 @@ export default function ResponsiveTable({ sx, children, ...props }: TableProps) 
       {...props}
       sx={[
         (theme: Theme) => ({
-          [theme.breakpoints.down('sm')]: {
+          [cardsMedia(theme, cardsBelow)]: {
             // tabelul are exact lățimea ecranului: conținutul lat nu mai împinge valorile în afară
             '&, & tbody, & thead': { display: 'block', width: '100%' },
             // antetul dispare, în afară de celulele cu butoane (filtre, sortare), care rămân sus,
@@ -121,6 +136,22 @@ export default function ResponsiveTable({ sx, children, ...props }: TableProps) 
             },
             ...columnRules,
           },
+          // pe tabletă, cardurile tabelelor late stau câte două pe rând
+          ...(cardsBelow === 'md' && {
+            [screenOnly(theme.breakpoints.between('sm', 'md'))]: {
+              '& tbody': {
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: 1.5,
+                p: 1.5,
+              },
+              '& tbody tr': {
+                border: `1px solid ${theme.palette.divider}`,
+                borderRadius: 2,
+              },
+              '& tbody tr:has(td[colspan])': { gridColumn: '1 / -1', border: 0 },
+            },
+          }),
         }),
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
