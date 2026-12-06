@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
-import axios, { type AxiosResponse } from 'axios'
+import axios, { AxiosError, type AxiosResponse } from 'axios'
 import AuthInitializer from '../AuthInitializer'
 import { useAuthStore } from '../../store/auth.store'
 import { useNotificationStore } from '../../store/notification.store'
@@ -33,12 +33,23 @@ describe('AuthInitializer', () => {
     expect(useAuthStore.getState().accessToken).toBe('nou')
   })
 
-  it('deloghează și anunță utilizatorul când refresh-ul eșuează', async () => {
+  it('deloghează și anunță utilizatorul când serverul refuză sesiunea', async () => {
     useAuthStore.setState({ refreshToken: 'expirat', accessToken: 'x' })
-    vi.spyOn(axios, 'post').mockRejectedValue(new Error('expirat'))
+    vi.spyOn(axios, 'post').mockRejectedValue(
+      new AxiosError('Unauthorized', '401', undefined, null, { status: 401 } as AxiosResponse)
+    )
     render(<AuthInitializer />)
     await waitFor(() => expect(useAuthStore.getState().initialized).toBe(true))
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(useNotificationStore.getState()).toMatchObject({ open: true, severity: 'warning' })
+  })
+
+  it('pornită fără semnal, aplicația păstrează sesiunea (T71)', async () => {
+    useAuthStore.setState({ refreshToken: 'r', accessToken: 'x' })
+    vi.spyOn(axios, 'post').mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'))
+    render(<AuthInitializer />)
+    await waitFor(() => expect(useAuthStore.getState().initialized).toBe(true))
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'x', refreshToken: 'r' })
+    expect(useNotificationStore.getState().open).toBe(false)
   })
 })

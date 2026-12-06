@@ -3,6 +3,7 @@ import axios, { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig 
 import { api } from '../axios'
 import { useAuthStore } from '../../store/auth.store'
 import { useNotificationStore } from '../../store/notification.store'
+import { useConnectionStore } from '../../store/connection.store'
 
 /** Adaptor fals: prima cerere pentru un URL răspunde după scenariul dat, restul cu 200. */
 function installAdapter(scenario: (config: InternalAxiosRequestConfig, attempt: number) => number) {
@@ -26,6 +27,16 @@ function installAdapter(scenario: (config: InternalAxiosRequestConfig, attempt: 
   })
   api.defaults.adapter = adapter
   return adapter
+}
+
+function httpError(status: number) {
+  return new AxiosError('Request failed', String(status), undefined, null, {
+    status,
+    data: {},
+    statusText: '',
+    headers: {},
+    config: {} as InternalAxiosRequestConfig,
+  } as AxiosResponse)
 }
 
 describe('client axios', () => {
@@ -99,14 +110,44 @@ describe('client axios', () => {
     expect(b.data.auth).toBe('Bearer nou')
   })
 
-  it('deloghează și anunță utilizatorul când refresh-ul eșuează', async () => {
+  it('deloghează și anunță utilizatorul când serverul refuză refresh-ul (401)', async () => {
     useAuthStore.getState().setTokens('vechi', 'refresh-vechi')
     installAdapter(() => 401)
-    vi.spyOn(axios, 'post').mockRejectedValue(new Error('refresh expirat'))
+    vi.spyOn(axios, 'post').mockRejectedValue(httpError(401))
 
-    await expect(api.get('/machines')).rejects.toThrow('refresh expirat')
+    await expect(api.get('/machines')).rejects.toMatchObject({ response: { status: 401 } })
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(useNotificationStore.getState()).toMatchObject({ open: true, severity: 'warning' })
+  })
+
+  it('fără semnal la refresh rămâne conectat și arată banda „Fără conexiune” (T71)', async () => {
+    useAuthStore.getState().setTokens('vechi', 'refresh-vechi')
+    installAdapter((config) => (config.headers.Authorization === 'Bearer vechi' ? 401 : 200))
+    vi.spyOn(axios, 'post').mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'))
+
+    await expect(api.get('/machines')).rejects.toMatchObject({ code: 'ERR_NETWORK' })
+    expect(useAuthStore.getState()).toMatchObject({
+      accessToken: 'vechi',
+      refreshToken: 'refresh-vechi',
+    })
+    expect(useNotificationStore.getState().open).toBe(false)
+    expect(useConnectionStore.getState().online).toBe(false)
+
+    // la revenirea semnalului, următoarea cerere reîmprospătează sesiunea și reușește
+    vi.spyOn(axios, 'post').mockResolvedValue({
+      data: { access_token: 'nou', refresh_token: 'refresh-nou' },
+    } as AxiosResponse)
+    await expect(api.get('/operators')).resolves.toMatchObject({ data: { auth: 'Bearer nou' } })
+    expect(useConnectionStore.getState().online).toBe(true)
+  })
+
+  it('nici un 500 la refresh nu deconectează', async () => {
+    useAuthStore.getState().setTokens('vechi', 'refresh-vechi')
+    installAdapter(() => 401)
+    vi.spyOn(axios, 'post').mockRejectedValue(httpError(503))
+
+    await expect(api.get('/machines')).rejects.toMatchObject({ response: { status: 503 } })
+    expect(useAuthStore.getState().refreshToken).toBe('refresh-vechi')
   })
 
   it('respinge cererile din coadă când utilizatorul se deloghează în timpul refresh-ului', async () => {

@@ -8,6 +8,7 @@ import {
   type FieldOperationConflictParams,
 } from '../api/fieldOperation.api'
 import { useAuthStore } from '../store/auth.store'
+import { isQueued, runOrQueue } from '../offline/offlineActions'
 
 export const FIELD_OPERATIONS_KEY = ['field-operations']
 
@@ -98,11 +99,24 @@ export function useUpdateFieldOperation() {
   })
 }
 
+/**
+ * „Încep lucrul”. Fără semnal, pornirea rămâne pe telefon și se trimite la reconectare cu ora
+ * apăsării (T71); rezultatul e atunci `{ queued: true }`.
+ */
 export function useStartFieldOperation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => fieldOperationsApi.start(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
+    // „always”: cu browserul offline, mutația rulează totuși și ajunge în coada de pe telefon
+    networkMode: 'always',
+    mutationFn: ({ id, label }: { id: number; label: string }) =>
+      runOrQueue(
+        queryClient,
+        { kind: 'start', operationId: id, at: new Date().toISOString(), label },
+        () => fieldOperationsApi.start(id)
+      ),
+    onSuccess: (result) => {
+      if (!isQueued(result)) queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY })
+    },
   })
 }
 
@@ -110,9 +124,16 @@ export function useStartFieldOperation() {
 export function useStopFieldOperation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, progress }: { id: number; progress: number }) =>
-      fieldOperationsApi.stop(id, progress),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
+    networkMode: 'always',
+    mutationFn: ({ id, progress, label }: { id: number; progress: number; label: string }) =>
+      runOrQueue(
+        queryClient,
+        { kind: 'stop', operationId: id, progress, at: new Date().toISOString(), label },
+        () => fieldOperationsApi.stop(id, progress)
+      ),
+    onSuccess: (result) => {
+      if (!isQueued(result)) queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY })
+    },
   })
 }
 
@@ -182,9 +203,23 @@ export function useCompleteFieldOperation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: FieldOperationCompletionPayload }) =>
-      fieldOperationsApi.complete(id, payload),
-    onSuccess: () => {
+    networkMode: 'always',
+    mutationFn: ({
+      id,
+      payload,
+      label,
+    }: {
+      id: number
+      payload: FieldOperationCompletionPayload
+      label: string
+    }) =>
+      runOrQueue(
+        queryClient,
+        { kind: 'complete', operationId: id, payload, at: new Date().toISOString(), label },
+        () => fieldOperationsApi.complete(id, payload)
+      ),
+    onSuccess: (result) => {
+      if (isQueued(result)) return
       queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY })
       queryClient.invalidateQueries({ queryKey: ['resources'] })
       queryClient.invalidateQueries({ queryKey: ['stock-movements'] })

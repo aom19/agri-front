@@ -39,6 +39,7 @@ import {
 } from '@mui/material'
 import type { FieldOperation, FieldOperationStatus } from '../../api/fieldOperation.api'
 import { useFieldOperation, useStartFieldOperation } from '../../hooks/useFieldOperations'
+import { isQueued, offlineLabel, QUEUED_MESSAGE } from '../../offline/offlineActions'
 import { useHasPermission } from '../../hooks/usePermissions'
 import { useNotificationStore } from '../../store/notification.store'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
@@ -335,11 +336,16 @@ export default function FieldOperationDetailPage() {
     if (!operation) return
 
     const resuming = operation.status === 'in_progress'
-    startOperation.mutate(operation.id, {
-      onSuccess: () =>
-        show(resuming ? 'Ai reluat lucrul. Spor!' : 'Lucrarea a fost pornită.', 'success'),
-      onError: (error) => show(getApiErrorMessage(error, 'Nu am putut porni lucrarea.'), 'error'),
-    })
+    startOperation.mutate(
+      { id: operation.id, label: offlineLabel('Încep lucrul', operation) },
+      {
+        onSuccess: (result) =>
+          isQueued(result)
+            ? show(QUEUED_MESSAGE, 'warning')
+            : show(resuming ? 'Ai reluat lucrul. Spor!' : 'Lucrarea a fost pornită.', 'success'),
+        onError: (error) => show(getApiErrorMessage(error, 'Nu am putut porni lucrarea.'), 'error'),
+      }
+    )
   }
 
   if (isPending) {

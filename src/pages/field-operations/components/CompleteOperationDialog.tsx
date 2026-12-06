@@ -38,6 +38,7 @@ import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 import { formatQuantity, toNumber } from '../completion.helpers'
 import { CREW_ROLE_LABELS } from '../crews'
 import { formatHours } from '../schedule'
+import { isQueued, offlineLabel, QUEUED_MESSAGE } from '../../../offline/offlineActions'
 
 type CompleteOperationDialogProps = {
   open: boolean
@@ -126,9 +127,14 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
     if (!payload) return
     setError(null)
     complete.mutate(
-      { id: operation.id, payload },
+      { id: operation.id, payload, label: offlineLabel('Am terminat', operation) },
       {
         onSuccess: (result) => {
+          if (isQueued(result)) {
+            show(QUEUED_MESSAGE, 'warning')
+            onClose()
+            return
+          }
           show(
             result.movements.length > 0
               ? `Lucrarea a fost finalizată. ${result.movements.length} resurse scăzute din stoc.`
