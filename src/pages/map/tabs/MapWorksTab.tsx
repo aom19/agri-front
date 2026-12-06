@@ -194,6 +194,7 @@ export default function MapWorksTab({
           />
           <MapSidePanel
             title={selected?.name}
+            fieldId={selected?.field_id}
             subtitle={formatHa(selected?.area_ha)}
             onClose={() => onSelect(null)}
           >

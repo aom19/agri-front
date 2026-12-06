@@ -164,8 +164,12 @@ export default function FieldOperationFormPage({ mode }: Props) {
 
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
 const ID = /^\d+$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Lucrare nouă cu începutul, sfârșitul, operatorul sau utilajul din adresă (calendarul, T78). */
+/**
+ * Lucrare nouă cu începutul, sfârșitul, operatorul sau utilajul din adresă (calendarul, T78) sau
+ * cu terenul (pagina terenului, T48).
+ */
 function prefilledFormState(params: URLSearchParams): FieldOperationFormState {
   const value = (key: string, pattern: RegExp) => {
     const raw = params.get(key) ?? ''
@@ -177,6 +181,7 @@ function prefilledFormState(params: URLSearchParams): FieldOperationFormState {
     planned_end_at: value('end', LOCAL_DATE_TIME),
     operator_id: value('operator_id', ID),
     machine_id: value('machine_id', ID),
+    field_id: value('field_id', UUID),
   }
 }
 

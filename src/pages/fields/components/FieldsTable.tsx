@@ -23,6 +23,7 @@ import {
 } from '@mui/material'
 import type { Field } from '../../../api/fields.api'
 import ResponsiveTable from '../../../components/ResponsiveTable'
+import FieldLink from '../../../components/FieldLink'
 
 type FieldsTableProps = {
   fields: Field[]
@@ -115,7 +116,9 @@ export default function FieldsTable({
           <TableBody>
             {fields.map((field) => (
               <TableRow key={field.id} hover>
-                <TableCell>{field.name}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>
+                  <FieldLink fieldId={field.id} name={field.name} />
+                </TableCell>
                 <TableCell>{field.cadastral_number || '—'}</TableCell>
                 <TableCell>{field.area_ha == null ? '—' : field.area_ha.toFixed(2)}</TableCell>
                 <TableCell align="right">

@@ -10,6 +10,15 @@ export function useFields() {
   })
 }
 
+/** Un teren, pentru pagina lui (T48). */
+export function useField(id: string | undefined) {
+  return useQuery({
+    queryKey: [...FIELDS_KEY, 'detail', id],
+    queryFn: () => fieldsApi.getById(id!),
+    enabled: !!id,
+  })
+}
+
 export function useCreateField() {
   const queryClient = useQueryClient()
   return useMutation({

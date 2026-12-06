@@ -125,6 +125,7 @@ export default function MapCropsTab({
               <Box sx={{ flex: 1, minHeight: 220 }}>
                 <MapSidePanel
                   title={selected?.name}
+                  fieldId={selected?.field_id}
                   subtitle={season ? season.name : undefined}
                   onClose={() => onSelect(null)}
                 >

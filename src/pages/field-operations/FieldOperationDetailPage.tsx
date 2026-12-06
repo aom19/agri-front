@@ -278,6 +278,8 @@ export default function FieldOperationDetailPage() {
   const canWrite = useHasPermission('field_operations:write')
   // pornirea și finalizarea țin de aceeași permisiune: operatorul execută lucrarea, nu o planifică
   const canExecute = useHasPermission('field_operations:execute')
+  // pagina terenului (T48) e pentru cine vede terenurile; operatorul vede doar harta lui
+  const canReadFields = useHasPermission('fields:read')
   const id = params.id ? Number(params.id) : null
   const { data: operation, isPending, isError } = useFieldOperation(Number.isFinite(id) ? id : null)
   const startOperation = useStartFieldOperation()
@@ -530,7 +532,9 @@ export default function FieldOperationDetailPage() {
               icon={AgricultureOutlined}
               label="Teren"
               value={operation.field_name}
-              onClick={() => setFieldMapOpen(true)}
+              onClick={() =>
+                canReadFields ? navigate(`/fields/${operation.field_id}`) : setFieldMapOpen(true)
+              }
             />
             {operation.crop_name && (
               <InfoTile
