@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   fieldOperationsApi,
   type FieldOperationPayload,
+  type FieldOperationBatchPayload,
   type FieldOperationsFilter,
   type FieldOperationsPageFilter,
   type FieldOperationCompletionPayload,
@@ -87,6 +88,14 @@ export function useCreateFieldOperation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: FieldOperationPayload) => fieldOperationsApi.create(payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
+  })
+}
+
+export function useCreateFieldOperationBatch() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: FieldOperationBatchPayload) => fieldOperationsApi.createBatch(payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY }),
   })
 }

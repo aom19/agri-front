@@ -208,6 +208,14 @@ export type FieldOperationPayload = {
   field_crop_id?: number | null
 }
 
+/** Mai multe lucrări create deodată, de ex. dintr-un pachet (T58): toate sau niciuna. */
+export type FieldOperationBatchPayload = {
+  operations: FieldOperationPayload[]
+  package_id?: number
+}
+
+export type FieldOperationBatchResult = { created: number; operations: FieldOperation[] }
+
 export type FieldOperationSort =
   | 'planned_asc'
   | 'planned_desc'
@@ -272,6 +280,10 @@ export const fieldOperationsApi = {
 
   create: (payload: FieldOperationPayload) =>
     api.post<FieldOperation>('/field-operations', payload).then((r) => r.data),
+
+  /** La o lucrare greșită, răspunsul 4xx are `index`: poziția ei în listă. */
+  createBatch: (payload: FieldOperationBatchPayload) =>
+    api.post<FieldOperationBatchResult>('/field-operations/batch', payload).then((r) => r.data),
 
   update: (id: number, payload: FieldOperationPayload) =>
     api.patch<FieldOperation>(`/field-operations/${id}`, payload).then((r) => r.data),

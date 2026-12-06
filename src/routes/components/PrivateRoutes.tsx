@@ -22,6 +22,9 @@ const MapPage = lazy(() => import('../../pages/map/MapPage'))
 const OperatorsPage = lazy(() => import('../../pages/operators/OperatorsPage'))
 const AssignmentsPage = lazy(() => import('../../pages/assignments/AssignmentsPage'))
 const OperationTemplatesPage = lazy(() => import('../../pages/operations/OperationTemplatesPage'))
+const OperationPackagesPage = lazy(
+  () => import('../../pages/operation-packages/OperationPackagesPage')
+)
 const FieldOperationsPage = lazy(() => import('../../pages/field-operations/FieldOperationsPage'))
 const PlanningCalendarPage = lazy(() => import('../../pages/planning/PlanningCalendarPage'))
 const FieldOperationDetailPage = lazy(
@@ -228,6 +231,16 @@ const PrivateRoutes = () => {
             <RequirePermission permission="operations:read">
               <Suspense fallback={<PageLoader />}>
                 <OperationTemplatesPage />
+              </Suspense>
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/operation-packages"
+          element={
+            <RequirePermission permission="operations:read">
+              <Suspense fallback={<PageLoader />}>
+                <OperationPackagesPage />
               </Suspense>
             </RequirePermission>
           }
