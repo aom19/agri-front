@@ -1,7 +1,6 @@
 import {
   Box,
   CircularProgress,
-  Table,
   TableBody,
   TableCell,
   TableContainer,
@@ -12,6 +11,7 @@ import {
 import type { FieldCrop } from '../../../api/crops.api'
 import FieldCropStatusChip from '../../crops/components/FieldCropStatusChip'
 import { formatIsoDay } from '../../../utils/dateFormat'
+import ResponsiveTable from '../../../components/ResponsiveTable'
 
 type Props = {
   items: FieldCrop[]
@@ -40,7 +40,7 @@ export default function FieldCropsSection({ items, isLoading }: Props) {
   const sorted = [...items].sort((a, b) => b.season_start.localeCompare(a.season_start))
   return (
     <TableContainer>
-      <Table size="small" aria-label="Culturile terenului">
+      <ResponsiveTable size="small" aria-label="Culturile terenului">
         <TableHead>
           <TableRow>
             <TableCell>Sezon</TableCell>
@@ -79,7 +79,7 @@ export default function FieldCropsSection({ items, isLoading }: Props) {
             </TableRow>
           ))}
         </TableBody>
-      </Table>
+      </ResponsiveTable>
     </TableContainer>
   )
 }

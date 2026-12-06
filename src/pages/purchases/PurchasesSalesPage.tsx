@@ -425,7 +425,11 @@ export default function PurchasesSalesPage() {
         ) : (
           <>
             <Box sx={{ overflowX: 'auto' }}>
-              <ResponsiveTable size="small" sx={{ '& .MuiTableCell-root': { px: { sm: 1 } } }}>
+              <ResponsiveTable
+                size="small"
+                cardsBelow="md"
+                sx={{ '& .MuiTableCell-root': { px: { md: 1 } } }}
+              >
                 <TableHead>
                   <TableRow>
                     <TableCell>Data</TableCell>

@@ -147,8 +147,13 @@ export default function AuditLogPage() {
           }}
         >
           <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
-            <TableContainer sx={{ maxHeight: { sm: 'calc(100vh - 260px)' }, minHeight: 220 }}>
-              <ResponsiveTable stickyHeader size="small" sx={{ minWidth: { sm: 920 } }}>
+            <TableContainer sx={{ maxHeight: { md: 'calc(100vh - 260px)' }, minHeight: 220 }}>
+              <ResponsiveTable
+                stickyHeader
+                size="small"
+                cardsBelow="md"
+                sx={{ minWidth: { md: 920 } }}
+              >
                 <TableHead>
                   <TableRow>
                     <TableCell sx={{ bgcolor: 'grey.100', py: 1.5 }}>
@@ -197,7 +202,7 @@ export default function AuditLogPage() {
                             sx={{ fontWeight: 700, bgcolor: 'background.paper' }}
                           />
                         </TableCell>
-                        <TableCell sx={{ fontWeight: 700, minWidth: { sm: 180 } }}>
+                        <TableCell sx={{ fontWeight: 700, minWidth: { md: 180 } }}>
                           {entityName}
                         </TableCell>
                         <TableCell>
@@ -217,7 +222,7 @@ export default function AuditLogPage() {
                             sx={{ fontWeight: 700 }}
                           />
                         </TableCell>
-                        <TableCell sx={{ minWidth: { sm: 280 }, maxWidth: { sm: 520 } }}>
+                        <TableCell sx={{ minWidth: { md: 280 }, maxWidth: { md: 520 } }}>
                           {changesText !== '-' ? (
                             <Box
                               component="span"

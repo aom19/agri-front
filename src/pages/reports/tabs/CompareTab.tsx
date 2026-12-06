@@ -8,7 +8,6 @@ import {
   IconButton,
   MenuItem,
   Stack,
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -45,6 +44,7 @@ import {
   granularityLabel,
 } from '../reportUtils'
 import { sumByOperationGroup } from '../operationGroups'
+import ResponsiveTable from '../../../components/ResponsiveTable'
 
 type CompareTabProps = {
   filters: ReportFilters
@@ -365,7 +365,7 @@ function CompareResult({
   return (
     <Stack spacing={2.5}>
       <Card sx={{ overflowX: 'auto' }}>
-        <Table size="small" aria-label="Comparație indicatori">
+        <ResponsiveTable size="small" aria-label="Comparație indicatori">
           <TableHead>
             <TableRow>
               <TableCell sx={{ fontWeight: 700 }}>Indicator</TableCell>
@@ -400,7 +400,7 @@ function CompareResult({
               )
             })}
           </TableBody>
-        </Table>
+        </ResponsiveTable>
       </Card>
 
       <Grid container spacing={2.5}>
@@ -505,7 +505,7 @@ function CompareResult({
               Producție pe hectar, în unitatea culturii
             </Typography>
           </Box>
-          <Table size="small" aria-label="Randament pe cultură">
+          <ResponsiveTable size="small" aria-label="Randament pe cultură">
             <TableHead>
               <TableRow>
                 <TableCell sx={{ fontWeight: 700 }}>Cultură</TableCell>
@@ -543,7 +543,7 @@ function CompareResult({
                 )
               })}
             </TableBody>
-          </Table>
+          </ResponsiveTable>
         </Card>
       )}
     </Stack>

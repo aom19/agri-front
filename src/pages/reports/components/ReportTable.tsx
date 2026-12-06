@@ -5,13 +5,14 @@ import {
   Button,
   Card,
   Stack,
-  Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
   Typography,
 } from '@mui/material'
+import ResponsiveTable from '../../../components/ResponsiveTable'
+import { cardsMedia } from '../../../components/responsiveTable.helpers'
 import { downloadCsv, type CsvCell } from '../reportUtils'
 
 export type ReportColumn<T> = {
@@ -99,15 +100,35 @@ export default function ReportTable<T>({
           CSV
         </Button>
       </Stack>
-      <Box className="report-table-scroll" sx={{ overflow: 'auto', maxHeight }}>
-        <Table size="small" stickyHeader>
+      {/* pe telefon și tabletă rândurile sunt carduri, fără scroll intern */}
+      <Box
+        className="report-table-scroll"
+        sx={{ overflow: { md: 'auto' }, maxHeight: { md: maxHeight } }}
+      >
+        <ResponsiveTable
+          size="small"
+          stickyHeader
+          cardsBelow="md"
+          // pe telefon cardul raportului are deja margini: rândurile nu mai adaugă altele
+          sx={(theme) => ({
+            // pe desktop, celule mai strânse: rapoartele au multe coloane
+            '& .MuiTableCell-root': { px: { md: 1 } },
+            [cardsMedia(theme, 'sm')]: { '& tbody tr, & thead tr': { px: 0 } },
+          })}
+        >
           <TableHead>
             <TableRow>
               {columns.map((column) => (
                 <TableCell
                   key={column.key}
                   align={column.align}
-                  sx={{ fontWeight: 700, whiteSpace: 'nowrap', bgcolor: '#ffffff' }}
+                  // antetul trece pe două rânduri, ca să nu lățească coloanele cu numere
+                  sx={{
+                    fontWeight: 700,
+                    bgcolor: '#ffffff',
+                    verticalAlign: 'bottom',
+                    lineHeight: 1.3,
+                  }}
                 >
                   {column.label}
                 </TableCell>
@@ -143,7 +164,8 @@ export default function ReportTable<T>({
                       key={column.key}
                       align={column.align}
                       sx={{
-                        whiteSpace: 'nowrap',
+                        // numerele rămân pe un rând; textul (nume, note) trece pe rândul următor
+                        whiteSpace: column.align === 'right' ? { md: 'nowrap' } : 'normal',
                         fontVariantNumeric: column.align === 'right' ? 'tabular-nums' : undefined,
                       }}
                     >
@@ -154,7 +176,7 @@ export default function ReportTable<T>({
               ))
             )}
           </TableBody>
-        </Table>
+        </ResponsiveTable>
       </Box>
     </Card>
   )
