@@ -175,7 +175,7 @@ export default function FieldDetailPage() {
             <Button
               variant="outlined"
               startIcon={<EditOutlined />}
-              onClick={() => navigate(`/fields?edit=${field.id}`)}
+              onClick={() => navigate(`/fields/${field.id}/edit`)}
             >
               Editează
             </Button>
