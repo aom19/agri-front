@@ -35,6 +35,7 @@ import {
   type FieldOperationFormMode,
   type FieldOperationFormState,
 } from './formState'
+import { safeReturnPath } from '../../utils/returnPath'
 
 type Props = {
   mode: FieldOperationFormMode
@@ -183,9 +184,4 @@ function prefilledFormState(params: URLSearchParams): FieldOperationFormState {
     machine_id: value('machine_id', ID),
     field_id: value('field_id', UUID),
   }
-}
-
-/** Doar o pagină din aplicație: „/planning?week=…”, nu o adresă externă. */
-function safeReturnPath(path: string | null): string | null {
-  return path && path.startsWith('/') && !path.startsWith('//') ? path : null
 }

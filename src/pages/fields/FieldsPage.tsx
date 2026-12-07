@@ -1,29 +1,15 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { MapOutlined } from '@mui/icons-material'
 import { Box, CircularProgress, InputAdornment, TextField } from '@mui/material'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import { ModalConfirmAction } from '../../components'
 import { useNotificationStore } from '../../store/notification.store'
-import {
-  FIELDS_KEY,
-  useCreateField,
-  useDeleteField,
-  useFields,
-  useUpdateField,
-} from '../../hooks/useFields'
-import { fieldsApi, type Field, type UpsertFieldRequest } from '../../api/fields.api'
-import { estimateAreaHa, geoJSONToPoints, pointsToGeoJSON } from './fieldGeometry'
+import { FIELDS_KEY, useDeleteField, useFields } from '../../hooks/useFields'
+import { fieldsApi, type Field } from '../../api/fields.api'
 import FieldImportDialog from './import/FieldImportDialog'
 import { useHasPermission } from '../../hooks/usePermissions'
-import {
-  FieldFiltersModal,
-  FieldFormModal,
-  FieldMapModal,
-  FieldsPageHeader,
-  FieldsTable,
-  type EditableField,
-} from './components'
+import { FieldFiltersModal, FieldMapModal, FieldsPageHeader, FieldsTable } from './components'
 import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
@@ -40,9 +26,6 @@ export default function FieldsPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const editParam = searchParams.get('edit')
-  const [openedEdit, setOpenedEdit] = useState<string | null>(null)
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [dialogMode, setDialogMode] = useState<'edit' | 'view'>('edit')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [mapViewOpen, setMapViewOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -57,23 +40,11 @@ export default function FieldsPage() {
   const [filterMaxDraft, setFilterMaxDraft] = useState('')
   const [sortBy, setSortBy] = useState<'name' | 'area'>('name')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
-  const [draft, setDraft] = useState<EditableField>({
-    id: null,
-    name: '',
-    cadastralNumber: '',
-    areaHaInput: '',
-    points: [],
-  })
 
   const { show } = useNotificationStore()
   // lista completă, pentru hartă
   const { data: fields } = useFields()
-  const createField = useCreateField()
-  const updateField = useUpdateField()
   const deleteField = useDeleteField()
-
-  const pending = createField.isPending || updateField.isPending || deleteField.isPending
-  const estimatedArea = useMemo(() => estimateAreaHa(draft.points), [draft.points])
 
   // Tabelul: căutarea, filtrele de suprafață, ordinea și paginarea se fac în API, iar suprafața
   // totală e a tuturor terenurilor filtrate, nu doar a paginii. Harta folosește lista completă.
@@ -144,65 +115,10 @@ export default function FieldsPage() {
   const openMapView = () => setMapViewOpen(true)
   const closeMapView = () => setMapViewOpen(false)
 
-  const resetDraft = () => {
-    setDraft({ id: null, name: '', cadastralNumber: '', areaHaInput: '', points: [] })
-  }
-
-  const openCreateDialog = () => {
-    resetDraft()
-    setDialogMode('edit')
-    setDialogOpen(true)
-  }
-
-  const openEditDialog = (field: Field) => {
-    setDraft({
-      id: field.id,
-      name: field.name,
-      cadastralNumber: field.cadastral_number ?? '',
-      areaHaInput: field.area_ha == null ? '' : String(field.area_ha),
-      points: geoJSONToPoints(field.geometry),
-    })
-    setDialogMode('edit')
-    setDialogOpen(true)
-  }
-
-  const openViewDialog = (field: Field) => {
-    setDraft({
-      id: field.id,
-      name: field.name,
-      cadastralNumber: field.cadastral_number ?? '',
-      areaHaInput: field.area_ha == null ? '' : String(field.area_ha),
-      points: geoJSONToPoints(field.geometry),
-    })
-    setDialogMode('view')
-    setDialogOpen(true)
-  }
-
-  const closeDialog = () => {
-    if (pending) return
-    setDialogOpen(false)
-    resetDraft()
-    // venit din pagina terenului (T48): după editare, înapoi acolo
-    if (editParam) navigate(`/fields/${editParam}`)
-  }
-
-  // `/fields?edit=<id>` deschide direct editarea terenului (butonul „Editează” din pagina lui)
-  if (editParam && editParam !== openedEdit && fields) {
-    setOpenedEdit(editParam)
-    const target = fields.find((item) => item.id === editParam)
-    if (target) openEditDialog(target)
-  }
-
-  const removeLastPoint = () => {
-    setDraft((prev) => ({
-      ...prev,
-      points: prev.points.slice(0, -1),
-    }))
-  }
-
-  const clearPolygon = () => {
-    setDraft((prev) => ({ ...prev, points: [] }))
-  }
+  // adăugarea și editarea au pagina lor, cu harta mare (T83)
+  const openCreatePage = () => navigate('/fields/new?return=/fields')
+  const openEditPage = (field: Field) => navigate(`/fields/${field.id}/edit?return=/fields`)
+  const openFieldPage = (field: Field) => navigate(`/fields/${field.id}`)
 
   const handleDelete = (id: string) => {
     const field = fields?.find((item) => item.id === id) ?? null
@@ -226,65 +142,8 @@ export default function FieldsPage() {
     })
   }
 
-  const parseArea = (): number | null | undefined => {
-    const raw = draft.areaHaInput.trim()
-    if (!raw) return null
-    const value = Number(raw)
-    if (Number.isNaN(value) || value < 0) return undefined
-    return value
-  }
-
-  const handleSave = () => {
-    if (!draft.name.trim()) {
-      show('Numele terenului este obligatoriu.', 'warning')
-      return
-    }
-    // fără niciun punct, terenul se salvează fără contur (T75), dar cu suprafața
-    if (draft.points.length > 0 && draft.points.length < 3) {
-      show('Conturul trebuie să aibă cel puțin 3 puncte (sau curăță-l).', 'warning')
-      return
-    }
-
-    const areaHa = parseArea()
-    if (areaHa === undefined) {
-      show('Suprafața trebuie să fie un număr valid mai mare sau egal cu 0.', 'warning')
-      return
-    }
-    if (draft.points.length === 0 && !areaHa) {
-      show('Fără contur pe hartă, completează suprafața terenului.', 'warning')
-      return
-    }
-
-    const payload: UpsertFieldRequest = {
-      name: draft.name.trim(),
-      cadastral_number: draft.cadastralNumber.trim() || null,
-      area_ha: areaHa,
-      geometry: draft.points.length > 0 ? pointsToGeoJSON(draft.points) : null,
-    }
-
-    if (draft.id) {
-      updateField.mutate(
-        { id: draft.id, payload },
-        {
-          onSuccess: () => {
-            show('Terenul a fost actualizat.', 'success')
-            closeDialog()
-          },
-          onError: (error) =>
-            show(getApiErrorMessage(error, 'Nu am putut actualiza terenul.'), 'error'),
-        }
-      )
-      return
-    }
-
-    createField.mutate(payload, {
-      onSuccess: () => {
-        show('Terenul a fost creat.', 'success')
-        closeDialog()
-      },
-      onError: (error) => show(getApiErrorMessage(error, 'Nu am putut crea terenul.'), 'error'),
-    })
-  }
+  // adresa veche `/fields?edit=<id>` duce la pagina de editare
+  if (editParam) return <Navigate to={`/fields/${editParam}/edit`} replace />
 
   return (
     <Box sx={{ p: { xs: 2, md: 4 } }}>
@@ -293,7 +152,7 @@ export default function FieldsPage() {
         totalFilteredArea={totalFilteredArea}
         activeFilterCount={activeFilterCount}
         onOpenMap={openMapView}
-        onCreate={openCreateDialog}
+        onCreate={openCreatePage}
         onImport={canWrite ? () => setImportOpen(true) : undefined}
       />
 
@@ -334,8 +193,8 @@ export default function FieldsPage() {
           sortOrder={sortOrder}
           onOpenFilters={openFiltersDialog}
           onSortClick={handleSortClick}
-          onView={openViewDialog}
-          onEdit={openEditDialog}
+          onView={openFieldPage}
+          onEdit={openEditPage}
           onDelete={handleDelete}
         />
       )}
@@ -369,24 +228,6 @@ export default function FieldsPage() {
       />
 
       <FieldMapModal open={mapViewOpen} fields={mapFields} onClose={closeMapView} />
-
-      <FieldFormModal
-        open={dialogOpen}
-        mode={dialogMode}
-        draft={draft}
-        estimatedArea={estimatedArea}
-        pending={pending}
-        onClose={closeDialog}
-        onSave={handleSave}
-        onChangeName={(value) => setDraft((prev) => ({ ...prev, name: value }))}
-        onChangeCadastralNumber={(value) =>
-          setDraft((prev) => ({ ...prev, cadastralNumber: value }))
-        }
-        onChangeArea={(value) => setDraft((prev) => ({ ...prev, areaHaInput: value }))}
-        onAddPoint={(point) => setDraft((prev) => ({ ...prev, points: [...prev.points, point] }))}
-        onRemoveLastPoint={removeLastPoint}
-        onClearPolygon={clearPolygon}
-      />
     </Box>
   )
 }
