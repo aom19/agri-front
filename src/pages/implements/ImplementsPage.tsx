@@ -180,7 +180,7 @@ export default function ImplementsPage() {
       if (fieldErrors.notes?.[0]) nextErrors.notes = fieldErrors.notes[0]
 
       setFormErrors(nextErrors)
-      show('Verifica datele introduse in formular.', 'warning')
+      show('Verifică datele introduse.', 'warning')
       return
     }
 
@@ -206,14 +206,14 @@ export default function ImplementsPage() {
     try {
       if (formMode === 'create') {
         await createImplement.mutateAsync(payload)
-        show('Implementul a fost creat.', 'success')
+        show('Echipamentul a fost adăugat.', 'success')
       } else if (formMode === 'edit' && selectedImplement) {
         await updateImplement.mutateAsync({ id: String(selectedImplement.id), payload })
-        show('Implementul a fost actualizat.', 'success')
+        show('Echipamentul a fost actualizat.', 'success')
       }
       setFormOpen(false)
     } catch (error) {
-      show(getApiErrorMessage(error, 'Nu am putut salva implementul.'), 'error')
+      show(getApiErrorMessage(error, 'Nu am putut salva echipamentul.'), 'error')
     }
   }
 
@@ -222,10 +222,10 @@ export default function ImplementsPage() {
 
     try {
       await deleteImplement.mutateAsync(String(implementToDelete.id))
-      show('Implementul a fost sters.', 'success')
+      show('Echipamentul a fost șters.', 'success')
       closeDeleteDialog()
     } catch (error) {
-      show(getApiErrorMessage(error, 'Nu am putut sterge implementul.'), 'error')
+      show(getApiErrorMessage(error, 'Nu am putut șterge echipamentul.'), 'error')
     }
   }
 
@@ -237,21 +237,21 @@ export default function ImplementsPage() {
     try {
       if (isActive) {
         await deactivateImplement.mutateAsync(String(implementToToggle.id))
-        show('Implementul a fost dezactivat.', 'success')
+        show('Echipamentul a fost dezactivat.', 'success')
       } else {
         await activateImplement.mutateAsync(String(implementToToggle.id))
-        show('Implementul a fost activat.', 'success')
+        show('Echipamentul a fost activat.', 'success')
       }
       closeToggleDialog()
     } catch (error) {
-      show(getApiErrorMessage(error, 'Nu am putut actualiza statusul implementului.'), 'error')
+      show(getApiErrorMessage(error, 'Nu am putut schimba starea echipamentului.'), 'error')
     }
   }
 
   const toggleDescription = implementToToggle
     ? implementToToggle.status === 'active'
-      ? `Confirmi dezactivarea implementului „${implementToToggle.name}” (${implementToToggle.code})?`
-      : `Confirmi activarea implementului „${implementToToggle.name}” (${implementToToggle.code})?`
+      ? `Confirmi dezactivarea echipamentului „${implementToToggle.name}” (${implementToToggle.code})?`
+      : `Confirmi activarea echipamentului „${implementToToggle.name}” (${implementToToggle.code})?`
     : ''
 
   return (
@@ -262,8 +262,8 @@ export default function ImplementsPage() {
         <TextField
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          label="Cauta implement"
-          placeholder="dupa cod, nume, tip, brand sau model"
+          label="Caută echipament"
+          placeholder="după cod, nume, tip, brand sau model"
           fullWidth
           slotProps={{
             input: {
@@ -309,10 +309,12 @@ export default function ImplementsPage() {
       <ModalConfirmAction
         open={toggleOpen}
         title={
-          implementToToggle?.status === 'active' ? 'Dezactiveaza implement' : 'Activeaza implement'
+          implementToToggle?.status === 'active'
+            ? 'Dezactivează echipamentul'
+            : 'Activează echipamentul'
         }
         description={toggleDescription}
-        confirmText={implementToToggle?.status === 'active' ? 'Dezactiveaza' : 'Activeaza'}
+        confirmText={implementToToggle?.status === 'active' ? 'Dezactivează' : 'Activează'}
         loading={toggling}
         onClose={closeToggleDialog}
         onConfirm={handleToggleConfirm}
@@ -320,13 +322,13 @@ export default function ImplementsPage() {
 
       <ModalConfirmAction
         open={deleteOpen}
-        title="Sterge implement"
+        title="Șterge echipamentul"
         description={
           implementToDelete
-            ? `Confirmi stergerea implementului „${implementToDelete.name}” (${implementToDelete.code})?`
+            ? `Confirmi ștergerea echipamentului „${implementToDelete.name}” (${implementToDelete.code})?`
             : ''
         }
-        confirmText="Sterge"
+        confirmText="Șterge"
         loading={deleting}
         onClose={closeDeleteDialog}
         onConfirm={handleDeleteConfirm}

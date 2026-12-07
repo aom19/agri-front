@@ -17,7 +17,7 @@ export default function ImplementsPageHeader({ onCreate, canWrite }: ImplementsP
           Echipament agricol
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Administrare echipamente atasabile pentru utilaje.
+          Plugurile, semănătorile și celelalte echipamente care se atașează la utilaje.
         </Typography>
       </Box>
 

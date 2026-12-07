@@ -431,7 +431,12 @@ export default function FieldOperationDetailPage() {
             sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' } }}
           >
             <Box>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
+              <Stack
+                direction="row"
+                spacing={1}
+                useFlexGap
+                sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}
+              >
                 <Chip
                   label={operationStatusLabel(operation)}
                   sx={{ bgcolor: tone.bg, color: tone.color, fontWeight: 800 }}
@@ -519,11 +524,11 @@ export default function FieldOperationDetailPage() {
       </Paper>
 
       <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2.5} sx={{ mt: 2.5 }}>
-        <Box sx={{ flex: 1.2 }}>
+        <Box sx={{ flex: 1.2, minWidth: 0 }}>
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
               gap: 1.5,
               mb: 2.5,
             }}

@@ -50,10 +50,10 @@ export default function ImplementFormModal({
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
       <DialogTitle>
         {mode === 'create'
-          ? 'Creeaza implement'
+          ? 'Echipament nou'
           : mode === 'edit'
-            ? 'Editeaza implement'
-            : 'Detalii implement'}
+            ? 'Editează echipamentul'
+            : 'Detalii echipament'}
       </DialogTitle>
 
       <DialogContent>
@@ -169,7 +169,7 @@ export default function ImplementFormModal({
               fullWidth
             />
             <TextField
-              label="Latime de lucru (m)"
+              label="Lățime de lucru (m)"
               value={formState.workingWidth}
               onChange={(event) =>
                 onChange((prev) => ({ ...prev, workingWidth: event.target.value }))
@@ -192,7 +192,7 @@ export default function ImplementFormModal({
           />
 
           <TextField
-            label="Notite"
+            label="Notițe"
             value={formState.notes}
             onChange={(event) => onChange((prev) => ({ ...prev, notes: event.target.value }))}
             disabled={submitting || isView}
@@ -207,11 +207,11 @@ export default function ImplementFormModal({
 
       <DialogActions sx={{ px: 3, pb: 2.5 }}>
         <Button onClick={onClose} color="inherit" disabled={submitting}>
-          {isView ? 'Inchide' : 'Anuleaza'}
+          {isView ? 'Închide' : 'Anulează'}
         </Button>
         {!isView && (
           <Button onClick={onSubmit} variant="contained" disabled={submitting}>
-            {mode === 'create' ? 'Creeaza' : 'Salveaza'}
+            {mode === 'create' ? 'Creează' : 'Salvează'}
           </Button>
         )}
       </DialogActions>

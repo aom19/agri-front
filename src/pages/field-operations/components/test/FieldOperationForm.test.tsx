@@ -93,12 +93,12 @@ describe('FieldOperationForm cu template cu echipaje', () => {
     ).toBeInTheDocument()
 
     // echipajul principal: doar combina; transportul: tractorul și remorca
-    expect(await optionsOf('Mașină')).toEqual(['Neatribuit', 'Combina Claas • combine'])
+    expect(await optionsOf('Mașină')).toEqual(['Neatribuit', 'Combina Claas • Combină'])
     const crew = screen.getByLabelText('Echipajul de sprijin 1')
-    expect(await optionsOf('Utilaj', crew)).toEqual(['Fără utilaj', 'Tractor MTZ • tractor'])
+    expect(await optionsOf('Utilaj', crew)).toEqual(['Fără utilaj', 'Tractor MTZ • Tractor'])
     expect(await optionsOf('Echipament', crew)).toEqual([
       'Fără echipament',
-      'Remorcă 12t • trailer',
+      'Remorcă 12t • Remorcă',
     ])
 
     // al doilea transport e propus; al treilea depășește ce cere template-ul

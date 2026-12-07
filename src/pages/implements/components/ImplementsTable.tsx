@@ -84,13 +84,13 @@ export default function ImplementsTable({
                 <Typography sx={{ fontWeight: 700 }}>Brand / Model</Typography>
               </TableCell>
               <TableCell>
-                <Typography sx={{ fontWeight: 700 }}>Latime / Capacitate</Typography>
+                <Typography sx={{ fontWeight: 700 }}>Lățime / Capacitate</Typography>
               </TableCell>
               <TableCell>
                 <Typography sx={{ fontWeight: 700 }}>Status</Typography>
               </TableCell>
               <TableCell align="right">
-                <Typography sx={{ fontWeight: 700 }}>Actiuni</Typography>
+                <Typography sx={{ fontWeight: 700 }}>Acțiuni</Typography>
               </TableCell>
             </TableRow>
           </TableHead>
@@ -144,25 +144,25 @@ export default function ImplementsTable({
 
                     {canWrite && (
                       <>
-                        <Tooltip title="Editeaza implementul">
+                        <Tooltip title="Editează echipamentul">
                           <IconButton
                             size="small"
                             onClick={() => onEdit(implementData)}
-                            aria-label="Editeaza implementul"
+                            aria-label="Editează echipamentul"
                           >
                             <EditOutlined fontSize="small" />
                           </IconButton>
                         </Tooltip>
 
                         <Tooltip
-                          title={isActive ? 'Dezactiveaza implementul' : 'Activeaza implementul'}
+                          title={isActive ? 'Dezactivează echipamentul' : 'Activează echipamentul'}
                         >
                           <IconButton
                             size="small"
                             color={isActive ? 'warning' : 'success'}
                             onClick={() => onToggleActive(implementData)}
                             aria-label={
-                              isActive ? 'Dezactiveaza implementul' : 'Activeaza implementul'
+                              isActive ? 'Dezactivează echipamentul' : 'Activează echipamentul'
                             }
                           >
                             {isActive ? (
@@ -176,12 +176,12 @@ export default function ImplementsTable({
                     )}
 
                     {canDelete && (
-                      <Tooltip title="Sterge implementul">
+                      <Tooltip title="Șterge echipamentul">
                         <IconButton
                           size="small"
                           color="error"
                           onClick={() => onDelete(implementData)}
-                          aria-label="Sterge implementul"
+                          aria-label="Șterge echipamentul"
                         >
                           <DeleteOutlined fontSize="small" />
                         </IconButton>

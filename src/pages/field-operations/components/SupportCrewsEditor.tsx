@@ -150,7 +150,7 @@ export default function SupportCrewsEditor({
                 </MenuItem>
                 {machinesFor(crew).map((m) => (
                   <MenuItem key={m.id} value={String(m.id)}>
-                    {m.name} • {m.type}
+                    {m.name} • {typeLabel(machineTypeOptions, m.type)}
                   </MenuItem>
                 ))}
               </TextField>
@@ -167,7 +167,7 @@ export default function SupportCrewsEditor({
                 </MenuItem>
                 {implementsFor(crew).map((i) => (
                   <MenuItem key={i.id} value={String(i.id)}>
-                    {i.name} • {i.type}
+                    {i.name} • {typeLabel(implementTypeOptions, i.type)}
                   </MenuItem>
                 ))}
               </TextField>
