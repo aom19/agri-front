@@ -414,7 +414,7 @@ export default function FieldOperationForm({
             </MenuItem>
             {filteredMachines.map((m) => (
               <MenuItem key={m.id} value={String(m.id)}>
-                {m.name} • {m.type}
+                {m.name} • {typeLabels(machineTypeOptions, [m.type])}
               </MenuItem>
             ))}
           </TextField>
@@ -432,7 +432,7 @@ export default function FieldOperationForm({
             </MenuItem>
             {filteredImplements.map((i) => (
               <MenuItem key={i.id} value={String(i.id)}>
-                {i.name} • {i.type}
+                {i.name} • {typeLabels(implementTypeOptions, [i.type])}
               </MenuItem>
             ))}
           </TextField>

@@ -29,7 +29,7 @@ export default function FieldsPageHeader({
           Terenuri
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          CRUD complet cu desenare poligon direct pe hartă (Leaflet).
+          Parcelele fermei, cu suprafața și conturul lor pe hartă.
         </Typography>
         <Stack
           direction="row"

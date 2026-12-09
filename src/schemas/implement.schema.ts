@@ -39,43 +39,43 @@ export const implementStatusOptions: ReadonlyArray<{
 ]
 
 export const implementFormSchema = z.object({
-  name: z.string().trim().min(1, 'Numele implementului este obligatoriu.'),
-  code: z.string().trim().min(1, 'Codul implementului este obligatoriu.'),
-  type: z.enum(implementTypeValues, { message: 'Tipul implementului este invalid.' }),
+  name: z.string().trim().min(1, 'Numele echipamentului este obligatoriu.'),
+  code: z.string().trim().min(1, 'Codul echipamentului este obligatoriu.'),
+  type: z.enum(implementTypeValues, { message: 'Tipul echipamentului nu este valid.' }),
   brand: z.string().trim(),
   model: z.string().trim(),
   year: z
     .string()
     .trim()
     .refine((value) => value === '' || /^\d+$/.test(value), {
-      message: 'Anul trebuie sa fie un numar intreg.',
+      message: 'Anul trebuie să fie un număr întreg.',
     })
     .refine(
       (value) =>
         value === '' || (Number(value) >= 1900 && Number(value) <= new Date().getFullYear()),
       {
-        message: `Anul trebuie sa fie intre 1900 si ${new Date().getFullYear()}.`,
+        message: `Anul trebuie să fie între 1900 și ${new Date().getFullYear()}.`,
       }
     ),
   workingWidth: z
     .string()
     .trim()
     .refine((value) => value === '' || !Number.isNaN(Number(value)), {
-      message: 'Latimea de lucru trebuie sa fie numerica.',
+      message: 'Lățimea de lucru trebuie să fie un număr.',
     })
     .refine((value) => value === '' || Number(value) > 0, {
-      message: 'Latimea de lucru trebuie sa fie mai mare decat 0.',
+      message: 'Lățimea de lucru trebuie să fie mai mare decât 0.',
     }),
   capacity: z
     .string()
     .trim()
     .refine((value) => value === '' || !Number.isNaN(Number(value)), {
-      message: 'Capacitatea trebuie sa fie numerica.',
+      message: 'Capacitatea trebuie să fie un număr.',
     })
     .refine((value) => value === '' || Number(value) > 0, {
-      message: 'Capacitatea trebuie sa fie mai mare decat 0.',
+      message: 'Capacitatea trebuie să fie mai mare decât 0.',
     }),
-  status: z.enum(implementStatusValues, { message: 'Statusul implementului este invalid.' }),
+  status: z.enum(implementStatusValues, { message: 'Starea echipamentului nu este validă.' }),
   notes: z.string().trim(),
 })
 

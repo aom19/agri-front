@@ -137,7 +137,9 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
           }
           show(
             result.movements.length > 0
-              ? `Lucrarea a fost finalizată. ${result.movements.length} resurse scăzute din stoc.`
+              ? result.movements.length === 1
+                ? 'Lucrarea a fost finalizată. O resursă a fost scăzută din stoc.'
+                : `Lucrarea a fost finalizată. ${result.movements.length} resurse au fost scăzute din stoc.`
               : 'Lucrarea a fost finalizată.',
             'success'
           )

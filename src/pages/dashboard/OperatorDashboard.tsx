@@ -29,6 +29,7 @@ import type { FieldOperation } from '../../api/fieldOperation.api'
 import { useFieldOperations } from '../../hooks/useFieldOperations'
 import { useProfile } from '../../hooks/useProfile'
 import { CREW_ROLE_LABELS, crewOfOperator } from '../field-operations/crews'
+import { estimatedWorkTime } from '../field-operations/schedule'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
 
 type OperatorDashboardProps = {
@@ -40,26 +41,6 @@ type DetailItemProps = {
   icon: ElementType
   label: string
   value: string
-}
-
-function formatEstimatedWorkTime(
-  startValue: string | null | undefined,
-  endValue: string | null | undefined
-) {
-  if (!startValue || !endValue) return '-'
-
-  const startDate = new Date(startValue)
-  const endDate = new Date(endValue)
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return '-'
-
-  const durationMinutes = Math.round((endDate.getTime() - startDate.getTime()) / 60000)
-  if (durationMinutes <= 0) return '-'
-
-  const hours = Math.floor(durationMinutes / 60)
-  const minutes = durationMinutes % 60
-  if (hours === 0) return `${minutes} min`
-  if (minutes === 0) return `${hours} h`
-  return `${hours} h ${minutes} min`
 }
 
 /** Ziua curentă (ora locală), ca interval [from, to) pentru filtrul API pe începutul planificat. */
@@ -353,10 +334,7 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
                   <DetailItem
                     icon={AccessTimeOutlined}
                     label="Timp estimat"
-                    value={formatEstimatedWorkTime(
-                      nextOperation.planned_start_at,
-                      nextOperation.planned_end_at
-                    )}
+                    value={estimatedWorkTime(nextOperation) ?? '-'}
                   />
                 </Stack>
 
@@ -414,7 +392,11 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
             <Box>
               <Typography sx={{ fontWeight: 900, fontSize: '1.1rem' }}>Agenda de azi</Typography>
               <Typography sx={{ color: 'text.secondary', fontSize: '0.82rem' }}>
-                {todayOperations.length} lucrări programate astăzi
+                {todayOperations.length === 0
+                  ? 'Nicio lucrare programată azi. Mai jos sunt lucrările tale active.'
+                  : todayOperations.length === 1
+                    ? 'O lucrare programată astăzi'
+                    : `${todayOperations.length} lucrări programate astăzi`}
               </Typography>
             </Box>
             <Button size="small" variant="outlined" onClick={() => navigate('/field-operations')}>
@@ -445,10 +427,7 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
                         {formatTime(operation.planned_start_at)}
                       </Typography>
                       <Typography sx={{ color: 'text.secondary', fontSize: '0.72rem' }}>
-                        {formatEstimatedWorkTime(
-                          operation.planned_start_at,
-                          operation.planned_end_at
-                        )}
+                        {estimatedWorkTime(operation) ?? '-'}
                       </Typography>
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
