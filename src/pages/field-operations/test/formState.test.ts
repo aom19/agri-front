@@ -5,6 +5,7 @@ import {
   formStateToPayload,
   initialFieldOperationFormState,
   validateFieldOperation,
+  withFieldArea,
 } from '../formState'
 
 describe('formState', () => {
@@ -42,5 +43,27 @@ describe('formState', () => {
       operation_type: 'spraying',
       operation_template_id: '3',
     })
+  })
+})
+
+// T94: lucrarea creată din pagina terenului primește suprafața terenului.
+describe('withFieldArea', () => {
+  const fields = [
+    { id: 'f1', area_ha: 5 },
+    { id: 'f2', area_ha: null },
+  ]
+
+  it('ia suprafața terenului ales', () => {
+    const state = withFieldArea({ ...initialFieldOperationFormState, field_id: 'f1' }, fields)
+    expect(state.area_planned_ha).toBe('5')
+  })
+
+  it('păstrează suprafața deja completată și nu inventează una', () => {
+    const typed = { ...initialFieldOperationFormState, field_id: 'f1', area_planned_ha: '2' }
+    expect(withFieldArea(typed, fields)).toBe(typed)
+    const noArea = { ...initialFieldOperationFormState, field_id: 'f2' }
+    expect(withFieldArea(noArea, fields)).toBe(noArea)
+    const noField = { ...initialFieldOperationFormState }
+    expect(withFieldArea(noField, fields)).toBe(noField)
   })
 })

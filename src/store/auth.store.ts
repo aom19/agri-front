@@ -51,3 +51,11 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 )
+
+// Mai multe file deschise (T94): sesiunea reîmprospătată într-o filă ajunge și în celelalte,
+// altfel ele ar folosi un refresh token deja rotit și ar fi deconectate.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'auth-storage') void useAuthStore.persist.rehydrate()
+  })
+}
