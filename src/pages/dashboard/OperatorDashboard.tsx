@@ -29,6 +29,7 @@ import type { FieldOperation } from '../../api/fieldOperation.api'
 import { useFieldOperations } from '../../hooks/useFieldOperations'
 import { useProfile } from '../../hooks/useProfile'
 import { CREW_ROLE_LABELS, crewOfOperator } from '../field-operations/crews'
+import { operationProgress } from '../field-operations/progress'
 import { estimatedWorkTime } from '../field-operations/schedule'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
 
@@ -67,15 +68,6 @@ function statusTone(status: FieldOperation['status']) {
   if (status === 'completed') return { color: '#166534', bg: '#dcfce7' }
   if (status === 'canceled') return { color: '#475569', bg: '#e2e8f0' }
   return { color: '#075985', bg: '#e0f2fe' }
-}
-
-function getProgress(operation: FieldOperation | undefined) {
-  if (!operation?.planned_start_at || !operation.planned_end_at) return 0
-  const start = new Date(operation.planned_start_at).getTime()
-  const end = new Date(operation.planned_end_at).getTime()
-  const now = Date.now()
-  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return 0
-  return Math.min(100, Math.max(0, Math.round(((now - start) / (end - start)) * 100)))
 }
 
 function DetailItem({ icon, label, value }: DetailItemProps) {
@@ -139,7 +131,7 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
   const userId = profile?.user_id
   const myCrew = nextOperation ? crewOfOperator(nextOperation, userId) : null
   const crewOf = (operation: FieldOperation) => crewOfOperator(operation, userId)
-  const progress = getProgress(nextOperation)
+  const progress = operationProgress(nextOperation)
   const nextTone = statusTone(nextOperation?.status ?? 'planned')
   const operatorName = displayName.trim() || 'Operator'
 
@@ -227,7 +219,7 @@ export default function OperatorDashboard({ displayName, greeting }: OperatorDas
                 <Box sx={{ maxWidth: 520 }}>
                   <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 0.75 }}>
                     <Typography sx={{ color: 'rgba(255,255,255,0.72)', fontSize: '0.78rem' }}>
-                      Progres interval
+                      Progres lucrare
                     </Typography>
                     <Typography sx={{ color: '#ffffff', fontWeight: 800, fontSize: '0.78rem' }}>
                       {progress}%

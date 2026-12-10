@@ -31,6 +31,7 @@ import {
   formStateToPayload,
   initialFieldOperationFormState,
   validateFieldOperation,
+  withFieldArea,
   type FieldOperationFormErrors,
   type FieldOperationFormMode,
   type FieldOperationFormState,
@@ -72,6 +73,14 @@ export default function FieldOperationFormPage({ mode }: Props) {
   )
   const [formErrors, setFormErrors] = useState<FieldOperationFormErrors>({})
   const [loadedId, setLoadedId] = useState<number | null>(null)
+
+  // terenul din adresă: suprafața lui ajunge în formular când lista de terenuri e încărcată; o
+  // singură dată, ca o suprafață ștearsă de utilizator să rămână ștearsă (T94)
+  const [areaPrefilled, setAreaPrefilled] = useState(false)
+  if (isCreate && !areaPrefilled && fields) {
+    setAreaPrefilled(true)
+    setFormState((state) => withFieldArea(state, fields))
+  }
 
   if (existing && existing.id !== loadedId) {
     setLoadedId(existing.id)

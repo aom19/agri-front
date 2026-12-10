@@ -168,19 +168,30 @@ export default function FieldOperationForm({
 
   const crewRules = useMemo(() => templateCrewRules(selectedTemplate), [selectedTemplate])
 
+  // Utilajele inactive sau în service nu se pot alege (lucrarea n-ar putea porni); cele deja
+  // atribuite lucrării rămân în listă, ca valoarea aleasă să se vadă.
+  const usableMachines = useMemo(() => {
+    const chosen = new Set([state.machine_id, ...state.support_crews.map((c) => c.machine_id)])
+    return machines.filter((m) => m.status === 'active' || chosen.has(String(m.id)))
+  }, [machines, state.machine_id, state.support_crews])
+  const usableImplements = useMemo(() => {
+    const chosen = new Set([state.implement_id, ...state.support_crews.map((c) => c.implement_id)])
+    return implementItems.filter((i) => i.status === 'active' || chosen.has(String(i.id)))
+  }, [implementItems, state.implement_id, state.support_crews])
+
   const filteredMachines = useMemo(() => {
     if (!selectedTemplate?.machine_types || selectedTemplate.machine_types.length === 0) {
-      return machines
+      return usableMachines
     }
-    return machines.filter((m) => selectedTemplate.machine_types!.includes(m.type))
-  }, [machines, selectedTemplate])
+    return usableMachines.filter((m) => selectedTemplate.machine_types!.includes(m.type))
+  }, [usableMachines, selectedTemplate])
 
   const filteredImplements = useMemo(() => {
     if (!selectedTemplate?.implement_types || selectedTemplate.implement_types.length === 0) {
-      return implementItems
+      return usableImplements
     }
-    return implementItems.filter((i) => selectedTemplate.implement_types!.includes(i.type))
-  }, [implementItems, selectedTemplate])
+    return usableImplements.filter((i) => selectedTemplate.implement_types!.includes(i.type))
+  }, [usableImplements, selectedTemplate])
 
   const patch = <K extends keyof FieldOperationFormState>(
     key: K,
@@ -204,35 +215,32 @@ export default function FieldOperationForm({
     })
   }
 
+  // Schimbarea tipului scoate doar template-ul; utilajul, echipamentul și operatorul rămân
+  // (fără template nu există restricții de tip).
   const handleOperationTypeChange = (value: OperationTypeValue) => {
     onChange({
       ...state,
       operation_type: value,
       operation_template_id: '',
-      machine_id: '',
-      implement_id: '',
-      operator_id: '',
     })
   }
 
-  // alegerea template-ului aduce rândurile de echipaj propuse; cele deja completate rămân
+  // Alegerea template-ului aduce rândurile de echipaj propuse; cele deja completate rămân.
+  // Utilajul și echipamentul se scot doar dacă nu sunt de tipul cerut; operatorul rămâne.
   const handleTemplateChange = (value: string) => {
     const template = operationTemplates.find((t) => String(t.id) === value)
+    const machine = machines.find((m) => String(m.id) === state.machine_id)
+    const implement = implementItems.find((i) => String(i.id) === state.implement_id)
     onChange({
       ...state,
       operation_template_id: value,
-      machine_id: '',
-      implement_id: '',
-      operator_id: '',
+      machine_id:
+        machine && typeAllowed(template?.machine_types, machine.type) ? state.machine_id : '',
+      implement_id:
+        implement && typeAllowed(template?.implement_types, implement.type)
+          ? state.implement_id
+          : '',
       support_crews: applyTemplateCrews(state.support_crews, template),
-    })
-  }
-
-  const handleMachineChange = (value: string) => {
-    onChange({
-      ...state,
-      machine_id: value,
-      operator_id: '',
     })
   }
 
@@ -406,7 +414,7 @@ export default function FieldOperationForm({
             fullWidth
             label="Mașină"
             value={state.machine_id}
-            onChange={(e) => handleMachineChange(e.target.value)}
+            onChange={(e) => patch('machine_id', e.target.value)}
             disabled={readOnly}
           >
             <MenuItem value="">
@@ -472,8 +480,8 @@ export default function FieldOperationForm({
 
         <SupportCrewsEditor
           crews={state.support_crews}
-          machines={machines}
-          implementItems={implementItems}
+          machines={usableMachines}
+          implementItems={usableImplements}
           operators={operators}
           problems={crewProblems}
           rules={crewRules}
@@ -532,7 +540,9 @@ export default function FieldOperationForm({
           <Alert severity="warning">
             <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>
               Intervalul se suprapune cu{' '}
-              {conflicts.length === 1 ? 'o lucrare' : `${conflicts.length} lucrări`} care folosesc
+              {conflicts.length === 1
+                ? 'o lucrare care folosește'
+                : `${conflicts.length} lucrări care folosesc`}{' '}
               aceleași resurse:
             </Typography>
             {conflicts.map((conflict) => (
@@ -558,4 +568,8 @@ export default function FieldOperationForm({
       </Stack>
     </LocalizationProvider>
   )
+}
+
+function typeAllowed(allowed: string[] | null | undefined, type: string) {
+  return !allowed || allowed.length === 0 || allowed.includes(type)
 }

@@ -37,7 +37,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
-import type { FieldOperation, FieldOperationStatus } from '../../api/fieldOperation.api'
+import type { FieldOperationStatus } from '../../api/fieldOperation.api'
 import { useFieldOperation, useStartFieldOperation } from '../../hooks/useFieldOperations'
 import { isQueued, offlineLabel, QUEUED_MESSAGE } from '../../offline/offlineActions'
 import { useHasPermission } from '../../hooks/usePermissions'
@@ -56,6 +56,7 @@ import WeatherWarningChip from './components/WeatherWarningChip'
 import { useWeatherWarnings } from '../../hooks/useWeather'
 import { conflictSharedLabel } from './conflict.helpers'
 import { CREW_ROLE_LABELS, crewOfOperator, operationCrews, type CrewView } from './crews'
+import { operationProgress } from './progress'
 import { useProfile } from '../../hooks/useProfile'
 import { formatStockQuantity } from '../../utils/stockMovements'
 
@@ -124,13 +125,6 @@ function formatDuration(
   if (hours === 0) return `${minutes} min`
   if (minutes === 0) return `${hours} h`
   return `${hours} h ${minutes} min`
-}
-
-/** Cât e gata din lucrare (T60): din „Opresc pentru azi”; 100 la finalizare. */
-function getProgress(operation: FieldOperation | undefined) {
-  if (!operation) return 0
-  if (operation.status === 'completed') return 100
-  return operation.progress_percent ?? 0
 }
 
 type ResourceDialogData = {
@@ -295,7 +289,7 @@ export default function FieldOperationDetailPage() {
   const { data: weatherWarnings } = useWeatherWarnings(canWrite && active)
   const weatherWarning = weatherWarnings?.find((w) => w.field_operation_id === operation?.id)
 
-  const progress = getProgress(operation)
+  const progress = operationProgress(operation)
   const tone = statusTone(operation?.status ?? 'planned')
   const fieldGeometry = operation?.field_geometry
   const operationMapFields = useMemo(

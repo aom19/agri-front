@@ -176,3 +176,16 @@ export function supportCrewProblems(state: FieldOperationFormState): Record<stri
   }
   return problems
 }
+
+/**
+ * Lucrare nouă cu terenul din adresă (pagina terenului): suprafața se ia din teren, ca la
+ * alegerea lui din listă (T94). Fără ea, estimarea și consumul din stoc ar fi 0.
+ */
+export function withFieldArea(
+  state: FieldOperationFormState,
+  fields: { id: string; area_ha?: number | null }[]
+): FieldOperationFormState {
+  if (!state.field_id || state.area_planned_ha) return state
+  const area = fields.find((f) => f.id === state.field_id)?.area_ha
+  return area == null ? state : { ...state, area_planned_ha: String(area) }
+}
