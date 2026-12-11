@@ -76,4 +76,28 @@ describe('withFieldArea', () => {
     expect(formStatusOptions('edit', 'in_progress')).toEqual(['in_progress'])
     expect(formStatusOptions('edit', 'completed')).toEqual(['completed'])
   })
+
+  // T105: suprafața lucrării nu poate depăși terenul
+  it('refuză o suprafață mai mare decât terenul', () => {
+    const plan = (area: string) => ({
+      ...initialFieldOperationFormState,
+      field_id: 'f1',
+      operation_type: 'plowing' as const,
+      area_planned_ha: area,
+    })
+    expect(validateFieldOperation(plan('500'), 5).area_planned_ha).toBe(
+      'Terenul are 5 ha; lucrarea nu poate fi mai mare.'
+    )
+    expect(validateFieldOperation(plan('12.6'), 12.5).area_planned_ha).toBe(
+      'Terenul are 12,5 ha; lucrarea nu poate fi mai mare.'
+    )
+    for (const area of ['5', '5.004', '2.5', '']) {
+      expect(validateFieldOperation(plan(area), 5).area_planned_ha, area).toBeUndefined()
+    }
+    // terenul fără suprafață nu are limită
+    expect(validateFieldOperation(plan('500'), null).area_planned_ha).toBeUndefined()
+    expect(validateFieldOperation(plan('-1'), 5).area_planned_ha).toBe(
+      'Suprafața nu poate fi negativă.'
+    )
+  })
 })

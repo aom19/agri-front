@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import type { Field } from '../../../../api/fields.api'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/utils'
@@ -56,11 +57,13 @@ function Harness({
   templates = [harvestTemplate],
   operators = [],
   mode = 'create',
+  fields = [],
 }: {
   initial: FieldOperationFormState
   templates?: OperationTemplate[]
   operators?: Operator[]
   mode?: FieldOperationFormMode
+  fields?: Field[]
 }) {
   const [state, setState] = useState(initial)
   return (
@@ -68,7 +71,7 @@ function Harness({
       mode={mode}
       state={state}
       errors={{}}
-      fields={[]}
+      fields={fields}
       operationTemplates={templates}
       machines={machines}
       implementItems={implementItems}
@@ -223,6 +226,19 @@ describe('FieldOperationForm, câmpul Status', () => {
     renderWithProviders(<Harness mode="edit" initial={initialFieldOperationFormState} />)
     expect(await optionsOf('Status')).toEqual(['Planificată', 'Anulată'])
     expect(screen.getByText(/finalizarea se fac din butoanele lucrării/)).toBeInTheDocument()
+  })
+
+  // T105: formularul arată cât de mare poate fi lucrarea
+  it('arată limita suprafeței după terenul ales', () => {
+    const field = { id: 'f1', name: 'Lot Nord', area_ha: 12.5 } as Field
+    renderWithProviders(
+      <Harness
+        fields={[field]}
+        initial={{ ...initialFieldOperationFormState, field_id: 'f1', area_planned_ha: '12.5' }}
+      />
+    )
+    expect(screen.getByText('Cel mult 12,5 ha, cât are terenul')).toBeInTheDocument()
+    expect(screen.getByLabelText('Suprafață (ha)')).toHaveAttribute('max', '12.5')
   })
 
   it('o lucrare nouă e planificată', () => {

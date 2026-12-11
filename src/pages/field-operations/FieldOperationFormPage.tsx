@@ -97,7 +97,8 @@ export default function FieldOperationFormPage({ mode }: Props) {
   const goBack = () => navigate(returnTo ?? '/field-operations')
 
   const handleSubmit = async () => {
-    const errors = validateFieldOperation(formState)
+    const fieldArea = fields?.find((f) => f.id === formState.field_id)?.area_ha
+    const errors = validateFieldOperation(formState, fieldArea)
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors)
       show('Verifică datele introduse.', 'warning')
