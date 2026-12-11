@@ -37,6 +37,9 @@ type Draft = {
 
 const EMPTY_DRAFT: Draft = { name: '', cadastralNumber: '', areaHaInput: '', points: [] }
 
+/** Limita serverului pentru o parcelă (T106): mai mult e o greșeală de introducere (ex. m²). */
+const MAX_FIELD_AREA_HA = 10000
+
 /** Suprafața scrisă de mână: gol = fără, invalid = undefined. */
 function parseArea(raw: string): number | null | undefined {
   const value = raw.trim().replace(',', '.')
@@ -123,6 +126,10 @@ export default function FieldEditorPage() {
         : typedArea
     if (areaHa === undefined) {
       show('Suprafața trebuie să fie un număr mai mare sau egal cu 0.', 'warning')
+      return
+    }
+    if (areaHa != null && areaHa > MAX_FIELD_AREA_HA) {
+      show(`Suprafața unui teren poate fi cel mult ${MAX_FIELD_AREA_HA} ha.`, 'warning')
       return
     }
     if (draft.points.length === 0 && !areaHa) {
