@@ -38,11 +38,12 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material'
-import type {
-  FieldOperation,
-  FieldOperationSort,
-  FieldOperationStatus,
-  FieldOperationStatusCounts,
+import {
+  isDeletableFieldOperation,
+  type FieldOperation,
+  type FieldOperationSort,
+  type FieldOperationStatus,
+  type FieldOperationStatusCounts,
 } from '../../../api/fieldOperation.api'
 import { formatDateTime } from '../../../utils/dateFormat'
 import { ACTIVE_STATUSES } from '../filters'
@@ -512,7 +513,7 @@ export default function FieldOperationsTable({
             <ListItemText>Editează</ListItemText>
           </MenuItem>
         )}
-        {canDelete && (
+        {canDelete && menu && isDeletableFieldOperation(menu.item) && (
           <MenuItem onClick={() => runAction(onDelete)} sx={{ color: 'error.main' }}>
             <ListItemIcon>
               <DeleteOutlined fontSize="small" color="error" />
