@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   CardContent,
+  CircularProgress,
   Grid,
   LinearProgress,
   List,
@@ -31,6 +32,7 @@ import {
   useDashboardQuickStats,
   type DashboardCardKey,
 } from '../../hooks/useDashboardCards'
+import { useHasPermission } from '../../hooks/usePermissions'
 import type { DashboardActivityItem, DashboardQuickStats } from '../../api/dashboard.api'
 import OperatorDashboard from './OperatorDashboard.tsx'
 import { formatDateTime } from '../../utils/dateFormat'
@@ -238,17 +240,22 @@ type ManagerDashboardProps = {
 
 function ManagerDashboard({ displayName, greeting }: ManagerDashboardProps) {
   const navigate = useNavigate()
-  const { data: cards, isError: isCardsError, isLoading: isCardsLoading } = useDashboardCards()
+  const canReadDashboard = useHasPermission('dashboard:read')
+  const {
+    data: cards,
+    isError: isCardsError,
+    isLoading: isCardsLoading,
+  } = useDashboardCards(canReadDashboard)
   const {
     data: quickStatsData,
     isError: isQuickStatsError,
     isLoading: isQuickStatsLoading,
-  } = useDashboardQuickStats()
+  } = useDashboardQuickStats(canReadDashboard)
   const {
     data: activity,
     isError: isActivityError,
     isLoading: isActivityLoading,
-  } = useDashboardActivity(5)
+  } = useDashboardActivity(5, canReadDashboard)
 
   const cardsByKey = new Map(cards?.map((card) => [card.key, card]))
   const dashboardKpis = kpiConfig.map((config) => {
@@ -523,11 +530,20 @@ function ManagerDashboard({ displayName, greeting }: ManagerDashboardProps) {
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user)
-  const { data: profile } = useProfile()
+  const { data: profile, isLoading: isProfileLoading } = useProfile()
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Bună dimineața' : hour < 18 ? 'Bună ziua' : 'Bună seara'
   const displayName = profile?.first_name || user?.email?.split('@')[0] || 'User'
   const role = profile?.role_code ?? profile?.role ?? user?.role
+
+  // până se știe rolul nu alegem tabloul: cel al managerului ar cere date refuzate operatorului (T104)
+  if (!role && isProfileLoading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}>
+        <CircularProgress size={28} aria-label="Se încarcă tabloul de bord" />
+      </Box>
+    )
+  }
 
   if (role?.toLowerCase() === 'operator') {
     return <OperatorDashboard displayName={displayName} greeting={greeting} />
