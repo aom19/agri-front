@@ -29,6 +29,7 @@ import SupportCrewsEditor from './SupportCrewsEditor'
 import PlannedWeather from './PlannedWeather'
 import { type FieldOperationStatus } from '../../../api/fieldOperation.api'
 import {
+  formatHa,
   formStatusOptions,
   supportCrewProblems,
   type FieldOperationFormErrors,
@@ -199,6 +200,9 @@ export default function FieldOperationForm({
   ) => {
     onChange({ ...state, [key]: value })
   }
+
+  // T105: lucrarea nu poate acoperi mai mult decât terenul
+  const selectedFieldArea = fields.find((f) => f.id === state.field_id)?.area_ha ?? null
 
   const handleFieldChange = (value: string) => {
     const field = fields.find((f) => f.id === value)
@@ -477,9 +481,16 @@ export default function FieldOperationForm({
             value={state.area_planned_ha}
             onChange={(e) => patch('area_planned_ha', e.target.value)}
             error={!!errors.area_planned_ha}
-            helperText={errors.area_planned_ha ?? 'Se completează automat din teren'}
+            helperText={
+              errors.area_planned_ha ??
+              (selectedFieldArea != null
+                ? `Cel mult ${formatHa(selectedFieldArea)} ha, cât are terenul`
+                : 'Se completează automat din teren')
+            }
             disabled={readOnly}
-            slotProps={{ htmlInput: { min: 0, step: '0.01' } }}
+            slotProps={{
+              htmlInput: { min: 0, step: '0.01', max: selectedFieldArea ?? undefined },
+            }}
           />
         </Stack>
 

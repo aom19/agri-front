@@ -139,12 +139,27 @@ export function formStateToPayload(state: FieldOperationFormState): FieldOperati
   }
 }
 
-export function validateFieldOperation(state: FieldOperationFormState): FieldOperationFormErrors {
+/** Hectarele cu virgulă și cel mult două zecimale („5,25”, „500”). */
+export function formatHa(value: number): string {
+  return value.toLocaleString('ro-RO', { maximumFractionDigits: 2 })
+}
+
+/** Toleranța la rotunjire, ca pe server: suprafața terenului vine din poligon, cu multe zecimale. */
+const AREA_TOLERANCE_HA = 0.005
+
+/** fieldAreaHa: suprafața terenului ales; lucrarea nu o poate depăși (T105). */
+export function validateFieldOperation(
+  state: FieldOperationFormState,
+  fieldAreaHa?: number | null
+): FieldOperationFormErrors {
   const errors: FieldOperationFormErrors = {}
   if (!state.field_id) errors.field_id = 'Alege terenul.'
   if (!state.operation_type) errors.operation_type = 'Alege tipul operațiunii.'
-  if (state.area_planned_ha && Number(state.area_planned_ha) < 0) {
+  const area = state.area_planned_ha ? Number(state.area_planned_ha) : null
+  if (area != null && area < 0) {
     errors.area_planned_ha = 'Suprafața nu poate fi negativă.'
+  } else if (area != null && fieldAreaHa != null && area > fieldAreaHa + AREA_TOLERANCE_HA) {
+    errors.area_planned_ha = `Terenul are ${formatHa(fieldAreaHa)} ha; lucrarea nu poate fi mai mare.`
   }
   if (state.planned_start_at && state.planned_end_at) {
     if (new Date(state.planned_end_at) < new Date(state.planned_start_at)) {
