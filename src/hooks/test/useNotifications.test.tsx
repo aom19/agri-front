@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { notificationsApi, type UserNotification } from '../../api/notifications.api'
 import {
+  createTestQueryClient,
   createWrapper,
   expectQueryData,
   expectQueryDisabled,
@@ -17,6 +18,12 @@ import {
   useNotifications,
 } from '../useNotifications'
 import { useNotificationSocket } from '../useNotificationSocket'
+import { FIELD_OPERATIONS_KEY } from '../useFieldOperations'
+import {
+  DASHBOARD_ACTIVITY_KEY,
+  DASHBOARD_CARDS_KEY,
+  DASHBOARD_QUICK_STATS_KEY,
+} from '../useDashboardCards'
 
 vi.mock('../../api/notifications.api')
 
@@ -75,6 +82,46 @@ describe('useNotifications', () => {
     act(() => socket.onclose?.())
     unmount()
     expect(socket.close).toHaveBeenCalled()
+  })
+
+  // T102: tabloul operatorului arată lucrarea nouă fără reîncărcarea paginii
+  it('useNotificationSocket reîncarcă lucrările și tabloul la notificările despre lucrări', () => {
+    const queryClient = createTestQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    renderHook(() => useNotificationSocket(), { wrapper: createWrapper({ queryClient }) })
+    const socket = FakeWebSocket.instances[0]
+    const send = (type: string) => {
+      invalidate.mockClear()
+      act(() =>
+        socket.onmessage?.({
+          data: JSON.stringify({ id: 9, user_id: 21, notification: { id: 1, type, title: 'x' } }),
+        })
+      )
+      return invalidatedKeys(invalidate)
+    }
+
+    const operationKeys = [
+      NOTIFICATIONS_KEY,
+      FIELD_OPERATIONS_KEY,
+      DASHBOARD_CARDS_KEY,
+      DASHBOARD_QUICK_STATS_KEY,
+      DASHBOARD_ACTIVITY_KEY,
+    ]
+    for (const type of [
+      'operation_assigned',
+      'operation_unassigned',
+      'operation_rescheduled',
+      'operation_started',
+      'operation_completed',
+      'work_session_auto_closed',
+    ]) {
+      expect(send(type), type).toEqual(operationKeys)
+    }
+    // stocul scăzut nu privește lucrările; un mesaj stricat reîncarcă doar notificările
+    expect(send('stock_low')).toEqual([NOTIFICATIONS_KEY])
+    invalidate.mockClear()
+    act(() => socket.onmessage?.({ data: 'nu e json' }))
+    expect(invalidatedKeys(invalidate)).toEqual([NOTIFICATIONS_KEY])
   })
 
   it('useNotificationSocket nu se conectează fără token', () => {
