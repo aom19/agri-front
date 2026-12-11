@@ -4,7 +4,11 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/utils'
 import FieldOperationForm from '../FieldOperationForm'
-import { initialFieldOperationFormState, type FieldOperationFormState } from '../../formState'
+import {
+  initialFieldOperationFormState,
+  type FieldOperationFormMode,
+  type FieldOperationFormState,
+} from '../../formState'
 import type { OperationTemplate } from '../../../../api/operation.api'
 import type { Machine } from '../../../../api/machine.api'
 import type { Implement } from '../../../../api/implement.api'
@@ -51,15 +55,17 @@ function Harness({
   initial,
   templates = [harvestTemplate],
   operators = [],
+  mode = 'create',
 }: {
   initial: FieldOperationFormState
   templates?: OperationTemplate[]
   operators?: Operator[]
+  mode?: FieldOperationFormMode
 }) {
   const [state, setState] = useState(initial)
   return (
     <FieldOperationForm
-      mode="create"
+      mode={mode}
       state={state}
       errors={{}}
       fields={[]}
@@ -208,5 +214,32 @@ describe('FieldOperationForm, corecturi T94', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Mașină' }))
     await userEvent.click(screen.getByRole('option', { name: /Tractor MTZ/ }))
     expect(screen.getByRole('combobox', { name: 'Operator' })).toHaveTextContent('Vasile Operator')
+  })
+})
+
+// T97: o lucrare nu poate fi pornită sau finalizată din formular (fără consum și ore reale)
+describe('FieldOperationForm, câmpul Status', () => {
+  it('o lucrare planificată poate fi doar anulată', async () => {
+    renderWithProviders(<Harness mode="edit" initial={initialFieldOperationFormState} />)
+    expect(await optionsOf('Status')).toEqual(['Planificată', 'Anulată'])
+    expect(screen.getByText(/finalizarea se fac din butoanele lucrării/)).toBeInTheDocument()
+  })
+
+  it('o lucrare nouă e planificată', () => {
+    renderWithProviders(<Harness initial={initialFieldOperationFormState} />)
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Planificată')
+  })
+
+  it('o lucrare în lucru își păstrează statusul', () => {
+    renderWithProviders(
+      <Harness mode="edit" initial={{ ...initialFieldOperationFormState, status: 'in_progress' }} />
+    )
+    const status = screen.getByRole('combobox', { name: 'Status' })
+    expect(status).toHaveAttribute('aria-disabled', 'true')
+    expect(status).toHaveTextContent('În lucru')
   })
 })

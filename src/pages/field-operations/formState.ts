@@ -45,6 +45,20 @@ export type FieldOperationFormErrors = Partial<Record<keyof FieldOperationFormSt
 
 export type FieldOperationFormMode = 'create' | 'edit' | 'view'
 
+/**
+ * Statusurile alese din formular (T97): o lucrare nouă e planificată, iar una planificată poate fi
+ * doar anulată (și invers). Pornirea și finalizarea au butoanele lor, care scad stocul și
+ * înregistrează orele; o lucrare în lucru sau finalizată își păstrează statusul în formular.
+ */
+export function formStatusOptions(
+  mode: FieldOperationFormMode,
+  status: FieldOperation['status']
+): FieldOperation['status'][] {
+  if (mode === 'create') return ['planned']
+  if (status === 'planned' || status === 'canceled') return ['planned', 'canceled']
+  return [status]
+}
+
 export const initialFieldOperationFormState: FieldOperationFormState = {
   field_id: '',
   operation_type: '',
