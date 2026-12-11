@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FieldOperation } from '../../../api/fieldOperation.api'
 import {
   fieldOperationToFormState,
+  formStatusOptions,
   formStateToPayload,
   initialFieldOperationFormState,
   validateFieldOperation,
@@ -65,5 +66,14 @@ describe('withFieldArea', () => {
     expect(withFieldArea(noArea, fields)).toBe(noArea)
     const noField = { ...initialFieldOperationFormState }
     expect(withFieldArea(noField, fields)).toBe(noField)
+  })
+
+  // T97: pornirea și finalizarea au butoanele lor; din formular doar planificată ↔ anulată
+  it('din formular statusul e doar planificată sau anulată', () => {
+    expect(formStatusOptions('create', 'planned')).toEqual(['planned'])
+    expect(formStatusOptions('edit', 'planned')).toEqual(['planned', 'canceled'])
+    expect(formStatusOptions('edit', 'canceled')).toEqual(['planned', 'canceled'])
+    expect(formStatusOptions('edit', 'in_progress')).toEqual(['in_progress'])
+    expect(formStatusOptions('edit', 'completed')).toEqual(['completed'])
   })
 })

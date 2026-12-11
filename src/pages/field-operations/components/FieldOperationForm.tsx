@@ -27,11 +27,9 @@ import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { conflictParamsFromForm, describeConflict } from '../conflict.helpers'
 import SupportCrewsEditor from './SupportCrewsEditor'
 import PlannedWeather from './PlannedWeather'
+import { type FieldOperationStatus } from '../../../api/fieldOperation.api'
 import {
-  FIELD_OPERATION_STATUSES,
-  type FieldOperationStatus,
-} from '../../../api/fieldOperation.api'
-import {
+  formStatusOptions,
   supportCrewProblems,
   type FieldOperationFormErrors,
   type FieldOperationFormMode,
@@ -86,6 +84,8 @@ export default function FieldOperationForm({
   onChange,
 }: Props) {
   const readOnly = mode === 'view'
+  // în vizualizare apare statusul salvat; altfel doar ce se poate alege din formular (T97)
+  const statusOptions = readOnly ? [state.status] : formStatusOptions(mode, state.status)
   // Suprapunerile cu alte lucrări pe operator, mașină sau echipament: doar avertisment, salvarea
   // nu e blocată (orele planificate sunt estimări). Pornirea e cea refuzată de API.
   const conflictParamsNow = useMemo(
@@ -325,9 +325,14 @@ export default function FieldOperationForm({
             label="Status"
             value={state.status}
             onChange={(e) => patch('status', e.target.value as FieldOperationStatus)}
-            disabled={readOnly}
+            disabled={readOnly || statusOptions.length < 2}
+            helperText={
+              readOnly
+                ? undefined
+                : 'Pornirea și finalizarea se fac din butoanele lucrării, ca să se înregistreze consumul și orele.'
+            }
           >
-            {FIELD_OPERATION_STATUSES.map((s) => (
+            {statusOptions.map((s) => (
               <MenuItem key={s} value={s}>
                 {statusLabels[s]}
               </MenuItem>
