@@ -152,7 +152,7 @@ export default function FieldsPage() {
         totalFilteredArea={totalFilteredArea}
         activeFilterCount={activeFilterCount}
         onOpenMap={openMapView}
-        onCreate={openCreatePage}
+        onCreate={canWrite ? openCreatePage : undefined}
         onImport={canWrite ? () => setImportOpen(true) : undefined}
       />
 
@@ -194,8 +194,8 @@ export default function FieldsPage() {
           onOpenFilters={openFiltersDialog}
           onSortClick={handleSortClick}
           onView={openFieldPage}
-          onEdit={openEditPage}
-          onDelete={handleDelete}
+          onEdit={canWrite ? openEditPage : undefined}
+          onDelete={canWrite ? handleDelete : undefined}
         />
       )}
 

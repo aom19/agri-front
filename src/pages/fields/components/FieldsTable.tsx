@@ -35,8 +35,9 @@ type FieldsTableProps = {
   onOpenFilters: () => void
   onSortClick: (column: 'name' | 'area') => void
   onView: (field: Field) => void
-  onEdit: (field: Field) => void
-  onDelete: (id: string) => void
+  /** Editarea și ștergerea lipsesc fără dreptul de scriere pe terenuri (T103). */
+  onEdit?: (field: Field) => void
+  onDelete?: (id: string) => void
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
 }
@@ -136,16 +137,20 @@ export default function FieldsTable({
                       <VisibilityOutlined fontSize="small" />
                     </IconButton>
                   </Tooltip>
-                  <IconButton onClick={() => onEdit(field)} aria-label="Editează terenul">
-                    <EditOutlined fontSize="small" />
-                  </IconButton>
-                  <IconButton
-                    color="error"
-                    onClick={() => onDelete(field.id)}
-                    aria-label="Șterge terenul"
-                  >
-                    <DeleteOutlined fontSize="small" />
-                  </IconButton>
+                  {onEdit && (
+                    <IconButton onClick={() => onEdit(field)} aria-label="Editează terenul">
+                      <EditOutlined fontSize="small" />
+                    </IconButton>
+                  )}
+                  {onDelete && (
+                    <IconButton
+                      color="error"
+                      onClick={() => onDelete(field.id)}
+                      aria-label="Șterge terenul"
+                    >
+                      <DeleteOutlined fontSize="small" />
+                    </IconButton>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
