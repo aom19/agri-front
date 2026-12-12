@@ -25,6 +25,7 @@ import {
 import type { Field } from '../../../api/fields.api'
 import ResponsiveTable from '../../../components/ResponsiveTable'
 import FieldLink from '../../../components/FieldLink'
+import ListEmptyState from '../../../components/ListEmptyState'
 
 type FieldsTableProps = {
   fields: Field[]
@@ -40,6 +41,8 @@ type FieldsTableProps = {
   onDelete?: (id: string) => void
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
+  /** Golește căutarea și filtrele; lipsește când nu e niciuna activă (T109). */
+  onResetSearch?: () => void
 }
 
 export default function FieldsTable({
@@ -54,6 +57,7 @@ export default function FieldsTable({
   onEdit,
   onDelete,
   footer,
+  onResetSearch,
 }: FieldsTableProps) {
   return (
     <Card>
@@ -158,7 +162,7 @@ export default function FieldsTable({
               <TableRow>
                 <TableCell colSpan={4}>
                   <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                    Nu există terenuri încă.
+                    <ListEmptyState emptyText="Nu există terenuri încă." onReset={onResetSearch} />
                   </Box>
                 </TableCell>
               </TableRow>

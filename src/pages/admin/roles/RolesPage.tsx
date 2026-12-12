@@ -55,7 +55,12 @@ export default function RolesPage() {
           <CircularProgress size={28} />
         </Box>
       ) : (
-        <RolesTable roles={filteredRoles} isLoading={isPending} onView={setSelectedRole} />
+        <RolesTable
+          roles={filteredRoles}
+          isLoading={isPending}
+          onView={setSelectedRole}
+          onResetSearch={search.trim() ? () => setSearch('') : undefined}
+        />
       )}
 
       <RolePermissionsDialog role={selectedRole} onClose={() => setSelectedRole(null)} />

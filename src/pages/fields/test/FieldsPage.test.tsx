@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { fieldsApi, type Field } from '../../../api/fields.api'
 import { useHasPermission } from '../../../hooks/usePermissions'
 import { renderWithProviders, setAuth } from '../../../test/utils'
@@ -53,5 +54,45 @@ describe('FieldsPage, după drepturi', () => {
     for (const name of ['Teren nou', 'Importă', 'Editează terenul', 'Șterge terenul']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
+  })
+})
+
+// T109: „Nu există terenuri încă” apărea și când doar căutarea nu găsea nimic
+describe('FieldsPage, fără rezultate', () => {
+  const page = (items: Field[]) =>
+    ({ items, total: items.length, total_area_ha: 0 }) as Awaited<
+      ReturnType<typeof fieldsApi.getPage>
+    >
+
+  beforeEach(() => {
+    setAuth()
+    allow(['fields:read'])
+    vi.mocked(fieldsApi.getAll).mockResolvedValue([field])
+  })
+
+  it('căutarea care nu găsește nimic spune asta și se poate reseta', async () => {
+    vi.mocked(fieldsApi.getPage).mockImplementation(async (params) => page(params.q ? [] : [field]))
+    const user = userEvent.setup()
+    renderWithProviders(<FieldsPage />, { route: '/fields' })
+    await screen.findByText('Lot Nord')
+
+    await user.type(screen.getByLabelText('Caută teren'), 'zzz')
+    expect(
+      await screen.findByText('Nimic nu corespunde căutării sau filtrelor.')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Nu există terenuri încă.')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Resetează căutarea' }))
+    expect(screen.queryByText('Nu există terenuri încă.')).not.toBeInTheDocument()
+    expect(await screen.findByText('Lot Nord')).toBeInTheDocument()
+    expect(screen.getByLabelText('Caută teren')).toHaveValue('')
+  })
+
+  it('fără niciun teren, mesajul rămâne cel de listă goală', async () => {
+    vi.mocked(fieldsApi.getPage).mockResolvedValue(page([]))
+    renderWithProviders(<FieldsPage />, { route: '/fields' })
+
+    expect(await screen.findByText('Nu există terenuri încă.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Resetează căutarea' })).not.toBeInTheDocument()
   })
 })

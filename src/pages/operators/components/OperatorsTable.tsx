@@ -22,6 +22,7 @@ import {
 } from '@mui/material'
 import type { Operator } from '../../../api/operator.api'
 import ResponsiveTable from '../../../components/ResponsiveTable'
+import ListEmptyState from '../../../components/ListEmptyState'
 
 type OperatorsTableProps = {
   operators: Operator[]
@@ -38,6 +39,8 @@ type OperatorsTableProps = {
   onSetPassword: (operator: Operator) => void
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
+  /** Golește căutarea; lipsește când nu e nicio căutare activă (T109). */
+  onResetSearch?: () => void
 }
 
 function statusColor(status: string): 'success' | 'default' {
@@ -72,6 +75,7 @@ export default function OperatorsTable({
   onEnable,
   onSetPassword,
   footer,
+  onResetSearch,
 }: OperatorsTableProps) {
   return (
     <Card>
@@ -197,7 +201,7 @@ export default function OperatorsTable({
               <TableRow>
                 <TableCell colSpan={6}>
                   <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                    Nu există operatori pentru filtrul curent.
+                    <ListEmptyState emptyText="Nu există operatori încă." onReset={onResetSearch} />
                   </Box>
                 </TableCell>
               </TableRow>

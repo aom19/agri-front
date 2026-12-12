@@ -57,12 +57,18 @@ export default function FieldsPage() {
     order: sortOrder,
   }
   const pagination = usePagination(fieldFilter)
-  const { data: fieldsPage, isLoading: fieldsPageLoading } = usePagedQuery(
-    FIELDS_KEY,
-    fieldsApi.getPage,
-    { ...fieldFilter, ...pagination.params }
-  )
+  const {
+    data: fieldsPage,
+    isLoading: fieldsPageLoading,
+    isPlaceholderData,
+  } = usePagedQuery(FIELDS_KEY, fieldsApi.getPage, { ...fieldFilter, ...pagination.params })
   const filteredSortedFields = fieldsPage?.items ?? []
+  // și cât se încarcă lista nouă, ca mesajul de listă goală să nu se schimbe între timp
+  const searching =
+    Boolean(fieldFilter.q) ||
+    fieldFilter.min_area !== undefined ||
+    fieldFilter.max_area !== undefined ||
+    isPlaceholderData
   const totalFilteredArea = fieldsPage?.total_area_ha ?? 0
 
   const mapFields = useMemo(
@@ -185,6 +191,7 @@ export default function FieldsPage() {
         </Box>
       ) : (
         <FieldsTable
+          onResetSearch={searching ? clearFilters : undefined}
           fields={filteredSortedFields}
           isLoading={fieldsPageLoading}
           footer={<TablePaginationBar pagination={pagination} total={fieldsPage?.total} />}

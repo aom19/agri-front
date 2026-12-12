@@ -70,6 +70,7 @@ import StatTile from '../reports/components/StatTile'
 import DocumentDialog from './components/DocumentDialog'
 import { documentGroups } from './documentGroups'
 import SalePricesTab from './prices/SalePricesTab'
+import ListEmptyState from '../../components/ListEmptyState'
 
 const KEYS = ['tab', 'from', 'to', 'resources', 'category', 'partner', 'actor'] as const
 
@@ -146,7 +147,7 @@ export default function PurchasesSalesPage() {
 }
 
 function MovementsView() {
-  const { values, update, reset } = useUrlFilters(KEYS)
+  const { values, update } = useUrlFilters(KEYS)
   const tab: 'purchase' | 'sale' = values.tab === 'sales' ? 'sale' : 'purchase'
   const isPurchase = tab === 'purchase'
   const canWrite = useHasPermission('resources:write')
@@ -173,6 +174,7 @@ function MovementsView() {
     data: page,
     isPending,
     isError,
+    isPlaceholderData,
   } = usePagedQuery(STOCK_MOVEMENTS_KEY, stockMovementsApi.listPage, {
     ...filter,
     ...pagination.params,
@@ -183,6 +185,9 @@ function MovementsView() {
 
   const selectedIds = values.resources ? values.resources.split(',').map(Number) : []
   const selectedResources = (resources ?? []).filter((r) => selectedIds.includes(r.id))
+  // o singură schimbare a adresei: a doua, imediat după prima, ar pune filtrele la loc
+  const resetFilters = () =>
+    update({ ...Object.fromEntries(KEYS.map((key) => [key, ''])), tab: values.tab })
   const filtersActive = KEYS.some((key) => key !== 'tab' && values[key])
 
   // vânzări: costul net (ieșiri minus anulări) și marja
@@ -452,10 +457,7 @@ function MovementsView() {
               <Button
                 size="small"
                 startIcon={<RestartAltOutlined />}
-                onClick={() => {
-                  reset()
-                  if (!isPurchase) update({ tab: 'sales' })
-                }}
+                onClick={resetFilters}
                 sx={{ justifySelf: 'start', alignSelf: 'center' }}
               >
                 Resetează
@@ -649,9 +651,10 @@ function MovementsView() {
                     <TableRow>
                       <TableCell colSpan={columnCount}>
                         <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                          {isPurchase
-                            ? 'Nu există achiziții pentru filtrele alese.'
-                            : 'Nu există vânzări pentru filtrele alese.'}
+                          <ListEmptyState
+                            emptyText={isPurchase ? 'Nicio achiziție încă.' : 'Nicio vânzare încă.'}
+                            onReset={filtersActive || isPlaceholderData ? resetFilters : undefined}
+                          />
                         </Box>
                       </TableCell>
                     </TableRow>

@@ -65,7 +65,7 @@ type Props = {
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
   /** Mesajul pentru lista goală (ex. când filtrele nu potrivesc nimic). */
-  emptyText?: string
+  emptyText?: ReactNode
   /** Tab-ul de status ales: '' = toate, ACTIVE_STATUSES sau un status. */
   status: string
   onStatusChange: (status: string) => void

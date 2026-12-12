@@ -19,6 +19,7 @@ import {
   Typography,
 } from '@mui/material'
 import ResponsiveTable from '../../../../components/ResponsiveTable'
+import ListEmptyState from '../../../../components/ListEmptyState'
 
 export type Permission = {
   id: number
@@ -34,6 +35,8 @@ type PermissionTableProps = {
   onOpenFilters: () => void
   onSortClick: (column: 'name' | 'id') => void
   onOpenDetails: (permission: Permission) => void
+  /** Golește căutarea; lipsește când nu e nicio căutare activă (T109). */
+  onResetSearch?: () => void
 }
 
 export default function PermissionTable({
@@ -44,6 +47,7 @@ export default function PermissionTable({
   onOpenFilters,
   onSortClick,
   onOpenDetails,
+  onResetSearch,
 }: PermissionTableProps) {
   return (
     <Card>
@@ -113,7 +117,7 @@ export default function PermissionTable({
                 <TableRow>
                   <TableCell colSpan={3}>
                     <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                      Nu există permisiuni cu aceste criterii.
+                      <ListEmptyState emptyText="Nu există permisiuni." onReset={onResetSearch} />
                     </Box>
                   </TableCell>
                 </TableRow>

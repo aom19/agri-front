@@ -29,6 +29,7 @@ import {
   type MachineTypeValue,
 } from '../../../schemas/machine.schema'
 import ResponsiveTable from '../../../components/ResponsiveTable'
+import ListEmptyState from '../../../components/ListEmptyState'
 
 type MachinesTableProps = {
   machines: Machine[]
@@ -40,6 +41,8 @@ type MachinesTableProps = {
   onDelete: (machine: Machine) => void
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
+  /** Golește căutarea; lipsește când nu e nicio căutare activă (T109). */
+  onResetSearch?: () => void
 }
 
 function statusColor(status: string): 'success' | 'warning' | 'default' {
@@ -65,6 +68,7 @@ export default function MachinesTable({
   onEdit,
   onDelete,
   footer,
+  onResetSearch,
 }: MachinesTableProps) {
   return (
     <Card>
@@ -184,7 +188,7 @@ export default function MachinesTable({
               <TableRow>
                 <TableCell colSpan={7}>
                   <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                    Nu există mașini pentru filtrul curent.
+                    <ListEmptyState emptyText="Nu există mașini încă." onReset={onResetSearch} />
                   </Box>
                 </TableCell>
               </TableRow>
