@@ -15,13 +15,19 @@ import {
   Typography,
 } from '@mui/material'
 import { HistoryOutlined } from '@mui/icons-material'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AUDIT_KEY } from '../../../hooks/useAuditLog'
 import { auditApi } from '../../../api/audit.api'
 import { usePagedQuery } from '../../../hooks/usePagedQuery'
+import { useCrops } from '../../../hooks/useCrops'
 import { usePagination } from '../../../hooks/usePagination'
+import { useOperationPackages } from '../../../hooks/useOperationPackages'
+import { useResources } from '../../../hooks/useResources'
+import { useRoles } from '../../../hooks/useRoles'
 import TablePaginationBar from '../../../components/TablePaginationBar'
 import ResponsiveTable from '../../../components/ResponsiveTable'
+import { auditActionLabels, auditEntityOptions, auditEntityTitle } from '../../../utils/auditLabels'
+import { auditChanges, auditEntryName, type AuditLookups } from './auditChanges'
 
 function formatTime(value: string) {
   const d = new Date(value)
@@ -43,60 +49,12 @@ function actionColor(action: string): 'success' | 'info' | 'error' | 'warning' |
   return 'default'
 }
 
-const entityTypes = [
-  { label: 'Toate', value: '' },
-  { label: 'Mașini', value: 'machine' },
-  { label: 'Echipamente', value: 'implement' },
-  { label: 'Terenuri', value: 'field' },
-  { label: 'Operațiuni', value: 'field_operation' },
-  { label: 'Stocuri', value: 'stock' },
-  { label: 'Resurse', value: 'resource' },
-  { label: 'Operatori', value: 'operator' },
-  { label: 'Utilizatori', value: 'user' },
-]
-
-const entityLabels = new Map(
-  entityTypes.filter((item) => item.value).map((item) => [item.value, item.label])
-)
-
-const statusLabels: Record<string, string> = {
-  active: 'Activ',
-  inactive: 'Inactiv',
-  maintenance: 'Mentenanță',
-  planned: 'Planificat',
-  in_progress: 'În lucru',
-  completed: 'Finalizat',
-  cancelled: 'Anulat',
-}
-
-function formatStatus(value: unknown) {
-  if (typeof value !== 'string') return ''
-  return statusLabels[value] ?? value
-}
-
-function formatChanges(changes: Record<string, unknown> | null) {
-  if (!changes) return '-'
-
-  const oldStatus = formatStatus(changes.old_status)
-  const status = formatStatus(changes.status)
-  if (oldStatus && status) return `Status: ${oldStatus} -> ${status}`
-  if (status) return `Status: ${status}`
-
-  return JSON.stringify(changes, null, 2)
-}
-
 function actorLabel(actorName: string | null | undefined, actorID: number | null) {
   const name = actorName?.trim()
   if (name) return name
   // contul nu mai există; API-ul dă altfel numele sau e-mailul
   if (actorID) return `Utilizator #${actorID}`
   return 'Sistem'
-}
-
-function entityNameLabel(entityName: string | null | undefined, entityID: string) {
-  const name = entityName?.trim()
-  if (name) return name
-  return `#${entityID}`
 }
 
 export default function AuditLogPage() {
@@ -108,6 +66,20 @@ export default function AuditLogPage() {
     ...pagination.params,
   })
   const entries = entriesPage?.items
+  // jurnalul păstrează id-uri; numele și unitățile vin din listele curente
+  const { data: resources } = useResources()
+  const { data: roles } = useRoles()
+  const { data: packages } = useOperationPackages()
+  const { data: crops } = useCrops()
+  const lookups = useMemo<AuditLookups>(
+    () => ({
+      resources: new Map(resources?.map((item) => [item.id, item])),
+      roles: new Map(roles?.map((item) => [item.id, item.name])),
+      packages: new Map(packages?.map((item) => [item.id, item.name])),
+      cropUnits: new Map(crops?.map((item) => [item.name, item.yield_unit])),
+    }),
+    [resources, roles, packages, crops]
+  )
 
   return (
     <Box sx={{ p: { xs: 2, md: 4 } }}>
@@ -125,7 +97,8 @@ export default function AuditLogPage() {
           onChange={(e) => setEntityFilter(e.target.value)}
           sx={{ minWidth: 200 }}
         >
-          {entityTypes.map((t) => (
+          <MenuItem value="">Toate</MenuItem>
+          {auditEntityOptions.map((t) => (
             <MenuItem key={t.value} value={t.value}>
               {t.label}
             </MenuItem>
@@ -178,9 +151,9 @@ export default function AuditLogPage() {
                 </TableHead>
                 <TableBody>
                   {(entries ?? []).map((e) => {
-                    const changesText = formatChanges(e.changes)
+                    const changes = auditChanges(e, lookups)
                     const actor = actorLabel(e.actor_name, e.actor_id)
-                    const entityName = entityNameLabel(e.entity_name, e.entity_id)
+                    const entityName = auditEntryName(e)
 
                     return (
                       <TableRow
@@ -196,7 +169,7 @@ export default function AuditLogPage() {
                         </TableCell>
                         <TableCell>
                           <Chip
-                            label={entityLabels.get(e.entity_type) ?? e.entity_type}
+                            label={auditEntityTitle(e.entity_type)}
                             size="small"
                             variant="outlined"
                             sx={{ fontWeight: 700, bgcolor: 'background.paper' }}
@@ -207,7 +180,7 @@ export default function AuditLogPage() {
                         </TableCell>
                         <TableCell>
                           <Chip
-                            label={e.action}
+                            label={auditActionLabels[e.action] ?? e.action}
                             size="small"
                             color={actionColor(e.action)}
                             sx={{ fontWeight: 800 }}
@@ -223,28 +196,20 @@ export default function AuditLogPage() {
                           />
                         </TableCell>
                         <TableCell sx={{ minWidth: { md: 280 }, maxWidth: { md: 520 } }}>
-                          {changesText !== '-' ? (
-                            <Box
-                              component="span"
-                              sx={{
-                                bgcolor: 'rgba(13, 31, 23, 0.06)',
-                                border: '1px solid',
-                                borderColor: 'rgba(13, 31, 23, 0.1)',
-                                borderRadius: 1,
-                                color: 'text.primary',
-                                display: 'inline-block',
-                                fontFamily: 'monospace',
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
-                                lineHeight: 1.6,
-                                m: 0,
-                                maxHeight: 120,
-                                overflow: 'auto',
-                                p: 1.25,
-                                whiteSpace: 'pre-wrap',
-                              }}
-                            >
-                              {changesText}
+                          {changes.length > 0 ? (
+                            <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                              {changes.map((change) => (
+                                <Box
+                                  component="li"
+                                  key={change.label}
+                                  sx={{ fontSize: '0.82rem', overflowWrap: 'anywhere' }}
+                                >
+                                  <Box component="span" sx={{ color: 'text.secondary' }}>
+                                    {change.label}:
+                                  </Box>{' '}
+                                  {change.value}
+                                </Box>
+                              ))}
                             </Box>
                           ) : (
                             '-'

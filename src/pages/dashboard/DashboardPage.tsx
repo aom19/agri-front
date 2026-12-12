@@ -35,6 +35,7 @@ import {
 import { useHasPermission } from '../../hooks/usePermissions'
 import type { DashboardActivityItem, DashboardQuickStats } from '../../api/dashboard.api'
 import OperatorDashboard from './OperatorDashboard.tsx'
+import { auditActionLabels, auditEntityLabels, auditStatusLabels } from '../../utils/auditLabels'
 import { formatDateTime } from '../../utils/dateFormat'
 
 const kpiConfig = [
@@ -96,54 +97,6 @@ function trendVisual(value: number) {
   return { icon: TrendingFlat, color: NEUTRAL_COLOR, textColor: '#4a5e54' }
 }
 
-// Etichete în limba română pentru intrările din jurnalul de audit afișate în „Activitate recentă”.
-const entityLabels: Record<string, string> = {
-  machine: 'mașină',
-  implement: 'echipament',
-  field: 'teren',
-  field_operation: 'lucrare',
-  stock: 'stoc',
-  resource: 'resursă',
-  resource_type: 'tip de resursă',
-  operator: 'operator',
-  operation_type: 'tip de operațiune',
-  operation_template: 'șablon de operațiune',
-  assignment: 'alocare',
-  user: 'utilizator',
-  season: 'sezon',
-  crop: 'cultură',
-  field_crop: 'cultură pe teren',
-}
-
-const actionLabels: Record<string, string> = {
-  create: 'Creare',
-  update: 'Actualizare',
-  delete: 'Ștergere',
-  activate: 'Activare',
-  deactivate: 'Dezactivare',
-  enable: 'Activare cont',
-  disable: 'Dezactivare cont',
-  start: 'Pornire',
-  close: 'Închidere',
-  checklist: 'Actualizare checklist',
-  overdue: 'Depășire timp estimat',
-  status_change: 'Schimbare status',
-  complete: 'Finalizare',
-  movement: 'Mișcare de stoc',
-  harvest: 'Recoltă în stoc',
-}
-
-const statusLabels: Record<string, string> = {
-  active: 'Activ',
-  inactive: 'Inactiv',
-  maintenance: 'Mentenanță',
-  planned: 'Planificat',
-  in_progress: 'În lucru',
-  completed: 'Finalizat',
-  cancelled: 'Anulat',
-  canceled: 'Anulat',
-}
-
 const actionColors: Record<string, string> = {
   create: '#059669',
   activate: '#059669',
@@ -169,12 +122,12 @@ function activityColor(action: string) {
 }
 
 function activityText(item: DashboardActivityItem) {
-  const action = actionLabels[item.action] ?? item.action
-  const entity = entityLabels[item.entity_type] ?? item.entity_type
+  const action = auditActionLabels[item.action] ?? item.action
+  const entity = auditEntityLabels[item.entity_type]?.one ?? item.entity_type
   const name = cleanText(item.entity_name) || `#${item.entity_id}`
   const base = `${action} ${entity} „${name}”`
-  const oldStatus = item.old_status ? (statusLabels[item.old_status] ?? item.old_status) : null
-  const status = item.status ? (statusLabels[item.status] ?? item.status) : null
+  const oldStatus = item.old_status ? (auditStatusLabels[item.old_status] ?? item.old_status) : null
+  const status = item.status ? (auditStatusLabels[item.status] ?? item.status) : null
   if (oldStatus && status && oldStatus !== status) return `${base} (${oldStatus} → ${status})`
   return base
 }
