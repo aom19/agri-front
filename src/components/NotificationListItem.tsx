@@ -11,6 +11,7 @@ import {
   TaskAltOutlined,
   PersonRemoveOutlined,
   EventRepeatOutlined,
+  EventBusyOutlined,
 } from '@mui/icons-material'
 import type { UserNotification } from '../api/notifications.api'
 import { formatDateTime } from '../utils/dateFormat'
@@ -64,6 +65,15 @@ function notificationMeta(notification: UserNotification) {
       accent: '#7c3aed',
       tint: '#f5f3ff',
       ring: 'rgba(124, 58, 237, 0.18)',
+    }
+  }
+  if (type === 'operation_deleted') {
+    return {
+      label: 'Lucrare ștearsă',
+      Icon: EventBusyOutlined,
+      accent: '#dc2626',
+      tint: '#fef2f2',
+      ring: 'rgba(220, 38, 38, 0.18)',
     }
   }
   if (type === 'operation_unassigned') {

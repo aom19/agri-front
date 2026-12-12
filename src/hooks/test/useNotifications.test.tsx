@@ -111,6 +111,7 @@ describe('useNotifications', () => {
       'operation_assigned',
       'operation_unassigned',
       'operation_rescheduled',
+      'operation_deleted',
       'operation_started',
       'operation_completed',
       'work_session_auto_closed',
