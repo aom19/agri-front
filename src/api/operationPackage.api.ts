@@ -10,6 +10,9 @@ export type OperationPackageStep = {
   template_name?: string
   operation_type?: OperationTypeValue
   operation_label?: string
+  /** Cultura template-ului (T107); lipsește la lucrările potrivite oricărei culturi (ex. discuit). */
+  crop_id?: number | null
+  crop_name?: string
   /** Template-ul a fost șters după ce a intrat în pachet. */
   template_deleted?: boolean
 }

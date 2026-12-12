@@ -12,6 +12,13 @@ export const dayLabel = (offsetDays: number) => `ziua ${offsetDays + 1}`
 export const stepStarts = (start: Dayjs, pkg: Pick<OperationPackage, 'steps'>) =>
   pkg.steps.map((step) => start.add(step.offset_days, 'day'))
 
+/**
+ * Lucrările din pachet care sunt pentru altă cultură decât cea de pe teren (T107). Cele fără
+ * cultură (discuit, fertilizat) se potrivesc oriunde.
+ */
+export const stepsForOtherCrop = (pkg: Pick<OperationPackage, 'steps'>, fieldCropId: number) =>
+  pkg.steps.filter((step) => step.crop_id != null && step.crop_id !== fieldCropId)
+
 export type PackageStepForm = { key: number; templateId: string; day: string }
 
 export type PackageForm = { name: string; description: string; steps: PackageStepForm[] }
