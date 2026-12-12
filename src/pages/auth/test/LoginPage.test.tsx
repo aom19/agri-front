@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { AxiosError, type AxiosResponse } from 'axios'
 import { authApi } from '../../../api/auth.api'
+import { useAuthStore } from '../../../store/auth.store'
 import { renderWithProviders, setAuth } from '../../../test/utils'
 import LoginPage from '../LoginPage'
 
@@ -99,5 +101,41 @@ describe('LoginPage – e-mail sau telefon', () => {
         password: 'AgriTest2026!',
       })
     )
+  })
+})
+
+// T112: cine e scos din aplicație pentru că i s-a dezactivat contul vede motivul pe pagina de login.
+describe('LoginPage – cont dezactivat', () => {
+  const message = 'Contul tău a fost dezactivat. Contactează administratorul.'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setAuth(null)
+    useAuthStore.setState({ accountDisabled: false })
+  })
+
+  it('arată motivul doar după dezactivare', () => {
+    const { unmount } = renderWithProviders(<LoginPage />, { route: '/login' })
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
+    unmount()
+
+    useAuthStore.getState().logout({ accountDisabled: true })
+    renderWithProviders(<LoginPage />, { route: '/login' })
+    expect(screen.getByText(message)).toBeInTheDocument()
+  })
+
+  it('îl arată o singură dată când login-ul e refuzat din același motiv', async () => {
+    useAuthStore.getState().logout({ accountDisabled: true })
+    vi.mocked(authApi.login).mockRejectedValue(
+      new AxiosError('Request failed', '403', undefined, null, {
+        status: 403,
+        data: { error: message, code: 'account_disabled' },
+      } as AxiosResponse)
+    )
+    renderWithProviders(<LoginPage />, { route: '/login' })
+    await userEvent.click(screen.getByRole('button', { name: 'Viewer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Viewer' })).toBeEnabled())
+    expect(screen.getAllByText(message)).toHaveLength(1)
   })
 })

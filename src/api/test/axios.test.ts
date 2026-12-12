@@ -30,10 +30,10 @@ function installAdapter(scenario: (config: InternalAxiosRequestConfig, attempt: 
   return adapter
 }
 
-function httpError(status: number) {
+function httpError(status: number, data: unknown = {}) {
   return new AxiosError('Request failed', String(status), undefined, null, {
     status,
-    data: {},
+    data,
     statusText: '',
     headers: {},
     config: {} as InternalAxiosRequestConfig,
@@ -119,6 +119,20 @@ describe('client axios', () => {
     await expect(api.get('/machines')).rejects.toMatchObject({ response: { status: 401 } })
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(useNotificationStore.getState()).toMatchObject({ open: true, severity: 'warning' })
+  })
+
+  it('spune că e dezactivat contul, nu că a expirat sesiunea (T112)', async () => {
+    useAuthStore.getState().setTokens('vechi', 'refresh-vechi')
+    installAdapter(() => 401)
+    vi.spyOn(axios, 'post').mockRejectedValue(httpError(401, { code: 'account_disabled' }))
+
+    await expect(api.get('/machines')).rejects.toMatchObject({ response: { status: 401 } })
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: null, accountDisabled: true })
+    expect(useNotificationStore.getState().open).toBe(false)
+
+    // altcineva intră de pe același dispozitiv: motivul nu mai rămâne pe pagina de login
+    useAuthStore.getState().setTokens('alt-cont', 'r')
+    expect(useAuthStore.getState().accountDisabled).toBe(false)
   })
 
   it('fără semnal la refresh rămâne conectat și arată banda „Fără conexiune” (T71)', async () => {

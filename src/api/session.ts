@@ -2,7 +2,7 @@ import axios from 'axios'
 import { useAuthStore } from '../store/auth.store'
 import { useNotificationStore } from '../store/notification.store'
 import { useConnectionStore } from '../store/connection.store'
-import { isNetworkError, isSessionRejected } from './network'
+import { isAccountDisabled, isNetworkError, isSessionRejected } from './network'
 
 let inFlight: Promise<string> | null = null
 
@@ -67,10 +67,14 @@ function requestNewSession(refreshToken: string): Promise<string> {
       (error) => {
         if (isSessionRejected(error)) {
           if (useAuthStore.getState().refreshToken === refreshToken) {
-            useAuthStore.getState().logout()
-            useNotificationStore
-              .getState()
-              .show('Sesiunea a expirat. Te-ai deconectat automat.', 'warning')
+            const accountDisabled = isAccountDisabled(error)
+            useAuthStore.getState().logout({ accountDisabled })
+            // motivul dezactivării rămâne scris pe pagina de login (T112)
+            if (!accountDisabled) {
+              useNotificationStore
+                .getState()
+                .show('Sesiunea a expirat. Te-ai deconectat automat.', 'warning')
+            }
           }
         } else if (isNetworkError(error)) {
           useConnectionStore.getState().setOnline(false)
