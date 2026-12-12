@@ -79,6 +79,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import TablePaginationBar from '../../components/TablePaginationBar'
 import ResponsiveTable from '../../components/ResponsiveTable'
 import { operationTypeMenuItems } from '../../components/operationTypeMenuItems'
+import ListEmptyState from '../../components/ListEmptyState'
 
 type FormMode = 'create' | 'edit' | 'view'
 
@@ -142,11 +143,14 @@ export default function OperationTemplatesPage() {
   // căutarea și paginarea se fac în API; la o căutare nouă tabelul revine la prima pagină
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const pagination = usePagination(debouncedSearch)
-  const { data: templatesPage, isPending: templatesLoading } = usePagedQuery(
-    OPERATION_TEMPLATES_KEY,
-    operationApi.getTemplatesPage,
-    { q: debouncedSearch, ...pagination.params }
-  )
+  const {
+    data: templatesPage,
+    isPending: templatesLoading,
+    isPlaceholderData,
+  } = usePagedQuery(OPERATION_TEMPLATES_KEY, operationApi.getTemplatesPage, {
+    q: debouncedSearch,
+    ...pagination.params,
+  })
   const { data: resources } = useResources()
   const { data: crops } = useCrops()
 
@@ -158,6 +162,7 @@ export default function OperationTemplatesPage() {
   const isPending = templatesLoading
 
   const filtered = templatesPage?.items ?? []
+  const searching = Boolean(debouncedSearch) || isPlaceholderData
 
   const openCreate = () => {
     setSelected(null)
@@ -488,7 +493,10 @@ export default function OperationTemplatesPage() {
                   <TableRow>
                     <TableCell colSpan={6}>
                       <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                        Nu există template-uri de operațiuni.
+                        <ListEmptyState
+                          emptyText="Nu există template-uri de operațiuni încă."
+                          onReset={searching ? () => setSearch('') : undefined}
+                        />
                       </Box>
                     </TableCell>
                   </TableRow>

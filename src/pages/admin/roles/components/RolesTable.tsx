@@ -13,14 +13,17 @@ import {
 } from '@mui/material'
 import type { Role } from '../../../../api/roles.api'
 import ResponsiveTable from '../../../../components/ResponsiveTable'
+import ListEmptyState from '../../../../components/ListEmptyState'
 
 type RolesTableProps = {
   roles: Role[]
   isLoading: boolean
   onView: (role: Role) => void
+  /** Golește căutarea; lipsește când nu e nicio căutare activă (T109). */
+  onResetSearch?: () => void
 }
 
-export default function RolesTable({ roles, isLoading, onView }: RolesTableProps) {
+export default function RolesTable({ roles, isLoading, onView, onResetSearch }: RolesTableProps) {
   return (
     <Card>
       <CardContent>
@@ -65,7 +68,7 @@ export default function RolesTable({ roles, isLoading, onView }: RolesTableProps
               <TableRow>
                 <TableCell colSpan={4}>
                   <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                    Nu există roluri pentru filtrul curent.
+                    <ListEmptyState emptyText="Nu există roluri." onReset={onResetSearch} />
                   </Box>
                 </TableCell>
               </TableRow>

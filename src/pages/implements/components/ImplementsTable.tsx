@@ -27,6 +27,7 @@ import {
   type ImplementTypeValue,
 } from '../../../schemas/implement.schema'
 import ResponsiveTable from '../../../components/ResponsiveTable'
+import ListEmptyState from '../../../components/ListEmptyState'
 
 type ImplementsTableProps = {
   implementsData: Implement[]
@@ -39,6 +40,8 @@ type ImplementsTableProps = {
   onToggleActive: (implementData: Implement) => void
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
+  /** Golește căutarea; lipsește când nu e nicio căutare activă (T109). */
+  onResetSearch?: () => void
 }
 
 function statusColor(status: string): 'success' | 'warning' | 'default' {
@@ -64,6 +67,7 @@ export default function ImplementsTable({
   onDelete,
   onToggleActive,
   footer,
+  onResetSearch,
 }: ImplementsTableProps) {
   return (
     <Card>
@@ -196,7 +200,10 @@ export default function ImplementsTable({
               <TableRow>
                 <TableCell colSpan={7}>
                   <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                    Nu exista implementuri pentru filtrul curent.
+                    <ListEmptyState
+                      emptyText="Nu există echipamente încă."
+                      onReset={onResetSearch}
+                    />
                   </Box>
                 </TableCell>
               </TableRow>

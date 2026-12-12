@@ -28,6 +28,7 @@ import TablePaginationBar from '../../../components/TablePaginationBar'
 import ResponsiveTable from '../../../components/ResponsiveTable'
 import { auditActionLabels, auditEntityOptions, auditEntityTitle } from '../../../utils/auditLabels'
 import { auditChanges, auditEntryName, type AuditLookups } from './auditChanges'
+import ListEmptyState from '../../../components/ListEmptyState'
 
 function formatTime(value: string) {
   const d = new Date(value)
@@ -61,7 +62,11 @@ export default function AuditLogPage() {
   const [entityFilter, setEntityFilter] = useState('')
   // filtrul și paginarea se fac în API; la un filtru nou tabelul revine la prima pagină
   const pagination = usePagination(entityFilter)
-  const { data: entriesPage, isPending } = usePagedQuery(AUDIT_KEY, auditApi.getPage, {
+  const {
+    data: entriesPage,
+    isPending,
+    isPlaceholderData,
+  } = usePagedQuery(AUDIT_KEY, auditApi.getPage, {
     entity_type: entityFilter || undefined,
     ...pagination.params,
   })
@@ -222,7 +227,14 @@ export default function AuditLogPage() {
                     <TableRow>
                       <TableCell colSpan={6}>
                         <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                          Nu există înregistrări de audit.
+                          <ListEmptyState
+                            emptyText="Nu există înregistrări de audit."
+                            onReset={
+                              entityFilter || isPlaceholderData
+                                ? () => setEntityFilter('')
+                                : undefined
+                            }
+                          />
                         </Box>
                       </TableCell>
                     </TableRow>

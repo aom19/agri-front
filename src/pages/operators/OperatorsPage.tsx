@@ -81,14 +81,14 @@ export default function OperatorsPage() {
   // căutarea și paginarea se fac în API; la o căutare nouă tabelul revine la prima pagină
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const pagination = usePagination(debouncedSearch)
-  const { data: operatorsPage, isPending } = usePagedQuery(
-    OPERATOR_KEY,
-    operatorApi.getOperatorsPage,
-    {
-      q: debouncedSearch,
-      ...pagination.params,
-    }
-  )
+  const {
+    data: operatorsPage,
+    isPending,
+    isPlaceholderData,
+  } = usePagedQuery(OPERATOR_KEY, operatorApi.getOperatorsPage, {
+    q: debouncedSearch,
+    ...pagination.params,
+  })
   const createOperator = useCreateOperator()
   const updateOperator = useUpdateOperator()
   const deleteOperator = useDeleteOperator()
@@ -100,6 +100,8 @@ export default function OperatorsPage() {
   const deleting = deleteOperator.isPending
 
   const filteredOperators = operatorsPage?.items ?? []
+  // și cât se încarcă lista nouă, ca mesajul de listă goală să nu se schimbe între timp
+  const searching = Boolean(debouncedSearch) || isPlaceholderData
 
   const openCreateDialog = () => {
     setSelectedOperator(null)
@@ -269,6 +271,7 @@ export default function OperatorsPage() {
         </Box>
       ) : (
         <OperatorsTable
+          onResetSearch={searching ? () => setSearch('') : undefined}
           operators={filteredOperators}
           isLoading={isPending}
           footer={<TablePaginationBar pagination={pagination} total={operatorsPage?.total} />}

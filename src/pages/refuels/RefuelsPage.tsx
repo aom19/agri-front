@@ -43,6 +43,7 @@ import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import { formatLei, formatStockQuantity } from '../../utils/stockMovements'
 import CorrectRefuelDialog from './components/CorrectRefuelDialog'
 import RefuelDialog from './components/RefuelDialog'
+import ListEmptyState from '../../components/ListEmptyState'
 
 const FILTER_KEYS = ['machine_id', 'resource_id', 'from', 'to', 'cancelled'] as const
 
@@ -78,7 +79,10 @@ export default function RefuelsPage() {
     [values.machine_id, values.resource_id, values.from, values.to, values.cancelled]
   )
   const pagination = usePagination(filter)
-  const { data, isPending, isError } = useRefuelsPage({ ...filter, ...pagination.params })
+  const { data, isPending, isError, isPlaceholderData } = useRefuelsPage({
+    ...filter,
+    ...pagination.params,
+  })
   const cancel = useCancelRefuel()
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -243,9 +247,10 @@ export default function RefuelsPage() {
         ) : data.items.length === 0 ? (
           <Stack sx={{ alignItems: 'center', py: 6, gap: 1, color: 'text.secondary' }}>
             <LocalGasStationOutlined fontSize="large" />
-            <Typography>
-              {hasFilters ? 'Nicio alimentare pentru filtrele alese.' : 'Nicio alimentare încă.'}
-            </Typography>
+            <ListEmptyState
+              emptyText="Nicio alimentare încă."
+              onReset={hasFilters || isPlaceholderData ? reset : undefined}
+            />
           </Stack>
         ) : (
           <>

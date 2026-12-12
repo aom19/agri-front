@@ -21,6 +21,7 @@ import {
 } from '@mui/material'
 import type { User } from '../../../../api/users.api'
 import ResponsiveTable from '../../../../components/ResponsiveTable'
+import ListEmptyState from '../../../../components/ListEmptyState'
 
 type UsersTableProps = {
   users: User[]
@@ -36,6 +37,8 @@ type UsersTableProps = {
   onEnable: (user: User) => void
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
+  /** Golește căutarea; lipsește când nu e nicio căutare activă (T109). */
+  onResetSearch?: () => void
 }
 
 export default function UsersTable({
@@ -51,6 +54,7 @@ export default function UsersTable({
   onDisable,
   onEnable,
   footer,
+  onResetSearch,
 }: UsersTableProps) {
   return (
     <Card>
@@ -181,7 +185,10 @@ export default function UsersTable({
               <TableRow>
                 <TableCell colSpan={5}>
                   <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                    Nu există utilizatori pentru filtrul curent.
+                    <ListEmptyState
+                      emptyText="Nu există utilizatori încă."
+                      onReset={onResetSearch}
+                    />
                   </Box>
                 </TableCell>
               </TableRow>

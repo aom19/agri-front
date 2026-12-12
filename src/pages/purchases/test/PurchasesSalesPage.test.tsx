@@ -266,4 +266,27 @@ describe('PurchasesSalesPage', { timeout: 20000 }, () => {
     expect(screen.queryByRole('button', { name: 'Achiziție nouă' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Anulează/ })).not.toBeInTheDocument()
   })
+
+  // T109: resetarea rămâne pe tabul Vânzări, dar golește filtrele
+  it('vânzări fără rezultate: mesajul oferă resetarea, care păstrează tabul', async () => {
+    vi.mocked(stockMovementsApi.listPage).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 25,
+    })
+    renderWithProviders(<PurchasesSalesPage />, {
+      route: '/purchases-sales?tab=sales&partner=Nimeni',
+    })
+
+    expect(
+      await screen.findByText('Nimic nu corespunde căutării sau filtrelor.')
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Resetează căutarea' }))
+
+    expect(await screen.findByText('Nicio vânzare încă.')).toBeInTheDocument()
+    expect(stockMovementsApi.listPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reason: 'sale', counterparty: undefined })
+    )
+  })
 })

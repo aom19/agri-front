@@ -122,7 +122,7 @@ describe('ResourceDetailPage', { timeout: 20000 }, () => {
         expect.objectContaining({ resource_id: 4, resource_ids: undefined, page: 1 })
       )
     )
-    expect(await screen.findByText('Nu există mișcări pentru filtrele alese.')).toBeInTheDocument()
+    expect(await screen.findByText('Nu există mișcări de stoc încă.')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Resurse' })).not.toBeInTheDocument()
   })
 

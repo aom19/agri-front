@@ -57,6 +57,7 @@ import ModalConfirmAction from '../ModalConfirmAction'
 import ResponsiveTable from '../ResponsiveTable'
 import TablePaginationBar from '../TablePaginationBar'
 import PeriodFilter from './PeriodFilter'
+import ListEmptyState from '../ListEmptyState'
 
 /** Cheile filtrelor jurnalului în URL. */
 const JOURNAL_FILTER_KEYS = [
@@ -141,6 +142,7 @@ export default function StockJournal({ resourceId }: StockJournalProps) {
     data: page,
     isPending,
     isError,
+    isPlaceholderData,
   } = usePagedQuery(STOCK_MOVEMENTS_KEY, stockMovementsApi.listPage, {
     ...filter,
     ...pagination.params,
@@ -426,7 +428,10 @@ export default function StockJournal({ resourceId }: StockJournalProps) {
                     <TableRow>
                       <TableCell colSpan={10}>
                         <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                          Nu există mișcări pentru filtrele alese.
+                          <ListEmptyState
+                            emptyText="Nu există mișcări de stoc încă."
+                            onReset={hasFilters || isPlaceholderData ? reset : undefined}
+                          />
                         </Box>
                       </TableCell>
                     </TableRow>

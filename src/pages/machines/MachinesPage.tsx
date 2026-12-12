@@ -92,7 +92,11 @@ export default function MachinesPage() {
   // căutarea și paginarea se fac în API; la o căutare nouă tabelul revine la prima pagină
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const pagination = usePagination(debouncedSearch)
-  const { data: machinesPage, isPending } = usePagedQuery(MACHINE_KEY, machineApi.getMachinesPage, {
+  const {
+    data: machinesPage,
+    isPending,
+    isPlaceholderData,
+  } = usePagedQuery(MACHINE_KEY, machineApi.getMachinesPage, {
     q: debouncedSearch,
     ...pagination.params,
   })
@@ -104,6 +108,8 @@ export default function MachinesPage() {
   const deleting = deleteMachine.isPending
 
   const filteredMachines = machinesPage?.items ?? []
+  // și cât se încarcă lista nouă, ca mesajul de listă goală să nu se schimbe între timp
+  const searching = Boolean(debouncedSearch) || isPlaceholderData
 
   const openCreateDialog = () => {
     setSelectedMachine(null)
@@ -244,6 +250,7 @@ export default function MachinesPage() {
         </Box>
       ) : (
         <MachinesTable
+          onResetSearch={searching ? () => setSearch('') : undefined}
           machines={filteredMachines}
           isLoading={isPending}
           footer={<TablePaginationBar pagination={pagination} total={machinesPage?.total} />}
