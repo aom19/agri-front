@@ -14,3 +14,8 @@ export function isSessionRejected(error: unknown): boolean {
   const status = error.response?.status
   return status === 401 || status === 400
 }
+
+/** Serverul a refuzat sesiunea pentru că administratorul a dezactivat contul (T112). */
+export function isAccountDisabled(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.data?.code === 'account_disabled'
+}
