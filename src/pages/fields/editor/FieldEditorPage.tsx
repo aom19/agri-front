@@ -151,8 +151,6 @@ export default function FieldEditorPage() {
             show('Terenul a fost actualizat.', 'success')
             navigate(returnTo)
           },
-          onError: (error) =>
-            show(getApiErrorMessage(error, 'Nu am putut actualiza terenul.'), 'error'),
         }
       )
       return
@@ -162,7 +160,6 @@ export default function FieldEditorPage() {
         show('Terenul a fost creat.', 'success')
         navigate(created?.id ? `/fields/${created.id}` : returnTo)
       },
-      onError: (error) => show(getApiErrorMessage(error, 'Nu am putut crea terenul.'), 'error'),
     })
   }
 
@@ -183,6 +180,10 @@ export default function FieldEditorPage() {
       </Box>
     )
   }
+
+  // motivul refuzului rămâne în formular până la următoarea salvare: poate numi mai multe lucrări
+  // (T116), prea mult pentru un mesaj care dispare singur
+  const saveError = isEdit ? updateField.error : createField.error
 
   const title = isEdit ? `Editează: ${field?.name}` : 'Teren nou'
 
@@ -216,6 +217,14 @@ export default function FieldEditorPage() {
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: 'stretch' }}>
         <Paper variant="outlined" sx={{ p: 2, width: { md: 320 }, flexShrink: 0 }}>
           <Stack spacing={2}>
+            {saveError && (
+              <Alert severity="error">
+                {getApiErrorMessage(
+                  saveError,
+                  isEdit ? 'Nu am putut actualiza terenul.' : 'Nu am putut crea terenul.'
+                )}
+              </Alert>
+            )}
             <TextField
               label="Nume teren"
               value={draft.name}
