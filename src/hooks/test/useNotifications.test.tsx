@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { notificationsApi, type UserNotification } from '../../api/notifications.api'
 import {
@@ -17,6 +17,7 @@ import {
   useNotificationCount,
   useNotifications,
 } from '../useNotifications'
+import { useAuthStore } from '../../store/auth.store'
 import { useNotificationSocket } from '../useNotificationSocket'
 import { FIELD_OPERATIONS_KEY } from '../useFieldOperations'
 import {
@@ -29,8 +30,9 @@ vi.mock('../../api/notifications.api')
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = []
+  onopen: (() => void) | null = null
   onmessage: ((event: unknown) => void) | null = null
-  onclose: (() => void) | null = null
+  onclose: ((event: { code: number }) => void) | null = null
   close = vi.fn()
   url: string
   constructor(url: string) {
@@ -79,7 +81,6 @@ describe('useNotifications', () => {
     const socket = FakeWebSocket.instances[0]
     expect(socket.url).toContain('/ws/notifications?token=token')
     act(() => socket.onmessage?.({}))
-    act(() => socket.onclose?.())
     unmount()
     expect(socket.close).toHaveBeenCalled()
   })
@@ -123,6 +124,117 @@ describe('useNotifications', () => {
     invalidate.mockClear()
     act(() => socket.onmessage?.({ data: 'nu e json' }))
     expect(invalidatedKeys(invalidate)).toEqual([NOTIFICATIONS_KEY])
+  })
+
+  // T119: conexiunea se reface singură, iar pagina află ce s-a schimbat între timp
+  describe('reconectarea', () => {
+    const sockets = FakeWebSocket
+    const last = () => sockets.instances[sockets.instances.length - 1]
+    const drop = (code = 1006) => act(() => last().onclose?.({ code }))
+    const open = () => act(() => last().onopen?.())
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+    const gapKeys = [
+      NOTIFICATIONS_KEY,
+      FIELD_OPERATIONS_KEY,
+      DASHBOARD_CARDS_KEY,
+      DASHBOARD_QUICK_STATS_KEY,
+      DASHBOARD_ACTIVITY_KEY,
+    ]
+
+    function setup() {
+      const queryClient = createTestQueryClient()
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+      const { unmount } = renderHook(() => useNotificationSocket(), {
+        wrapper: createWrapper({ queryClient }),
+      })
+      open()
+      return { invalidate, unmount }
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+
+    it('încearcă din nou, cu pauze până la 30 s, apoi reîncarcă lucrările', () => {
+      const { invalidate } = setup()
+      expect(invalidate).not.toHaveBeenCalled()
+
+      for (const [attempt, delay] of [1, 2, 4, 8, 16, 30, 30].entries()) {
+        drop()
+        wait(delay * 1000 - 1)
+        expect(sockets.instances).toHaveLength(attempt + 1)
+        wait(1)
+        expect(sockets.instances).toHaveLength(attempt + 2)
+      }
+      expect(invalidate).not.toHaveBeenCalled()
+      open()
+      expect(invalidatedKeys(invalidate)).toEqual(gapKeys)
+
+      // după o conexiune reușită, pauza pornește iar de la o secundă
+      drop()
+      wait(1000)
+      expect(sockets.instances).toHaveLength(9)
+    })
+
+    it('se reconectează imediat ce revine semnalul sau utilizatorul la pagină', () => {
+      const { invalidate } = setup()
+      // conexiunea pare deschisă, dar a murit odată cu semnalul
+      const stale = last()
+      act(() => window.dispatchEvent(new Event('online')))
+      expect(sockets.instances).toHaveLength(2)
+      expect(stale.close).toHaveBeenCalled()
+      open()
+      expect(invalidatedKeys(invalidate)).toEqual(gapKeys)
+
+      // cu conexiunea deschisă, întoarcerea la pagină nu schimbă nimic
+      act(() => document.dispatchEvent(new Event('visibilitychange')))
+      expect(sockets.instances).toHaveLength(2)
+      drop()
+      act(() => document.dispatchEvent(new Event('visibilitychange')))
+      expect(sockets.instances).toHaveLength(3)
+      // încercarea programată a fost înlocuită, nu dublată
+      wait(60_000)
+      expect(sockets.instances).toHaveLength(3)
+    })
+
+    it('cu tokenul reînnoit se conectează din nou și recuperează ce a pierdut', () => {
+      const { invalidate } = setup()
+      drop()
+      act(() => useAuthStore.setState({ accessToken: 'nou' }))
+      expect(last().url).toContain('token=nou')
+      wait(60_000)
+      expect(sockets.instances).toHaveLength(2)
+      open()
+      expect(invalidatedKeys(invalidate)).toEqual(gapKeys)
+
+      // reînnoirea obișnuită, fără pană, nu reîncarcă nimic
+      invalidate.mockClear()
+      act(() => useAuthStore.setState({ accessToken: 'nou2' }))
+      open()
+      expect(invalidate).not.toHaveBeenCalled()
+    })
+
+    it('nu mai încearcă după închiderea sesiunii pe server sau după ieșirea din cont', () => {
+      const { unmount } = setup()
+      drop(1008)
+      act(() => window.dispatchEvent(new Event('online')))
+      act(() => document.dispatchEvent(new Event('visibilitychange')))
+      wait(120_000)
+      expect(sockets.instances).toHaveLength(1)
+
+      act(() => useAuthStore.setState({ accessToken: 'alta-sesiune' }))
+      expect(sockets.instances).toHaveLength(2)
+      drop()
+      act(() => useAuthStore.getState().logout())
+      wait(120_000)
+      unmount()
+      act(() => window.dispatchEvent(new Event('online')))
+      expect(sockets.instances).toHaveLength(2)
+    })
   })
 
   it('useNotificationSocket nu se conectează fără token', () => {

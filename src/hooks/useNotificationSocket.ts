@@ -34,7 +34,11 @@ export function refreshAfterNotification(queryClient: QueryClient, raw: unknown)
   } catch {
     return
   }
-  if (!isOperationNotification(type)) return
+  if (isOperationNotification(type)) refreshOperations(queryClient)
+}
+
+/** Reîncarcă lucrările și tabloul de bord. */
+function refreshOperations(queryClient: QueryClient) {
   for (const queryKey of [
     FIELD_OPERATIONS_KEY,
     DASHBOARD_CARDS_KEY,
@@ -45,29 +49,86 @@ export function refreshAfterNotification(queryClient: QueryClient, raw: unknown)
   }
 }
 
+/** Serverul a închis sesiunea contului (T115): tokenul e revocat, deci nu se mai încearcă cu el. */
+const SESSION_REVOKED = 1008
+const FIRST_RETRY_MS = 1_000
+const MAX_RETRY_MS = 30_000
+
+/**
+ * Ține deschisă conexiunea de notificări live. Când pică (semnal slab, server repornit), o reface
+ * cu pauze tot mai lungi sau imediat ce revine semnalul ori utilizatorul se întoarce la pagină, apoi
+ * reîncarcă ce s-a putut schimba între timp (T119). Cu un token expirat conexiunea e refuzată, iar
+ * verificarea notificărilor de la 30 de secunde reînnoiește sesiunea și aduce aici tokenul nou.
+ */
 export function useNotificationSocket() {
   const accessToken = useAuthStore((s) => s.accessToken)
   const queryClient = useQueryClient()
-  const wsRef = useRef<WebSocket | null>(null)
+  // rămâne și când se schimbă tokenul: și atunci s-au putut pierde notificări
+  const missedRef = useRef(false)
 
   useEffect(() => {
-    if (!accessToken) return
-
-    const url = `${WS_BASE}/ws/notifications?token=${accessToken}`
-    const ws = new WebSocket(url)
-    wsRef.current = ws
-
-    ws.onmessage = (event: MessageEvent) => {
-      refreshAfterNotification(queryClient, event.data)
+    if (!accessToken) {
+      missedRef.current = false
+      return
     }
 
-    ws.onclose = () => {
-      wsRef.current = null
-    }
+    let ws: WebSocket | null = null
+    let retryTimer: number | undefined
+    let retryDelay = FIRST_RETRY_MS
+    let revoked = false
 
-    return () => {
+    const disconnect = () => {
+      window.clearTimeout(retryTimer)
+      if (!ws) return
+      ws.onopen = ws.onmessage = ws.onclose = null
       ws.close()
-      wsRef.current = null
+      ws = null
+    }
+
+    const connect = () => {
+      disconnect()
+      ws = new WebSocket(`${WS_BASE}/ws/notifications?token=${accessToken}`)
+      ws.onopen = () => {
+        retryDelay = FIRST_RETRY_MS
+        if (!missedRef.current) return
+        missedRef.current = false
+        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY })
+        refreshOperations(queryClient)
+      }
+      ws.onmessage = (event: MessageEvent) => {
+        refreshAfterNotification(queryClient, event.data)
+      }
+      ws.onclose = (event: CloseEvent) => {
+        ws = null
+        missedRef.current = true
+        if (event.code === SESSION_REVOKED) {
+          revoked = true
+          return
+        }
+        retryTimer = window.setTimeout(connect, retryDelay)
+        retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS)
+      }
+    }
+
+    // după o pană de semnal conexiunea veche poate părea deschisă, deși nu mai primește nimic
+    const onOnline = () => {
+      if (revoked) return
+      missedRef.current = true
+      retryDelay = FIRST_RETRY_MS
+      connect()
+    }
+    // pe telefon, cu ecranul stins, pauzele dintre încercări se lungesc mult
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && !ws && !revoked) connect()
+    }
+
+    connect()
+    window.addEventListener('online', onOnline)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      document.removeEventListener('visibilitychange', onVisible)
+      disconnect()
     }
   }, [accessToken, queryClient])
 }
