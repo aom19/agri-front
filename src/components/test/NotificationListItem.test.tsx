@@ -33,6 +33,7 @@ describe('NotificationListItem', () => {
     ['operation_completed', 'Oricare', '', 'Lucrare finalizată'],
     ['operation_assigned', 'Lucrare nouă alocată', 'Semănat - Lot 1, cu stoc', 'Lucrare nouă'],
     ['operation_unassigned', 'Lucrare realocată', '', 'Realocare'],
+    ['operation_deleted', 'Ștergere', 'Semănat, cu stoc', 'Lucrare ștearsă'],
     ['resource_issue', 'Echipament activat', '', 'Activare echipament'],
     ['resource_issue', 'Echipament dezactivat', '', 'Status echipament'],
     ['resource_issue', 'Echipament', 'este indisponibil', 'Status echipament'],
