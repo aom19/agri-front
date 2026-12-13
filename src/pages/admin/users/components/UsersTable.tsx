@@ -62,7 +62,7 @@ export default function UsersTable({
   return (
     <Card>
       <CardContent>
-        <ResponsiveTable>
+        <ResponsiveTable cardsBelow="lg">
           <TableHead>
             <TableRow>
               <TableCell>
@@ -115,7 +115,7 @@ export default function UsersTable({
                     variant={user.disabled ? 'filled' : 'outlined'}
                   />
                 </TableCell>
-                <TableCell align="right">
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                   <Tooltip title="Vezi detalii">
                     <IconButton size="small" onClick={() => onView(user)} aria-label="Vezi detalii">
                       <VisibilityOutlined fontSize="small" />

@@ -62,7 +62,7 @@ export default function FieldsTable({
   return (
     <Card>
       <CardContent sx={{ p: 0 }}>
-        <ResponsiveTable>
+        <ResponsiveTable cardsBelow="lg">
           <TableHead>
             <TableRow>
               <TableCell>

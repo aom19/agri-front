@@ -39,6 +39,7 @@ import { useCancelRefuel, useRefuelsPage } from '../../hooks/useRefuels'
 import { useResources } from '../../hooks/useResources'
 import { useUrlFilters } from '../../hooks/useUrlFilters'
 import { formatDateTime } from '../../utils/dateFormat'
+import { fitFontSize } from '../../utils/fitFontSize'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import { formatLei, formatStockQuantity } from '../../utils/stockMovements'
 import CorrectRefuelDialog from './components/CorrectRefuelDialog'
@@ -50,11 +51,11 @@ const FILTER_KEYS = ['machine_id', 'resource_id', 'from', 'to', 'cancelled'] as 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
     <Card sx={{ height: '100%' }}>
-      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, containerType: 'inline-size' }}>
         <Typography variant="caption" color="text.secondary">
           {label}
         </Typography>
-        <Typography variant="h6" sx={{ fontWeight: 700 }}>
+        <Typography variant="h6" sx={{ fontWeight: 700, fontSize: fitFontSize(value, 1.25) }}>
           {value}
         </Typography>
       </CardContent>
@@ -136,22 +137,22 @@ export default function RefuelsPage() {
       </Stack>
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatCard label="Alimentări" value={summary ? String(summary.count) : '–'} />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatCard
             label="Litri"
             value={summary ? `${formatStockQuantity(summary.liters)} L` : '–'}
           />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatCard
             label="Cost la prețul mediu"
             value={summary ? formatLei(summary.total_cost) : '–'}
           />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatCard label="Utilaje" value={summary ? String(summary.machines) : '–'} />
         </Grid>
       </Grid>
@@ -160,8 +161,9 @@ export default function RefuelsPage() {
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Stack
             direction={{ xs: 'column', md: 'row' }}
+            useFlexGap
             spacing={1.5}
-            sx={{ alignItems: { md: 'center' } }}
+            sx={{ alignItems: { md: 'center' }, flexWrap: { md: 'wrap' } }}
           >
             <TextField
               select
@@ -202,6 +204,7 @@ export default function RefuelsPage() {
               value={values.from}
               onChange={(event) => update({ from: event.target.value })}
               slotProps={{ inputLabel: { shrink: true } }}
+              sx={{ minWidth: 150 }}
             />
             <TextField
               size="small"
@@ -210,6 +213,7 @@ export default function RefuelsPage() {
               value={values.to}
               onChange={(event) => update({ to: event.target.value })}
               slotProps={{ inputLabel: { shrink: true } }}
+              sx={{ minWidth: 150 }}
             />
             <FormControlLabel
               control={

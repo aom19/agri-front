@@ -168,14 +168,14 @@ export default function ResourcesPage() {
       </Stack>
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatTile
             label="Valoarea stocului"
             value={summary ? formatLei(summary.total_value) : '…'}
             hint="la prețul mediu"
           />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <Box
             role="button"
             tabIndex={0}
@@ -199,14 +199,14 @@ export default function ResourcesPage() {
             />
           </Box>
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatTile
             label="La lucrări în curs"
             value={summary ? formatLei(summary.in_progress_value) : '…'}
             hint="materiale date, nereturnate"
           />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatTile
             label="Achiziții luna aceasta"
             value={summary ? formatLei(summary.month_purchases) : '…'}

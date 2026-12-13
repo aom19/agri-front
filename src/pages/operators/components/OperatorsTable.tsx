@@ -80,7 +80,7 @@ export default function OperatorsTable({
   return (
     <Card>
       <CardContent>
-        <ResponsiveTable>
+        <ResponsiveTable cardsBelow="lg">
           <TableHead>
             <TableRow>
               <TableCell>
