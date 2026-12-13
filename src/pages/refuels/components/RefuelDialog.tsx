@@ -20,6 +20,7 @@ import { useMachines } from '../../../hooks/useMachines'
 import { useResources } from '../../../hooks/useResources'
 import { useCreateRefuel } from '../../../hooks/useRefuels'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
+import { meterWarning } from '../meterWarning'
 import { formatLei, formatMoney, formatStockQuantity } from '../../../utils/stockMovements'
 
 /** Momentul de acum pentru `datetime-local` (YYYY-MM-DDTHH:mm, ora locală). */
@@ -79,6 +80,7 @@ export default function RefuelDialog({ open, onClose, initialMachineId }: Props)
   const resource =
     fuels.find((fuel) => fuel.id === chosenResourceId) ?? defaultFuelFor(machine, fuels)
   const litersValue = parseNumber(liters)
+  const hoursWarning = meterWarning(parseNumber(hourMeter), machine?.operating_hours)
   const notEnough = resource != null && litersValue != null && litersValue > resource.quantity
 
   const reset = (keepContext: boolean) => {
@@ -226,11 +228,17 @@ export default function RefuelDialog({ open, onClose, initialMachineId }: Props)
               label="Ore pe bord (opțional)"
               value={hourMeter}
               onChange={(event) => setHourMeter(event.target.value)}
-              slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+              slotProps={{
+                htmlInput: { inputMode: 'decimal' },
+                formHelperText: {
+                  sx: hoursWarning ? { color: 'warning.main', fontWeight: 700 } : undefined,
+                },
+              }}
               helperText={
-                machine?.operating_hours != null
+                hoursWarning ??
+                (machine?.operating_hours != null
                   ? `Contor estimat: ${Math.round(machine.operating_hours)} h`
-                  : 'Dau orele exacte ale utilajului'
+                  : 'Dau orele exacte ale utilajului')
               }
               sx={{ flex: 1 }}
             />
