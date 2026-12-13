@@ -28,6 +28,8 @@ export type Resource = {
   last_purchase_price?: number | null
   /** Cantitatea dată la lucrări aflate în curs. */
   in_progress_quantity: number
+  /** După prima mișcare de stoc, unitatea și categoria nu se mai schimbă. */
+  has_movements: boolean
   created_at: string
   updated_at: string
 }
