@@ -32,6 +32,8 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/ro'
 import { useProfile, useUpdateProfile, useUploadPhoto } from '../../hooks/useProfile'
+import { useNotificationStore } from '../../store/notification.store'
+import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 
 const schema = z.object({
   first_name: z.string().min(1, 'Prenumele este obligatoriu'),
@@ -62,6 +64,7 @@ export function ProfilePage() {
   const { data: profile, isLoading } = useProfile()
   const updateProfile = useUpdateProfile()
   const uploadPhoto = useUploadPhoto()
+  const show = useNotificationStore((s) => s.show)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
@@ -97,6 +100,7 @@ export function ProfilePage() {
           })
           setEditing(false)
         },
+        onError: (error) => show(getApiErrorMessage(error, 'Nu am putut salva profilul.'), 'error'),
       }
     )
   })
@@ -109,8 +113,20 @@ export function ProfilePage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setPhotoPreview(URL.createObjectURL(file))
-    uploadPhoto.mutate(file, { onSuccess: () => setPhotoPreview(null) })
+    // altfel aceeași poză, aleasă din nou după o eroare, nu mai declanșează nimic
+    e.target.value = ''
+    const preview = URL.createObjectURL(file)
+    setPhotoPreview(preview)
+    uploadPhoto.mutate(file, {
+      onSuccess: () => show('Poza de profil a fost schimbată.', 'success'),
+      onError: (error) =>
+        show(getApiErrorMessage(error, 'Nu am putut schimba poza de profil.'), 'error'),
+      // la eroare revine poza veche (T141)
+      onSettled: () => {
+        setPhotoPreview(null)
+        URL.revokeObjectURL(preview)
+      },
+    })
   }
 
   const avatarSrc = photoPreview ?? (profile?.profile_photo || undefined)
@@ -177,7 +193,11 @@ export function ProfilePage() {
                     ) : (
                       <Avatar
                         src={avatarSrc}
-                        alt={profile?.first_name ? `${profile.first_name} ${profile.last_name}` : (profile?.email ?? 'Avatar utilizator')}
+                        alt={
+                          profile?.first_name
+                            ? `${profile.first_name} ${profile.last_name}`
+                            : (profile?.email ?? 'Avatar utilizator')
+                        }
                         sx={{
                           width: 120,
                           height: 120,
