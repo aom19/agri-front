@@ -30,6 +30,7 @@ const diesel = {
   stock_value: 35,
   last_purchase_price: 7.4,
   in_progress_quantity: 2,
+  has_movements: true,
 } as Resource
 
 const harvest = {
@@ -44,6 +45,7 @@ const harvest = {
   stock_value: 0,
   last_purchase_price: null,
   in_progress_quantity: 0,
+  has_movements: false,
 } as Resource
 
 function permissions(...names: string[]): Permission[] {
@@ -273,6 +275,49 @@ describe('ResourcesPage – Stocuri', { timeout: 20000 }, () => {
         notes: null,
       })
     )
+  })
+
+  it('unitatea și categoria sunt blocate după prima mișcare și rămân libere fără mișcări (T137)', async () => {
+    vi.mocked(resourceApi.getResourcesPage).mockResolvedValue({
+      items: [{ ...diesel, name: 'Porumb hibrid', category: 'seed', unit: 'sac' }, harvest],
+      total: 2,
+      page: 1,
+      page_size: 25,
+    })
+    renderPage()
+    const openEdit = async (name: string) => {
+      const row = (await screen.findByText(name)).closest('tr')!
+      await userEvent.click(within(row).getByRole('button', { name: `Mai multe pentru ${name}` }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Editează' }))
+      return screen.findByRole('dialog')
+    }
+
+    let edit = await openEdit('Porumb hibrid')
+    expect(within(edit).getByRole('combobox', { name: /Unitate/ })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    expect(within(edit).getByRole('combobox', { name: /Categorie/ })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    expect(within(edit).getByText(/nu se mai pot schimba/)).toBeInTheDocument()
+    // unitatea veche, din afara listei, se păstrează la salvare
+    await userEvent.click(within(edit).getByRole('button', { name: 'Salvează' }))
+    await waitFor(() =>
+      expect(resourceApi.updateResource).toHaveBeenCalledWith(
+        '4',
+        expect.objectContaining({ unit: 'sac', category: 'seed' })
+      )
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    edit = await openEdit('Recoltă grâu')
+    expect(within(edit).getByRole('combobox', { name: /Unitate/ })).not.toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    expect(within(edit).queryByText(/nu se mai pot schimba/)).not.toBeInTheDocument()
   })
 
   // T50: resursa se creează fără preț și fără cantitate; după salvare se deschide prima achiziție.

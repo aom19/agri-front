@@ -78,10 +78,13 @@ export const resourceFormSchema = z.object({
   notes: z.string().trim(),
 })
 
+/** Resursa cu mișcări își păstrează unitatea, chiar dacă e una veche, din afara listei (T137). */
+export const resourceWithMovementsSchema = resourceFormSchema.extend({ unit: z.string() })
+
 export type ResourceFormValues = z.infer<typeof resourceFormSchema>
 /** Starea formularului: categoria și unitatea pot fi încă nealese. */
 export type ResourceFormState = Omit<ResourceFormValues, 'category' | 'unit'> & {
   category: ResourceCategoryValue | ''
-  unit: ResourceUnitValue | ''
+  unit: string
 }
 export type ResourceFormErrors = Partial<Record<keyof ResourceFormValues, string>>
