@@ -29,7 +29,7 @@ export const loginSchema = z.object({
 
 export const registerSchema = z
   .object({
-    email: z.string().email('Adresa de email invalidă'),
+    email: z.string().trim().email('Adresa de email invalidă'),
     password: strongPasswordSchema,
     confirmPassword: z.string(),
   })
@@ -39,7 +39,7 @@ export const registerSchema = z
   })
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().email('Adresa de email invalidă'),
+  email: z.string().trim().email('Adresa de email invalidă'),
 })
 
 export const resetPasswordSchema = z
