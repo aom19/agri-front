@@ -126,21 +126,18 @@ export default function FieldCropsPage() {
     })
   }
 
-  // Înregistrarea mută în stoc doar diferența față de ce e deja înregistrat: fără producție sau
-  // cu recolta deja în stoc la cantitatea curentă nu mai e nimic de înregistrat.
-  const harvestAlreadyRecorded = (item: FieldCrop) =>
-    item.harvest_recorded_quantity != null &&
-    item.harvest_recorded_quantity === item.production_total
+  // Înregistrarea mută în stoc doar diferența față de ce e deja înregistrat: cu recolta deja în
+  // stoc la cantitatea curentă nu mai e nimic de mutat. O producție corectată la 0 scoate tot.
   const canRecordHarvest = (item: FieldCrop) =>
-    !!item.production_total && item.production_total > 0 && !harvestAlreadyRecorded(item)
+    (item.production_total ?? 0) !== (item.harvest_recorded_quantity ?? 0)
   const harvestTooltip = (item: FieldCrop) => {
-    if (!item.production_total || item.production_total <= 0) {
-      return 'Introdu mai întâi producția obținută'
+    if (!canRecordHarvest(item)) {
+      return item.production_total
+        ? 'Recolta este deja înregistrată în stoc la această cantitate'
+        : 'Introdu mai întâi producția obținută'
     }
-    if (harvestAlreadyRecorded(item)) {
-      return 'Recolta este deja înregistrată în stoc la această cantitate'
-    }
-    return item.harvest_recorded_quantity != null
+    if (!item.production_total) return 'Scoate din stoc recolta înregistrată (producția e 0)'
+    return item.harvest_recorded_quantity
       ? 'Înregistrează în stoc diferența față de cantitatea deja înregistrată'
       : 'Înregistrează recolta în stoc'
   }
@@ -157,7 +154,7 @@ export default function FieldCropsPage() {
           signDisplay: 'exceptZero',
         }).format(result.movement.quantity_delta)
         show(
-          `Recolta a fost înregistrată în stoc (${delta} ${item.yield_unit}). Stoc curent: ${formatNumber(result.movement.resulting_quantity, 3)} ${item.yield_unit}.`,
+          `${result.movement.quantity_delta < 0 ? 'Stocul de recoltă a fost corectat' : 'Recolta a fost înregistrată în stoc'} (${delta} ${item.yield_unit}). Stoc curent: ${formatNumber(result.movement.resulting_quantity, 3)} ${item.yield_unit}.`,
           'success'
         )
       },
@@ -312,15 +309,10 @@ export default function FieldCropsPage() {
                         : `${formatNumber(item.expected_yield_per_ha, 2)} ${item.yield_unit}/ha`}
                     </TableCell>
                     <TableCell>
-                      {item.harvest_recorded_quantity != null ? (
+                      {item.harvest_recorded_quantity ? (
                         <Chip
                           size="small"
-                          color={
-                            item.production_total != null &&
-                            item.production_total !== item.harvest_recorded_quantity
-                              ? 'warning'
-                              : 'success'
-                          }
+                          color={canRecordHarvest(item) ? 'warning' : 'success'}
                           label={`${formatNumber(item.harvest_recorded_quantity, 2)} ${item.yield_unit} în stoc`}
                         />
                       ) : (

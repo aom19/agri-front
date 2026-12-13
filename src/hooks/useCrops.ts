@@ -135,10 +135,16 @@ export function useDeleteFieldCrop() {
 
 export function useCloseFieldCrop() {
   const invalidate = useInvalidateCrops()
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: FieldCropClosePayload }) =>
       cropsApi.closeFieldCrop(id, payload),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate()
+      // o cultură compromisă își scoate recolta din stoc
+      queryClient.invalidateQueries({ queryKey: ['stock-movements'] })
+      queryClient.invalidateQueries({ queryKey: ['resources'] })
+    },
   })
 }
 

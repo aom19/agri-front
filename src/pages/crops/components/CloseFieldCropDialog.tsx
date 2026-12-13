@@ -17,7 +17,7 @@ import type { FieldCrop, FieldCropClosePayload } from '../../../api/crops.api'
 import { useCloseFieldCrop } from '../../../hooks/useCrops'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
-import { toOptionalNumber } from './cropFormat'
+import { formatNumber, toOptionalNumber } from './cropFormat'
 
 type CloseFieldCropDialogProps = {
   item: FieldCrop | null
@@ -44,6 +44,8 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
   const [notes, setNotes] = useState(item.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   const compromised = status === 'compromised'
+  const recorded = item.harvest_recorded_quantity ?? 0
+  const recordedText = `${formatNumber(recorded, 3)} ${item.yield_unit}`
 
   const submit = () => {
     if (!closedAt) {
@@ -74,7 +76,7 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
         onSuccess: () => {
           show(
             compromised
-              ? 'Cultura a fost închisă ca compromisă.'
+              ? `Cultura a fost închisă ca fiind compromisă.${recorded > 0 ? ` ${recordedText} au ieșit din stoc.` : ''}`
               : 'Cultura a fost închisă. Lucrările noi de pe teren nu mai merg la ea.',
             'success'
           )
@@ -140,6 +142,11 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
             Lucrările deja salvate rămân neschimbate. Producția se poate înregistra în stoc și după
             închidere.
           </Typography>
+          {compromised && recorded > 0 && (
+            <Alert severity="warning">
+              Recolta înregistrată ({recordedText}) va fi scoasă din stoc.
+            </Alert>
+          )}
           {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       </DialogContent>
