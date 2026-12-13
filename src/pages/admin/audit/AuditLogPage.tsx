@@ -20,6 +20,7 @@ import { AUDIT_KEY } from '../../../hooks/useAuditLog'
 import { auditApi } from '../../../api/audit.api'
 import { usePagedQuery } from '../../../hooks/usePagedQuery'
 import { useCrops } from '../../../hooks/useCrops'
+import { useHasPermission } from '../../../hooks/usePermissions'
 import { usePagination } from '../../../hooks/usePagination'
 import { useOperationPackages } from '../../../hooks/useOperationPackages'
 import { useResources } from '../../../hooks/useResources'
@@ -72,10 +73,10 @@ export default function AuditLogPage() {
   })
   const entries = entriesPage?.items
   // jurnalul păstrează id-uri; numele și unitățile vin din listele curente
-  const { data: resources } = useResources()
-  const { data: roles } = useRoles()
-  const { data: packages } = useOperationPackages()
-  const { data: crops } = useCrops()
+  const { data: resources } = useResources({}, useHasPermission('resources:read'))
+  const { data: roles } = useRoles(useHasPermission('roles:read'))
+  const { data: packages } = useOperationPackages(useHasPermission('operations:read'))
+  const { data: crops } = useCrops(useHasPermission('crops:read'))
   const lookups = useMemo<AuditLookups>(
     () => ({
       resources: new Map(resources?.map((item) => [item.id, item])),

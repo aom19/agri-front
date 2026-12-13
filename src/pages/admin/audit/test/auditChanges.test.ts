@@ -162,6 +162,26 @@ describe('auditChanges', () => {
     ])
   })
 
+  it('la un rol arată ce date vede și permisiunile schimbate, pe înțeles', () => {
+    expect(
+      lines(
+        entry('role', {
+          name: 'Contabil',
+          old_name: 'Contabil',
+          old_data_scope: 'own',
+          data_scope: 'all',
+          added_permissions: ['reports:read', 'machines:write'],
+          removed_permissions: ['drone:read'],
+        })
+      )
+    ).toEqual([
+      'Nume: Contabil',
+      'Ce date vede: Doar ale lui → Toate',
+      'Permisiuni adăugate: Rapoarte (citire), Mașini (scriere)',
+      'Permisiuni scoase: drone:read',
+    ])
+  })
+
   it('depășirea timpului, fără modificări și câmpuri necunoscute', () => {
     expect(lines(entry('field_operation', { exceeded_by_minutes: 95 }))).toEqual([
       'Depășire: 1 h 35 min',

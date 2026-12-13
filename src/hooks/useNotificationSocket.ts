@@ -69,7 +69,7 @@ const MAX_RETRY_MS = 30_000
  * sesiunea nu mai poate fi reînnoită, se oprește (T147). Nu se bazează pe verificarea notificărilor
  * de la 30 de secunde, care nu rulează într-o filă din fundal.
  */
-export function useNotificationSocket() {
+export function useNotificationSocket(enabled = true) {
   const accessToken = useAuthStore((s) => s.accessToken)
   const queryClient = useQueryClient()
   // rămâne și când se schimbă tokenul: și atunci s-au putut pierde notificări
@@ -77,7 +77,7 @@ export function useNotificationSocket() {
   const refreshedAtRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (!accessToken) {
+    if (!accessToken || !enabled) {
       missedRef.current = false
       return
     }
@@ -170,5 +170,5 @@ export function useNotificationSocket() {
       document.removeEventListener('visibilitychange', onVisible)
       disconnect()
     }
-  }, [accessToken, queryClient])
+  }, [accessToken, enabled, queryClient])
 }

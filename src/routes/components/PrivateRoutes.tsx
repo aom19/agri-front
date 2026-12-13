@@ -359,7 +359,7 @@ const PrivateRoutes = () => {
         <Route
           path="/refuels"
           element={
-            <RequirePermission permission="machines:read">
+            <RequirePermission permission="machines:read" allData>
               <Suspense fallback={<PageLoader />}>
                 <RefuelsPage />
               </Suspense>

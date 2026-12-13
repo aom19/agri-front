@@ -65,9 +65,10 @@ function StatCard({ label, value }: { label: string; value: string }) {
 
 export default function RefuelsPage() {
   const canWrite = useHasPermission('refuels:write')
+  const canReadStock = useHasPermission('resources:read')
   const { values, update, reset } = useUrlFilters(FILTER_KEYS)
   const { data: machines = [] } = useMachines()
-  const { data: fuels = [] } = useResources({ category: 'fuel' })
+  const { data: fuels = [] } = useResources({ category: 'fuel' }, canReadStock)
 
   const filter = useMemo(
     () => ({

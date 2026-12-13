@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { auditApi } from '../../../../api/audit.api'
 import { cropsApi } from '../../../../api/crops.api'
 import { operationPackageApi } from '../../../../api/operationPackage.api'
+import { permissionsApi } from '../../../../api/permissions.api'
 import { resourceApi } from '../../../../api/resource.api'
 import { rolesApi } from '../../../../api/roles.api'
 import { renderWithProviders, setAuth } from '../../../../test/utils'
@@ -12,6 +13,7 @@ import AuditLogPage from '../AuditLogPage'
 vi.mock('../../../../api/audit.api')
 vi.mock('../../../../api/crops.api')
 vi.mock('../../../../api/operationPackage.api')
+vi.mock('../../../../api/permissions.api')
 vi.mock('../../../../api/resource.api')
 vi.mock('../../../../api/roles.api')
 
@@ -20,6 +22,10 @@ describe('AuditLogPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setAuth()
+    // numele se caută doar în listele pe care rolul le poate citi (T148)
+    vi.mocked(permissionsApi.getMyPermissions).mockResolvedValue([
+      { id: 1, name: 'resources:read', description: '' },
+    ])
     vi.mocked(operationPackageApi.getAll).mockResolvedValue([])
     vi.mocked(cropsApi.getCrops).mockResolvedValue([])
     vi.mocked(rolesApi.getAll).mockResolvedValue([])

@@ -29,7 +29,8 @@ export function useFieldOperations(filter?: FieldOperationsFilter) {
 
 /** Numărul lucrărilor pe status pentru filtrele listei (tab-urile de status). */
 export function useFieldOperationStatusCounts(
-  filter: Omit<FieldOperationsPageFilter, 'status' | 'sort'>
+  filter: Omit<FieldOperationsPageFilter, 'status' | 'sort'>,
+  enabled = true
 ) {
   const initialized = useAuthStore((s) => s.initialized)
   const accessToken = useAuthStore((s) => s.accessToken)
@@ -37,7 +38,7 @@ export function useFieldOperationStatusCounts(
   return useQuery({
     queryKey: [...FIELD_OPERATIONS_KEY, 'status-counts', accessToken, filter],
     queryFn: () => fieldOperationsApi.getStatusCounts(filter),
-    enabled: initialized && !!accessToken,
+    enabled: enabled && initialized && !!accessToken,
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   })

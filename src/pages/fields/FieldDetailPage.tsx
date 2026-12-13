@@ -57,16 +57,18 @@ export default function FieldDetailPage() {
   const canWriteFields = useHasPermission('fields:write')
   const canWriteOperations = useHasPermission('field_operations:write')
   const canReadReports = useHasPermission('reports:read')
+  const canReadOperations = useHasPermission('field_operations:read')
+  const canReadCrops = useHasPermission('crops:read')
 
   const { data: field, isPending, isError } = useField(id)
-  const { data: crops, isPending: cropsPending } = useFieldCrops({ field_id: id })
+  const { data: crops, isPending: cropsPending } = useFieldCrops({ field_id: id }, canReadCrops)
   const countFilters = useMemo(() => ({ field_id: id }), [id])
-  const { data: counts } = useFieldOperationStatusCounts(countFilters)
+  const { data: counts } = useFieldOperationStatusCounts(countFilters, canReadOperations)
   const { data: forecast } = useWeatherForecast()
 
   const tabs: { value: TabValue; label: string }[] = [
-    { value: 'operations', label: 'Lucrări' },
-    { value: 'crops', label: 'Culturi' },
+    ...(canReadOperations ? [{ value: 'operations' as const, label: 'Lucrări' }] : []),
+    ...(canReadCrops ? [{ value: 'crops' as const, label: 'Culturi' }] : []),
     ...(canReadReports
       ? [
           { value: 'costs' as const, label: 'Costuri' },
@@ -75,11 +77,11 @@ export default function FieldDetailPage() {
       : []),
   ]
   const tabParam = searchParams.get('tab') as TabValue | null
-  const tab = tabs.some((t) => t.value === tabParam) ? tabParam! : 'operations'
+  const tab = tabs.some((t) => t.value === tabParam) ? tabParam! : tabs[0]?.value
   const setTab = (value: TabValue) => {
     // sezonul ales la Costuri ține doar de tabul acela
     const next = new URLSearchParams()
-    if (value !== 'operations') next.set('tab', value)
+    if (value !== tabs[0]?.value) next.set('tab', value)
     setSearchParams(next, { replace: true })
   }
 
@@ -158,15 +160,17 @@ export default function FieldDetailPage() {
                   label={`Cadastral ${field.cadastral_number}`}
                 />
               )}
-              <Chip
-                size="small"
-                color={openCrop ? 'success' : 'default'}
-                label={
-                  openCrop
-                    ? `${openCrop.crop_name} · ${openCrop.season_name}`
-                    : 'Fără cultură deschisă'
-                }
-              />
+              {canReadCrops && (
+                <Chip
+                  size="small"
+                  color={openCrop ? 'success' : 'default'}
+                  label={
+                    openCrop
+                      ? `${openCrop.crop_name} · ${openCrop.season_name}`
+                      : 'Fără cultură deschisă'
+                  }
+                />
+              )}
             </Stack>
           </Box>
         </Stack>
@@ -211,28 +215,34 @@ export default function FieldDetailPage() {
         <Paper variant="outlined" sx={{ flex: 2, p: 2, minWidth: 0 }}>
           <Stack spacing={1.5}>
             <Stack direction="row" spacing={3}>
-              <Box>
-                <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-                  Lucrări active
-                </Typography>
-                <Typography sx={{ fontSize: '1.5rem', fontWeight: 700 }}>{active}</Typography>
-              </Box>
-              <Box>
-                <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-                  Finalizate
-                </Typography>
-                <Typography sx={{ fontSize: '1.5rem', fontWeight: 700 }}>
-                  {counts?.completed ?? 0}
-                </Typography>
-              </Box>
-              <Box>
-                <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-                  Culturi
-                </Typography>
-                <Typography sx={{ fontSize: '1.5rem', fontWeight: 700 }}>
-                  {crops?.length ?? 0}
-                </Typography>
-              </Box>
+              {canReadOperations && (
+                <>
+                  <Box>
+                    <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
+                      Lucrări active
+                    </Typography>
+                    <Typography sx={{ fontSize: '1.5rem', fontWeight: 700 }}>{active}</Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
+                      Finalizate
+                    </Typography>
+                    <Typography sx={{ fontSize: '1.5rem', fontWeight: 700 }}>
+                      {counts?.completed ?? 0}
+                    </Typography>
+                  </Box>
+                </>
+              )}
+              {canReadCrops && (
+                <Box>
+                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
+                    Culturi
+                  </Typography>
+                  <Typography sx={{ fontSize: '1.5rem', fontWeight: 700 }}>
+                    {crops?.length ?? 0}
+                  </Typography>
+                </Box>
+              )}
             </Stack>
             <Box>
               <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, mb: 0.75 }}>
@@ -250,27 +260,29 @@ export default function FieldDetailPage() {
         </Paper>
       </Stack>
 
-      <Paper variant="outlined">
-        <Tabs
-          value={tab}
-          onChange={(_, value: TabValue) => setTab(value)}
-          variant="scrollable"
-          allowScrollButtonsMobile
-          sx={{ borderBottom: '1px solid', borderColor: 'divider', px: 1 }}
-        >
-          {tabs.map((t) => (
-            <Tab key={t.value} value={t.value} label={t.label} />
-          ))}
-        </Tabs>
-        <Box sx={{ p: tab === 'operations' ? 0 : 2 }}>
-          {tab === 'operations' && (
-            <FieldOperationsSection fieldId={field.id} canWrite={canWriteOperations} />
-          )}
-          {tab === 'crops' && <FieldCropsSection items={crops ?? []} isLoading={cropsPending} />}
-          {tab === 'costs' && <CropsTab filters={{ field_id: field.id }} />}
-          {tab === 'weather' && <WeatherTab filters={weatherFilters} />}
-        </Box>
-      </Paper>
+      {tabs.length > 0 && (
+        <Paper variant="outlined">
+          <Tabs
+            value={tab}
+            onChange={(_, value: TabValue) => setTab(value)}
+            variant="scrollable"
+            allowScrollButtonsMobile
+            sx={{ borderBottom: '1px solid', borderColor: 'divider', px: 1 }}
+          >
+            {tabs.map((t) => (
+              <Tab key={t.value} value={t.value} label={t.label} />
+            ))}
+          </Tabs>
+          <Box sx={{ p: tab === 'operations' ? 0 : 2 }}>
+            {tab === 'operations' && (
+              <FieldOperationsSection fieldId={field.id} canWrite={canWriteOperations} />
+            )}
+            {tab === 'crops' && <FieldCropsSection items={crops ?? []} isLoading={cropsPending} />}
+            {tab === 'costs' && <CropsTab filters={{ field_id: field.id }} />}
+            {tab === 'weather' && <WeatherTab filters={weatherFilters} />}
+          </Box>
+        </Paper>
+      )}
     </Box>
   )
 }

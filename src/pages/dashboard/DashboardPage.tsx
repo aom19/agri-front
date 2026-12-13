@@ -487,10 +487,11 @@ export default function DashboardPage() {
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Bună dimineața' : hour < 18 ? 'Bună ziua' : 'Bună seara'
   const displayName = profile?.first_name || user?.email?.split('@')[0] || 'User'
-  const role = profile?.role_code ?? profile?.role ?? user?.role
+  const canSeeFarm = useHasPermission('dashboard:read')
 
-  // până se știe rolul nu alegem tabloul: cel al managerului ar cere date refuzate operatorului (T104)
-  if (!role && isProfileLoading) {
+  // până se știe ce date vede contul nu alegem tabloul: cel al fermei ar cere date refuzate celui
+  // care vede doar lucrările lui (T104, T148)
+  if (isProfileLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}>
         <CircularProgress size={28} aria-label="Se încarcă tabloul de bord" />
@@ -498,8 +499,21 @@ export default function DashboardPage() {
     )
   }
 
-  if (role?.toLowerCase() === 'operator') {
+  if (profile?.data_scope === 'own') {
     return <OperatorDashboard displayName={displayName} greeting={greeting} />
+  }
+  if (!canSeeFarm) {
+    return (
+      <Box sx={{ p: { xs: 2, md: 4 } }}>
+        <Typography variant="h5" sx={{ fontWeight: 700 }}>
+          {greeting}, {displayName}!
+        </Typography>
+        <Typography color="text.secondary" sx={{ mt: 1 }}>
+          Alege din meniu pagina cu care vrei să lucrezi. Rolul tău nu include tabloul de bord al
+          fermei.
+        </Typography>
+      </Box>
+    )
   }
 
   return <ManagerDashboard displayName={displayName} greeting={greeting} />

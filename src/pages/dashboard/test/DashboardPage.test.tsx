@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { dashboardApi } from '../../../api/dashboard.api'
 import { fieldOperationsApi } from '../../../api/fieldOperation.api'
 import { profileApi, type UserProfile } from '../../../api/profile.api'
+import type { DataScope } from '../../../api/roles.api'
 import { useHasPermission } from '../../../hooks/usePermissions'
 import { useAuthStore } from '../../../store/auth.store'
 import { renderWithProviders, setAuth } from '../../../test/utils'
@@ -13,8 +14,8 @@ vi.mock('../../../api/fieldOperation.api')
 vi.mock('../../../api/profile.api')
 vi.mock('../../../hooks/usePermissions', () => ({ useHasPermission: vi.fn() }))
 
-const profile = (role_code: string) =>
-  ({ data: { first_name: 'Elena', role_code } as UserProfile }) as Awaited<
+const profile = (data_scope: DataScope) =>
+  ({ data: { first_name: 'Elena', data_scope } as UserProfile }) as Awaited<
     ReturnType<typeof profileApi.get>
   >
 
@@ -24,7 +25,7 @@ const dashboardCalls = () =>
   vi.mocked(dashboardApi.getActivity).mock.calls.length
 
 // T104: operatorul nu are dashboard:read, deci tabloul lui nu cere datele managerului
-describe('DashboardPage, după rol', () => {
+describe('DashboardPage, după datele văzute de rol', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setAuth()
@@ -39,7 +40,7 @@ describe('DashboardPage, după rol', () => {
 
   it('operatorul vede tabloul lui, fără cereri pentru tabloul fermei', async () => {
     vi.mocked(useHasPermission).mockReturnValue(false)
-    vi.mocked(profileApi.get).mockResolvedValue(profile('operator'))
+    vi.mocked(profileApi.get).mockResolvedValue(profile('own'))
     renderWithProviders(<DashboardPage />, { route: '/' })
 
     // până vine profilul, nu se alege niciun tablou
@@ -51,7 +52,7 @@ describe('DashboardPage, după rol', () => {
 
   it('managerul cu dashboard:read primește indicatorii fermei', async () => {
     vi.mocked(useHasPermission).mockImplementation((p: string) => p === 'dashboard:read')
-    vi.mocked(profileApi.get).mockResolvedValue(profile('manager'))
+    vi.mocked(profileApi.get).mockResolvedValue(profile('all'))
     renderWithProviders(<DashboardPage />, { route: '/' })
 
     await waitFor(() => expect(dashboardCalls()).toBe(3))
@@ -60,10 +61,11 @@ describe('DashboardPage, după rol', () => {
 
   it('fără dashboard:read, tabloul fermei nu face cereri', async () => {
     vi.mocked(useHasPermission).mockReturnValue(false)
-    vi.mocked(profileApi.get).mockResolvedValue(profile('viewer'))
+    vi.mocked(profileApi.get).mockResolvedValue(profile('all'))
     renderWithProviders(<DashboardPage />, { route: '/' })
 
-    expect(await screen.findByText('Statistici rapide')).toBeInTheDocument()
+    expect(await screen.findByText(/nu include tabloul de bord/)).toBeInTheDocument()
+    expect(screen.queryByText('Statistici rapide')).not.toBeInTheDocument()
     expect(dashboardCalls()).toBe(0)
   })
 })
