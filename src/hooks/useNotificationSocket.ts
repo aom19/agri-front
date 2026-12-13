@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { refreshSession } from '../api/session'
+import { isSessionRejected } from '../api/network'
 import { useAuthStore } from '../store/auth.store'
 import { NOTIFICATIONS_KEY } from './useNotifications'
 import { FIELD_OPERATIONS_KEY } from './useFieldOperations'
@@ -51,20 +53,28 @@ function refreshOperations(queryClient: QueryClient) {
 
 /** Serverul a închis sesiunea contului (T115): tokenul e revocat, deci nu se mai încearcă cu el. */
 const SESSION_REVOKED = 1008
+/** Serverul a refuzat tokenul, expirat sau revocat (T147): se reînnoiește sesiunea, nu se reîncearcă. */
+const TOKEN_REJECTED = 4401
+/** Un token abia reînnoit și tot refuzat nu se mai reînnoiește: altfel ar fi o buclă. */
+const REFRESH_PAUSE_MS = 60_000
 const FIRST_RETRY_MS = 1_000
 const MAX_RETRY_MS = 30_000
 
 /**
  * Ține deschisă conexiunea de notificări live. Când pică (semnal slab, server repornit), o reface
  * cu pauze tot mai lungi sau imediat ce revine semnalul ori utilizatorul se întoarce la pagină, apoi
- * reîncarcă ce s-a putut schimba între timp (T119). Cu un token expirat conexiunea e refuzată, iar
- * verificarea notificărilor de la 30 de secunde reînnoiește sesiunea și aduce aici tokenul nou.
+ * reîncarcă ce s-a putut schimba între timp (T119).
+ *
+ * Cu un token refuzat de server, reînnoiește sesiunea, iar tokenul nou pornește altă conexiune; dacă
+ * sesiunea nu mai poate fi reînnoită, se oprește (T147). Nu se bazează pe verificarea notificărilor
+ * de la 30 de secunde, care nu rulează într-o filă din fundal.
  */
 export function useNotificationSocket() {
   const accessToken = useAuthStore((s) => s.accessToken)
   const queryClient = useQueryClient()
   // rămâne și când se schimbă tokenul: și atunci s-au putut pierde notificări
   const missedRef = useRef(false)
+  const refreshedAtRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (!accessToken) {
@@ -75,7 +85,9 @@ export function useNotificationSocket() {
     let ws: WebSocket | null = null
     let retryTimer: number | undefined
     let retryDelay = FIRST_RETRY_MS
+    // serverul a închis sesiunea: nu se mai încearcă până la alt token
     let revoked = false
+    let active = true
 
     const disconnect = () => {
       window.clearTimeout(retryTimer)
@@ -87,7 +99,8 @@ export function useNotificationSocket() {
 
     const connect = () => {
       disconnect()
-      ws = new WebSocket(`${WS_BASE}/ws/notifications?token=${accessToken}`)
+      // tokenul merge în antet, ca subprotocol: în adresă ar ajunge în jurnalul serverului (T147)
+      ws = new WebSocket(`${WS_BASE}/ws/notifications`, ['bearer', accessToken])
       ws.onopen = () => {
         retryDelay = FIRST_RETRY_MS
         if (!missedRef.current) return
@@ -105,9 +118,35 @@ export function useNotificationSocket() {
           revoked = true
           return
         }
-        retryTimer = window.setTimeout(connect, retryDelay)
-        retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS)
+        if (event.code === TOKEN_REJECTED) renewSession()
+        else scheduleRetry()
       }
+    }
+
+    const scheduleRetry = () => {
+      window.clearTimeout(retryTimer)
+      retryTimer = window.setTimeout(connect, retryDelay)
+      retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS)
+    }
+
+    const renewSession = () => {
+      const refreshedAt = refreshedAtRef.current
+      if (refreshedAt !== null && Date.now() - refreshedAt < REFRESH_PAUSE_MS) {
+        revoked = true
+        return
+      }
+      refreshSession().then(
+        () => {
+          // tokenul nou reia efectul, cu altă conexiune
+          refreshedAtRef.current = Date.now()
+        },
+        (error) => {
+          if (!active) return
+          // fără semnal sau cu serverul căzut sesiunea rămâne, deci se mai încearcă
+          if (isSessionRejected(error) || !useAuthStore.getState().refreshToken) revoked = true
+          else scheduleRetry()
+        }
+      )
     }
 
     // după o pană de semnal conexiunea veche poate părea deschisă, deși nu mai primește nimic
@@ -126,6 +165,7 @@ export function useNotificationSocket() {
     window.addEventListener('online', onOnline)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
+      active = false
       window.removeEventListener('online', onOnline)
       document.removeEventListener('visibilitychange', onVisible)
       disconnect()

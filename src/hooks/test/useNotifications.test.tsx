@@ -17,6 +17,8 @@ import {
   useNotificationCount,
   useNotifications,
 } from '../useNotifications'
+import { AxiosError, type AxiosResponse } from 'axios'
+import { refreshSession } from '../../api/session'
 import { useAuthStore } from '../../store/auth.store'
 import { useNotificationSocket } from '../useNotificationSocket'
 import { FIELD_OPERATIONS_KEY } from '../useFieldOperations'
@@ -27,6 +29,7 @@ import {
 } from '../useDashboardCards'
 
 vi.mock('../../api/notifications.api')
+vi.mock('../../api/session')
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = []
@@ -35,8 +38,10 @@ class FakeWebSocket {
   onclose: ((event: { code: number }) => void) | null = null
   close = vi.fn()
   url: string
-  constructor(url: string) {
+  protocols: string[]
+  constructor(url: string, protocols: string[]) {
     this.url = url
+    this.protocols = protocols
     FakeWebSocket.instances.push(this)
   }
 }
@@ -79,7 +84,9 @@ describe('useNotifications', () => {
     const { unmount } = renderHook(() => useNotificationSocket(), { wrapper: createWrapper() })
     expect(FakeWebSocket.instances).toHaveLength(1)
     const socket = FakeWebSocket.instances[0]
-    expect(socket.url).toContain('/ws/notifications?token=token')
+    // tokenul nu apare în adresă, care ajunge în jurnalul serverului (T147)
+    expect(socket.url).toMatch(/\/ws\/notifications$/)
+    expect(socket.protocols).toEqual(['bearer', 'token'])
     act(() => socket.onmessage?.({}))
     unmount()
     expect(socket.close).toHaveBeenCalled()
@@ -205,7 +212,7 @@ describe('useNotifications', () => {
       const { invalidate } = setup()
       drop()
       act(() => useAuthStore.setState({ accessToken: 'nou' }))
-      expect(last().url).toContain('token=nou')
+      expect(last().protocols).toEqual(['bearer', 'nou'])
       wait(60_000)
       expect(sockets.instances).toHaveLength(2)
       open()
@@ -216,6 +223,60 @@ describe('useNotifications', () => {
       act(() => useAuthStore.setState({ accessToken: 'nou2' }))
       open()
       expect(invalidate).not.toHaveBeenCalled()
+    })
+
+    // T147: într-o filă din fundal nimic altceva nu reînnoiește sesiunea
+    describe('cu tokenul refuzat de server', () => {
+      const rejected = () =>
+        new AxiosError('x', '401', undefined, null, { status: 401 } as AxiosResponse)
+      const settle = () => act(async () => {})
+
+      it('reînnoiește sesiunea, se conectează cu tokenul nou și recuperează ce a pierdut', async () => {
+        const { invalidate } = setup()
+        vi.mocked(refreshSession).mockImplementation(async () => {
+          useAuthStore.setState({ accessToken: 'nou' })
+          return 'nou'
+        })
+        drop(4401)
+        await settle()
+        expect(refreshSession).toHaveBeenCalledTimes(1)
+        expect(sockets.instances).toHaveLength(2)
+        expect(last().protocols).toEqual(['bearer', 'nou'])
+        open()
+        expect(invalidatedKeys(invalidate)).toEqual(gapKeys)
+
+        // tokenul nou, refuzat imediat: se oprește, nu reînnoiește la nesfârșit
+        drop(4401)
+        await settle()
+        wait(120_000)
+        expect(refreshSession).toHaveBeenCalledTimes(1)
+        expect(sockets.instances).toHaveLength(2)
+      })
+
+      it('se oprește când sesiunea nu mai poate fi reînnoită', async () => {
+        setup()
+        vi.mocked(refreshSession).mockRejectedValue(rejected())
+        drop(4401)
+        await settle()
+        act(() => window.dispatchEvent(new Event('online')))
+        wait(120_000)
+        expect(refreshSession).toHaveBeenCalledTimes(1)
+        expect(sockets.instances).toHaveLength(1)
+      })
+
+      it('fără semnal la reînnoire, mai încearcă după o pauză', async () => {
+        setup()
+        act(() => useAuthStore.setState({ refreshToken: 'r' }))
+        vi.mocked(refreshSession).mockRejectedValue(new AxiosError('Network Error'))
+        drop(4401)
+        await settle()
+        expect(sockets.instances).toHaveLength(1)
+        wait(1000)
+        expect(sockets.instances).toHaveLength(2)
+        drop(4401)
+        await settle()
+        expect(refreshSession).toHaveBeenCalledTimes(2)
+      })
     })
 
     it('nu mai încearcă după închiderea sesiunii pe server sau după ieșirea din cont', () => {
