@@ -43,11 +43,11 @@ describe('StocksTab – consum real (T129)', () => {
     expect(screen.queryByText(/424/)).not.toBeInTheDocument()
   })
 
-  it('cu un filtru activ spune că alimentările lipsesc', async () => {
+  it('cu un filtru activ spune că e motorina lucrărilor filtrate (T145)', async () => {
     renderWithProviders(<StocksTab filters={{ machine_id: 3 } as never} />)
 
     expect(
-      await screen.findByText('102% din estimat · doar lucrările, fără alimentări')
+      await screen.findByText('102% din estimat · lucrările filtrate, cu motorina lor')
     ).toBeInTheDocument()
   })
 })
