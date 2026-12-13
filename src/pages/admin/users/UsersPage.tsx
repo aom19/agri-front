@@ -3,6 +3,7 @@ import { SearchOutlined } from '@mui/icons-material'
 import { Box, CircularProgress, InputAdornment, TextField } from '@mui/material'
 import ModalConfirmAction from '../../../components/ModalConfirmAction'
 import { useHasPermission } from '../../../hooks/usePermissions'
+import { useProfile } from '../../../hooks/useProfile'
 import { useRoles } from '../../../hooks/useRoles'
 import {
   useCreateUser,
@@ -50,6 +51,7 @@ export default function UsersPage() {
 
   const show = useNotificationStore((s) => s.show)
   const canWrite = useHasPermission('users:write')
+  const { data: profile } = useProfile()
 
   // căutarea și paginarea se fac în API; la o căutare nouă tabelul revine la prima pagină
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
@@ -253,6 +255,7 @@ export default function UsersPage() {
           canWrite={canWrite}
           canDisable={canWrite}
           canEnable={canWrite}
+          ownUserId={profile?.user_id}
           sendingResetForUserId={sendingResetForUserId}
           onView={openViewDialog}
           onResetEmail={handleSendResetEmail}
