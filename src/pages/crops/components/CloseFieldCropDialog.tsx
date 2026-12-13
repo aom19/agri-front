@@ -16,6 +16,7 @@ import {
 import type { FieldCrop, FieldCropClosePayload } from '../../../api/crops.api'
 import { useCloseFieldCrop } from '../../../hooks/useCrops'
 import { useNotificationStore } from '../../../store/notification.store'
+import { toIsoDate } from '../../../utils/dateFormat'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 import { formatNumber, toOptionalNumber } from './cropFormat'
 
@@ -35,7 +36,7 @@ export default function CloseFieldCropDialog({ item, onClose }: CloseFieldCropDi
 function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () => void }) {
   const show = useNotificationStore((state) => state.show)
   const close = useCloseFieldCrop()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toIsoDate(new Date())
   const [status, setStatus] = useState<FieldCropClosePayload['status']>('closed')
   const [closedAt, setClosedAt] = useState(item.harvested_at ?? today)
   const [production, setProduction] = useState(
