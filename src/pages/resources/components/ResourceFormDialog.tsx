@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isAxiosError } from 'axios'
 import {
   Alert,
   Button,
@@ -141,6 +142,9 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
         onClose()
       }
     } catch (error) {
+      // numele e al altei resurse (T143): mesajul stă și lângă câmp, nu doar în notificare
+      if (isAxiosError(error) && error.response?.data?.field === 'name')
+        setFormErrors({ name: getApiErrorMessage(error, 'Numele e deja folosit.') })
       show(getApiErrorMessage(error, 'Nu am putut salva resursa.'), 'error')
     }
   }

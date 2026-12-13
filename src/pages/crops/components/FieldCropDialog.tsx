@@ -16,7 +16,7 @@ import { useCreateFieldCrop, useUpdateFieldCrop } from '../../../hooks/useCrops'
 import { useFields } from '../../../hooks/useFields'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
-import { formatNumber, toOptionalNumber } from './cropFormat'
+import { datesBeforePlanting, formatNumber, toOptionalNumber } from './cropFormat'
 
 type FieldCropDialogProps = {
   open: boolean
@@ -99,6 +99,14 @@ function FieldCropForm({
       Object.values(numbers).some((value) => value != null && (Number.isNaN(value) || value < 0))
     ) {
       setError('Valorile numerice trebuie să fie pozitive.')
+      return
+    }
+    const dateError = datesBeforePlanting(plantedAt, {
+      recoltării: harvestedAt,
+      închiderii: item?.closed_at,
+    })
+    if (dateError) {
+      setError(dateError)
       return
     }
     setError(null)
