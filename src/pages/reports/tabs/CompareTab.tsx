@@ -140,10 +140,14 @@ const METRIC_ROWS: MetricRow[] = [
     better: 'lower',
   },
   { label: 'Ore motor', value: (s) => s.metrics.machine_hours, format: fmtDec(1, ' h') },
-  { label: 'Cost estimat', value: (s) => s.metrics.estimated_cost, format: fmtDec(0, ' lei') },
-  { label: 'Cost real', value: (s) => s.metrics.real_cost, format: fmtDec(0, ' lei') },
   {
-    label: 'Cost real pe ha',
+    label: 'Cost estimat resurse',
+    value: (s) => s.metrics.estimated_cost,
+    format: fmtDec(0, ' lei'),
+  },
+  { label: 'Cost real complet', value: (s) => s.metrics.real_cost, format: fmtDec(0, ' lei') },
+  {
+    label: 'Cost real complet pe ha',
     value: (s) => ratio(s.metrics.real_cost, s.metrics.realized_area_ha),
     format: fmtDec(0, ' lei/ha'),
     better: 'lower',

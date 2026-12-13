@@ -125,14 +125,14 @@ const cropColumns: ReportColumn<ReportCropStat>[] = [
   },
   {
     key: 'estimated',
-    label: 'Cost estimat',
+    label: 'Cost estimat resurse',
     align: 'right',
     render: (row) => formatDecimal(row.estimated_cost, 2),
     csv: (row) => row.estimated_cost,
   },
   {
     key: 'real',
-    label: 'Cost real',
+    label: 'Cost real complet',
     align: 'right',
     render: (row) => formatDecimal(row.real_cost, 2),
     csv: (row) => row.real_cost,
@@ -236,14 +236,14 @@ const itemColumns: ReportColumn<ReportFieldCropRow>[] = [
   },
   {
     key: 'estimated',
-    label: 'Cost estimat',
+    label: 'Cost estimat resurse',
     align: 'right',
     render: (row) => formatDecimal(row.estimated_cost, 2),
     csv: (row) => row.estimated_cost,
   },
   {
     key: 'real',
-    label: 'Cost real',
+    label: 'Cost real complet',
     align: 'right',
     render: (row) => formatDecimal(row.real_cost, 2),
     csv: (row) => row.real_cost,
@@ -325,7 +325,7 @@ export default function CropsTab({ filters }: CropsTabProps) {
           ))}
         </TextField>
         <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
-          Costul real cuprinde consumabilele, motorina din alimentări, manopera și utilajele
+          Costul real complet cuprinde consumabilele, motorina din alimentări, manopera și utilajele
           lucrărilor legate de fiecare cultură (manopera și utilajele după tarifele pe oră). Venitul
           vine din vânzările recoltei în sezon; paiele apar separat.
         </Typography>
@@ -365,14 +365,14 @@ export default function CropsTab({ filters }: CropsTabProps) {
         </Grid>
         <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
           <StatTile
-            label="Cost estimat"
+            label="Cost estimat resurse"
             value={formatCompact(data.totals.estimated_cost)}
-            hint="operațiuni din sezon"
+            hint="din șabloanele lucrărilor din sezon"
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
           <StatTile
-            label="Cost real"
+            label="Cost real complet"
             value={formatCompact(data.totals.real_cost)}
             hint="consumabile, motorină, manoperă, utilaje"
           />
@@ -395,7 +395,9 @@ export default function CropsTab({ filters }: CropsTabProps) {
           <StatTile
             label="Profit"
             value={formatCompact(data.totals.profit)}
-            hint={data.totals.revenue == null ? 'apare după prima vânzare' : 'venit − cost real'}
+            hint={
+              data.totals.revenue == null ? 'apare după prima vânzare' : 'venit − cost real complet'
+            }
           />
         </Grid>
       </Grid>
