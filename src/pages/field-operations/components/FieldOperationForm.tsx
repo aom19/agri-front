@@ -580,7 +580,9 @@ export default function FieldOperationForm({
               </Typography>
             ))}
             <Typography sx={{ fontSize: '0.78rem', mt: 0.5 }}>
-              Poți salva oricum; lucrarea nu va putea porni cât timp una dintre ele e în lucru.
+              {state.status === 'in_progress'
+                ? 'Lucrarea e deja în lucru: nu poate primi o mașină, un echipament sau un operator aflat acum pe altă lucrare.'
+                : 'Poți salva oricum; lucrarea nu va putea porni cât timp una dintre ele e în lucru.'}
             </Typography>
           </Alert>
         ) : null}
