@@ -54,6 +54,8 @@ function FieldCropForm({
   )
   const [cropId, setCropId] = useState(String(item?.crop_id ?? crops[0]?.id ?? ''))
   const isEdit = Boolean(item)
+  // recolta din stoc stă pe resursa culturii vechi: cultura se schimbă doar după corecția la 0
+  const harvestInStock = Boolean(item?.harvest_recorded_quantity)
   // deschis de pe rândul unui teren fără cultură: suprafața se preia din teren, ca la alegerea lui
   const defaultFieldArea = (fields ?? []).find((field) => field.id === defaultFieldId)?.area_ha
   const [plantedArea, setPlantedArea] = useState(
@@ -174,6 +176,12 @@ function FieldCropForm({
               onChange={(event) => setCropId(event.target.value)}
               size="small"
               fullWidth
+              disabled={harvestInStock}
+              helperText={
+                harvestInStock
+                  ? 'Recolta e în stoc la această cultură. Ca să o schimbi, pune producția la 0 și apasă „Înregistrează recolta în stoc”'
+                  : undefined
+              }
             >
               {crops.map((crop) => (
                 <MenuItem key={crop.id} value={String(crop.id)}>
