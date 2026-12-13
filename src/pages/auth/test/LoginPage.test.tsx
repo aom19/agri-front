@@ -139,3 +139,21 @@ describe('LoginPage – cont dezactivat', () => {
     expect(screen.getAllByText(message)).toHaveLength(1)
   })
 })
+
+// T139: după prea multe parole greșite, pagina spune cât mai e de așteptat.
+describe('LoginPage – prea multe încercări', () => {
+  it('arată mesajul din API', async () => {
+    vi.clearAllMocks()
+    setAuth(null)
+    const message = 'Prea multe încercări cu parolă greșită. Încearcă din nou peste 5 minute.'
+    vi.mocked(authApi.login).mockRejectedValue(
+      new AxiosError('Request failed', '429', undefined, null, {
+        status: 429,
+        data: { error: message, retry_after: 300 },
+      } as AxiosResponse)
+    )
+    renderWithProviders(<LoginPage />, { route: '/login' })
+    await userEvent.click(screen.getByRole('button', { name: 'Viewer' }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+})
