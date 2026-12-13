@@ -59,6 +59,10 @@ export function formStatusOptions(
   return [status]
 }
 
+/** O lucrare finalizată sau anulată: din formular i se schimbă doar notele (T133). */
+export const isClosedOperation = (status: FieldOperation['status'] | null | undefined) =>
+  status === 'completed' || status === 'canceled'
+
 export const initialFieldOperationFormState: FieldOperationFormState = {
   field_id: '',
   operation_type: '',

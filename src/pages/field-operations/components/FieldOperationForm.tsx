@@ -31,6 +31,7 @@ import { type FieldOperationStatus } from '../../../api/fieldOperation.api'
 import {
   formatHa,
   formStatusOptions,
+  isClosedOperation,
   supportCrewProblems,
   type FieldOperationFormErrors,
   type FieldOperationFormMode,
@@ -61,6 +62,8 @@ type Props = {
   fieldCrops?: FieldCrop[]
   /** Lucrarea editată: nu intră în verificarea suprapunerilor cu ea însăși. */
   operationId?: number | null
+  /** Statusul salvat al lucrării editate: una finalizată sau anulată are doar notele editabile (T133). */
+  savedStatus?: FieldOperationStatus | null
   onChange: (next: FieldOperationFormState) => void
 }
 
@@ -82,9 +85,12 @@ export default function FieldOperationForm({
   operators,
   fieldCrops = [],
   operationId = null,
+  savedStatus = null,
   onChange,
 }: Props) {
   const readOnly = mode === 'view'
+  const closed = mode === 'edit' && isClosedOperation(savedStatus)
+  const locked = readOnly || closed
   // în vizualizare apare statusul salvat; altfel doar ce se poate alege din formular (T97)
   const statusOptions = readOnly ? [state.status] : formStatusOptions(mode, state.status)
   // Suprapunerile cu alte lucrări pe operator, mașină sau echipament: doar avertisment, salvarea
@@ -251,6 +257,13 @@ export default function FieldOperationForm({
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="ro">
       <Stack spacing={2}>
+        {closed && (
+          <Alert severity="info">
+            {savedStatus === 'completed'
+              ? 'Lucrarea e finalizată, iar consumul și orele ei sunt deja înregistrate. Se mai pot schimba doar notele.'
+              : 'Lucrarea e anulată: se pot schimba doar notele. Ca să modifici altceva, treci-o pe „Planificată” și salvează, apoi editeaz-o din nou.'}
+          </Alert>
+        )}
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <TextField
             select
@@ -261,7 +274,7 @@ export default function FieldOperationForm({
             onChange={(e) => handleFieldChange(e.target.value)}
             error={!!errors.field_id}
             helperText={errors.field_id}
-            disabled={readOnly}
+            disabled={locked}
           >
             {fields.map((f) => (
               <MenuItem key={f.id} value={f.id}>
@@ -280,7 +293,7 @@ export default function FieldOperationForm({
             onChange={(e) => handleOperationTypeChange(e.target.value as OperationTypeValue)}
             error={!!errors.operation_type}
             helperText={errors.operation_type}
-            disabled={readOnly}
+            disabled={locked}
           >
             {operationTypeMenuItems()}
           </TextField>
@@ -298,7 +311,7 @@ export default function FieldOperationForm({
                 ? 'Alege întâi tipul operațiunii'
                 : 'Lasă gol pentru operațiune manuală (fără template)'
             }
-            disabled={readOnly || !state.operation_type}
+            disabled={locked || !state.operation_type}
           >
             <MenuItem value="">
               <em>Fără template (manual)</em>
@@ -352,7 +365,7 @@ export default function FieldOperationForm({
               label="Cultură"
               value={state.field_crop_id}
               onChange={(e) => patch('field_crop_id', e.target.value)}
-              disabled={readOnly}
+              disabled={locked}
               helperText={
                 selectedCrop
                   ? selectedCrop.status === 'open'
@@ -391,7 +404,7 @@ export default function FieldOperationForm({
                 <em>Fără cultură · nu intră în niciun cost</em>
               </MenuItem>
             </TextField>
-            {!openCrop && !state.field_crop_id && !readOnly ? (
+            {!openCrop && !state.field_crop_id && !locked ? (
               <Alert severity="warning" sx={{ py: 0 }}>
                 Terenul nu are nicio cultură deschisă. Lucrarea se salvează fără cultură și nu intră
                 în niciun cost. Deschide o cultură în pagina Culturi sau alege una închisă din
@@ -424,7 +437,7 @@ export default function FieldOperationForm({
             label="Mașină"
             value={state.machine_id}
             onChange={(e) => patch('machine_id', e.target.value)}
-            disabled={readOnly}
+            disabled={locked}
           >
             <MenuItem value="">
               <em>Neatribuit</em>
@@ -442,7 +455,7 @@ export default function FieldOperationForm({
             label="Echipament"
             value={state.implement_id}
             onChange={(e) => patch('implement_id', e.target.value)}
-            disabled={readOnly}
+            disabled={locked}
           >
             <MenuItem value="">
               <em>Neatribuit</em>
@@ -462,7 +475,7 @@ export default function FieldOperationForm({
             label="Operator"
             value={state.operator_id}
             onChange={(e) => patch('operator_id', e.target.value)}
-            disabled={readOnly}
+            disabled={locked}
           >
             <MenuItem value="">
               <em>Neatribuit</em>
@@ -487,7 +500,7 @@ export default function FieldOperationForm({
                 ? `Cel mult ${formatHa(selectedFieldArea)} ha, cât are terenul`
                 : 'Se completează automat din teren')
             }
-            disabled={readOnly}
+            disabled={locked}
             slotProps={{
               htmlInput: { min: 0, step: '0.01', max: selectedFieldArea ?? undefined },
             }}
@@ -501,7 +514,7 @@ export default function FieldOperationForm({
           operators={operators}
           problems={crewProblems}
           rules={crewRules}
-          readOnly={readOnly}
+          readOnly={locked}
           onChange={(support_crews) => patch('support_crews', support_crews)}
         />
 
@@ -512,7 +525,7 @@ export default function FieldOperationForm({
             onChange={(v: Dayjs | null) =>
               patch('planned_start_at', v ? v.format('YYYY-MM-DDTHH:mm') : '')
             }
-            disabled={readOnly}
+            disabled={locked}
             ampm={false}
             format="DD.MM.YYYY HH:mm"
             slotProps={{
@@ -529,7 +542,7 @@ export default function FieldOperationForm({
             onChange={(v: Dayjs | null) =>
               patch('planned_end_at', v ? v.format('YYYY-MM-DDTHH:mm') : '')
             }
-            disabled={readOnly}
+            disabled={locked}
             ampm={false}
             format="DD.MM.YYYY HH:mm"
             minDateTime={state.planned_start_at ? dayjs(state.planned_start_at) : undefined}
