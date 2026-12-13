@@ -43,6 +43,7 @@ const typeColumns: ReportColumn<OperationStatRow>[] = [
     align: 'right',
     render: (row) => formatInt(row.completed),
   },
+  { key: 'canceled', label: 'Anulate', align: 'right', render: (row) => formatInt(row.canceled) },
   {
     key: 'area',
     label: 'Ha planificate',

@@ -14,7 +14,8 @@ const stat = (
   operation_group,
   operation_group_name,
   total,
-  completed: total,
+  completed: total - 1,
+  canceled: 1,
   area_ha: total * 10,
   estimated_cost: total * 100,
 })
@@ -30,10 +31,10 @@ const byType = [
 describe('operationGroups', () => {
   it('adună lucrările pe grupe, în ordinea sezonului', () => {
     const groups = sumByOperationGroup([...byType].reverse())
-    expect(groups.map((g) => [g.operation_group_name, g.total, g.area_ha])).toEqual([
-      ['Pregătire sol', 3, 30],
-      ['Semănat', 2, 20],
-      ['Recoltare', 5, 50],
+    expect(groups.map((g) => [g.operation_group_name, g.total, g.canceled, g.area_ha])).toEqual([
+      ['Pregătire sol', 3, 1, 30],
+      ['Semănat', 2, 1, 20],
+      ['Recoltare', 5, 2, 50],
     ])
   })
 

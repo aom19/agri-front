@@ -14,6 +14,7 @@ export type OperationGroupStat = {
   operation_group_name: string
   total: number
   completed: number
+  canceled: number
   area_ha: number
   estimated_cost: number
 }
@@ -39,11 +40,13 @@ export function sumByOperationGroup(byType: ReportOperationTypeStat[]): Operatio
       operation_group_name: row.operation_group_name || operationGroupLabel(row.operation_group),
       total: 0,
       completed: 0,
+      canceled: 0,
       area_ha: 0,
       estimated_cost: 0,
     }
     group.total += row.total
     group.completed += row.completed
+    group.canceled += row.canceled
     group.area_ha += row.area_ha
     group.estimated_cost += row.estimated_cost
     groups.set(row.operation_group, group)
@@ -72,6 +75,7 @@ export function operationStatRows(byType: ReportOperationTypeStat[]): OperationS
         ...group,
         total: row.total,
         completed: row.completed,
+        canceled: row.canceled,
         area_ha: row.area_ha,
         estimated_cost: row.estimated_cost,
         level: 'work',
