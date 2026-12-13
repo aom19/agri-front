@@ -6,7 +6,7 @@ import { implementTypeOptions } from '../../schemas/implement.schema'
 import { resourceCategoryOptions } from '../../schemas/resource.schema'
 
 // Formatele de dată sunt comune aplicației; rămân exportate și de aici pentru rapoarte.
-export { formatDate, formatDateTime, formatIsoDay } from '../../utils/dateFormat'
+export { formatDate, formatDateTime, formatIsoDay, toIsoDate } from '../../utils/dateFormat'
 
 // Paletă categorială validată (ordine fixă, niciodată ciclică). Peste 8 serii se pliază în „Altele”.
 export const SERIES_COLORS = [
@@ -147,13 +147,6 @@ export function granularityLabel(granularity: ReportGranularity) {
 export function deltaPercent(current: number, previous: number): number | null {
   if (previous === 0) return current === 0 ? 0 : null
   return Math.round(((current - previous) / previous) * 100)
-}
-
-export function toIsoDate(date: Date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
 }
 
 export function geoJSONToPoints(geometry: GeoJSONPolygon | null | undefined): LatLngTuple[] {

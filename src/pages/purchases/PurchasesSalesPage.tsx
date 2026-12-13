@@ -51,7 +51,7 @@ import {
 import { useUrlFilters } from '../../hooks/useUrlFilters'
 import { resourceCategoryOptions, resourceUnitLabel } from '../../schemas/resource.schema'
 import { useNotificationStore } from '../../store/notification.store'
-import { formatIsoDay } from '../../utils/dateFormat'
+import { formatIsoDay, toIsoDate } from '../../utils/dateFormat'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import {
   averageEffect,
@@ -273,7 +273,7 @@ function MovementsView() {
         ]
       })
       downloadCsv(
-        `${isPurchase ? 'achizitii' : 'vanzari'}-${new Date().toISOString().slice(0, 10)}.csv`,
+        `${isPurchase ? 'achizitii' : 'vanzari'}-${toIsoDate(new Date())}.csv`,
         headers,
         csvRows
       )
