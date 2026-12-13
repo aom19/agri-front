@@ -11,12 +11,14 @@ import {
   Typography,
 } from '@mui/material'
 import type { Refuel } from '../../../api/refuels.api'
+import { useMachines } from '../../../hooks/useMachines'
 import { useCorrectRefuel } from '../../../hooks/useRefuels'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
 import { formatStockQuantity } from '../../../utils/stockMovements'
 import { toDateTimeLocal, toIsoOrNull } from '../../field-operations/formState'
 import { toNumber } from '../../field-operations/completion.helpers'
+import { meterWarning } from '../meterWarning'
 
 /**
  * Corectarea unei alimentări (T72): momentul și orele de pe bord. Litrii lucrărilor se recalculează
@@ -33,6 +35,9 @@ export default function CorrectRefuelDialog({
   const correct = useCorrectRefuel()
   const [at, setAt] = useState(toDateTimeLocal(refuel.refueled_at))
   const [meter, setMeter] = useState(refuel.hour_meter != null ? String(refuel.hour_meter) : '')
+  const { data: machines = [] } = useMachines()
+  const machine = machines.find((item) => item.id === refuel.machine_id)
+  const hoursWarning = meterWarning(toNumber(meter), machine?.operating_hours)
 
   const submit = () => {
     const refueledAt = toIsoOrNull(at)
@@ -79,7 +84,13 @@ export default function CorrectRefuelDialog({
             label="Ore pe bord (opțional)"
             value={meter}
             onChange={(e) => setMeter(e.target.value)}
-            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+            helperText={hoursWarning}
+            slotProps={{
+              htmlInput: { inputMode: 'decimal' },
+              formHelperText: {
+                sx: hoursWarning ? { color: 'warning.main', fontWeight: 700 } : undefined,
+              },
+            }}
           />
         </Stack>
       </DialogContent>
