@@ -29,6 +29,8 @@ type UsersTableProps = {
   canWrite: boolean
   canDisable: boolean
   canEnable: boolean
+  /** Contul celui conectat: nu și-l poate dezactiva singur (T131). */
+  ownUserId?: number
   sendingResetForUserId: number | null
   onView: (user: User) => void
   onResetEmail: (user: User) => void
@@ -47,6 +49,7 @@ export default function UsersTable({
   canWrite,
   canDisable,
   canEnable,
+  ownUserId,
   sendingResetForUserId,
   onView,
   onResetEmail,
@@ -163,16 +166,24 @@ export default function UsersTable({
                   ) : (
                     <>
                       {canDisable && (
-                        <Tooltip title={'Dezactivează utilizator'}>
-                          <IconButton
-                            size="small"
-                            color="warning"
-                            onClick={() => onDisable(user)}
-                            aria-label="Dezactivează utilizator"
-                            disabled={user.disabled}
-                          >
-                            <BlockOutlined fontSize="small" />
-                          </IconButton>
+                        <Tooltip
+                          title={
+                            user.id === ownUserId
+                              ? 'Nu îți poți dezactiva propriul cont'
+                              : 'Dezactivează utilizator'
+                          }
+                        >
+                          <span>
+                            <IconButton
+                              size="small"
+                              color="warning"
+                              onClick={() => onDisable(user)}
+                              aria-label="Dezactivează utilizator"
+                              disabled={user.id === ownUserId}
+                            >
+                              <BlockOutlined fontSize="small" />
+                            </IconButton>
+                          </span>
                         </Tooltip>
                       )}
                     </>
