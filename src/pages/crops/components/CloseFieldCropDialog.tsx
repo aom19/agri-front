@@ -18,7 +18,7 @@ import { useCloseFieldCrop } from '../../../hooks/useCrops'
 import { useNotificationStore } from '../../../store/notification.store'
 import { toIsoDate } from '../../../utils/dateFormat'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
-import { formatNumber, toOptionalNumber } from './cropFormat'
+import { datesBeforePlanting, formatNumber, toOptionalNumber } from './cropFormat'
 
 type CloseFieldCropDialogProps = {
   item: FieldCrop | null
@@ -51,6 +51,11 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
   const submit = () => {
     if (!closedAt) {
       setError('Data închiderii este obligatorie.')
+      return
+    }
+    const dateError = datesBeforePlanting(item.planted_at, { închiderii: closedAt })
+    if (dateError) {
+      setError(dateError)
       return
     }
     const parsedProduction = compromised ? 0 : toOptionalNumber(production)

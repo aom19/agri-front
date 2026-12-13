@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { AxiosError, type AxiosResponse } from 'axios'
 import { Route, Routes } from 'react-router-dom'
 import { cropsApi } from '../../../api/crops.api'
 import { machineApi } from '../../../api/machine.api'
@@ -346,6 +347,29 @@ describe('ResourcesPage – Stocuri', { timeout: 20000 }, () => {
     const movement = await screen.findByRole('dialog', { name: /Benzină/ })
     expect(within(movement).getByText('Achiziție')).toBeInTheDocument()
     expect(within(movement).getByRole('textbox', { name: /Preț de cumpărare/ })).toBeInTheDocument()
+  })
+
+  // T143: numele altei resurse e refuzat, cu mesajul lângă câmp; formularul rămâne deschis.
+  it('arată lângă nume că e deja folosit', async () => {
+    const message = 'Există deja o resursă cu numele „motorină”.'
+    vi.mocked(resourceApi.createResource).mockRejectedValue(
+      new AxiosError('Request failed', '409', undefined, null, {
+        status: 409,
+        data: { error: message, field: 'name' },
+      } as AxiosResponse)
+    )
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resursă nouă' }))
+    const dialog = screen.getByRole('dialog')
+    const name = within(dialog).getByRole('textbox', { name: 'Nume' })
+    await userEvent.type(name, 'motorină')
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Categorie/ }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Combustibil' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Creează' }))
+
+    expect(await within(dialog).findByText(message)).toBeInTheDocument()
+    expect(name).toBeInvalid()
   })
 
   // T49: categoria propune unitatea, fără să o suprascrie pe cea aleasă de mână.
