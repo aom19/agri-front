@@ -73,7 +73,7 @@ export default function MachinesTable({
   return (
     <Card>
       <CardContent>
-        <ResponsiveTable>
+        <ResponsiveTable cardsBelow="lg">
           <TableHead>
             <TableRow>
               <TableCell>

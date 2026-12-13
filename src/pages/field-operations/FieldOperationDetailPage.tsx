@@ -195,7 +195,7 @@ function InfoTile({
         </Box>
         <Box sx={{ minWidth: 0 }}>
           <Typography sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>{label}</Typography>
-          <Typography sx={{ fontWeight: 800, color: '#0d1f17' }} noWrap>
+          <Typography sx={{ fontWeight: 800, color: '#0d1f17', overflowWrap: 'anywhere' }}>
             {value}
           </Typography>
           {issue && issueTone && (

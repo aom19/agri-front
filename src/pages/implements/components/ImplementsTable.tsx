@@ -72,7 +72,7 @@ export default function ImplementsTable({
   return (
     <Card>
       <CardContent>
-        <ResponsiveTable>
+        <ResponsiveTable cardsBelow="lg">
           <TableHead>
             <TableRow>
               <TableCell>

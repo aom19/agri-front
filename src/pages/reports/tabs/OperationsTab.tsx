@@ -163,7 +163,7 @@ export default function OperationsTab({ filters }: OperationsTabProps) {
           >
             <BarChart
               xAxis={[{ scaleType: 'band', data: labels, tickLabelStyle: { fontSize: 11 } }]}
-              yAxis={[{ valueFormatter: (value: number) => formatInt(value) }]}
+              yAxis={[{ valueFormatter: (value: number) => formatInt(value), tickMinStep: 1 }]}
               series={timelineSeries}
               height={320}
               borderRadius={4}

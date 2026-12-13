@@ -1,6 +1,7 @@
 import { Box, Card, Stack, Typography } from '@mui/material'
 import { TrendingDown, TrendingFlat, TrendingUp } from '@mui/icons-material'
 import { SparkLineChart } from '@mui/x-charts/SparkLineChart'
+import { fitFontSize } from '../../../utils/fitFontSize'
 import { NEUTRAL_INK } from '../reportUtils'
 
 export type StatDelta = {
@@ -52,9 +53,14 @@ export default function StatTile({
         spacing={1}
         sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}
       >
-        <Box sx={{ minWidth: 0 }}>
+        <Box sx={{ minWidth: 0, flex: 1, containerType: 'inline-size' }}>
           <Typography
-            sx={{ fontWeight: 700, fontSize: '1.7rem', lineHeight: 1.15, color: '#0d1f17' }}
+            sx={{
+              fontWeight: 700,
+              fontSize: fitFontSize(value, 1.7),
+              lineHeight: 1.15,
+              color: '#0d1f17',
+            }}
           >
             {value}
           </Typography>
@@ -84,7 +90,7 @@ export default function StatTile({
           <Typography sx={{ fontSize: '0.72rem', color: deltaVisual.color, fontWeight: 600 }}>
             {deltaVisual.text}
           </Typography>
-          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }} noWrap>
+          <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
             {delta?.periodLabel}
           </Typography>
         </Stack>
