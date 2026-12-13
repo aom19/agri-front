@@ -93,15 +93,21 @@ describe('useCrops', () => {
       await runMutation(() => useCreateFieldCrop(), fieldCropPayload),
       await runMutation(() => useUpdateFieldCrop(), { id: 1, payload: fieldCropPayload }),
       await runMutation(() => useDeleteFieldCrop(), 1),
-      await runMutation(() => useCloseFieldCrop(), {
-        id: 1,
-        payload: { status: 'closed' as const, closed_at: '2026-07-10', production_total: 56.5 },
-      }),
       await runMutation(() => useReopenFieldCrop(), 1),
     ]
     for (const run of runs) {
       expect(invalidatedKeys(run.invalidate)).toEqual(allKeys)
     }
+    // închiderea poate scoate recolta din stoc, deci reîmprospătează și stocurile (T132)
+    const close = await runMutation(() => useCloseFieldCrop(), {
+      id: 1,
+      payload: { status: 'closed' as const, closed_at: '2026-07-10', production_total: 56.5 },
+    })
+    expect(invalidatedKeys(close.invalidate)).toEqual([
+      ...allKeys,
+      ['stock-movements'],
+      ['resources'],
+    ])
     expect(cropsApi.updateSeason).toHaveBeenCalledWith(1, seasonPayload)
     expect(cropsApi.closeFieldCrop).toHaveBeenCalledWith(1, {
       status: 'closed',
