@@ -30,6 +30,7 @@ import {
   fieldOperationToFormState,
   formStateToPayload,
   initialFieldOperationFormState,
+  isClosedOperation,
   validateFieldOperation,
   withFieldArea,
   type FieldOperationFormErrors,
@@ -98,7 +99,11 @@ export default function FieldOperationFormPage({ mode }: Props) {
 
   const handleSubmit = async () => {
     const fieldArea = fields?.find((f) => f.id === formState.field_id)?.area_ha
-    const errors = validateFieldOperation(formState, fieldArea)
+    // la o lucrare încheiată celelalte câmpuri sunt blocate, deci utilizatorul n-ar avea ce corecta
+    const errors =
+      isEdit && isClosedOperation(existing?.status)
+        ? {}
+        : validateFieldOperation(formState, fieldArea)
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors)
       show('Verifică datele introduse.', 'warning')
@@ -153,6 +158,7 @@ export default function FieldOperationFormPage({ mode }: Props) {
               operators={operators ?? []}
               fieldCrops={fieldCrops ?? []}
               operationId={id}
+              savedStatus={existing?.status}
               onChange={setFormState}
             />
 

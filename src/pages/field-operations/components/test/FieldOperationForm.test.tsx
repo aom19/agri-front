@@ -58,12 +58,14 @@ function Harness({
   operators = [],
   mode = 'create',
   fields = [],
+  savedStatus,
 }: {
   initial: FieldOperationFormState
   templates?: OperationTemplate[]
   operators?: Operator[]
   mode?: FieldOperationFormMode
   fields?: Field[]
+  savedStatus?: FieldOperationFormState['status']
 }) {
   const [state, setState] = useState(initial)
   return (
@@ -76,6 +78,7 @@ function Harness({
       machines={machines}
       implementItems={implementItems}
       operators={operators}
+      savedStatus={savedStatus}
       onChange={setState}
     />
   )
@@ -257,5 +260,53 @@ describe('FieldOperationForm, câmpul Status', () => {
     const status = screen.getByRole('combobox', { name: 'Status' })
     expect(status).toHaveAttribute('aria-disabled', 'true')
     expect(status).toHaveTextContent('În lucru')
+  })
+})
+
+describe('FieldOperationForm – lucrare încheiată (T133)', () => {
+  const initial: FieldOperationFormState = {
+    ...initialFieldOperationFormState,
+    field_id: 'f1',
+    operation_type: 'harvesting',
+    operation_template_id: '3',
+    machine_id: '1',
+    area_planned_ha: '5',
+    status: 'completed',
+  }
+  const fields = [{ id: 'f1', name: 'Lot 1', area_ha: 5 }] as Field[]
+  const locked = ['Teren', 'Tip operațiune', 'Template (opțional)', 'Cultură', 'Mașină', 'Operator']
+
+  it('la una finalizată se pot schimba doar notele', async () => {
+    renderWithProviders(
+      <Harness mode="edit" savedStatus="completed" initial={initial} fields={fields} />
+    )
+    for (const name of [...locked, 'Echipament', 'Status']) {
+      expect(
+        screen.getByRole('combobox', { name: new RegExp(name.split(' (')[0]) })
+      ).toHaveAttribute('aria-disabled', 'true')
+    }
+    expect(screen.getByLabelText('Suprafață (ha)')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Adaugă/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Se mai pot schimba doar notele/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Note'), 'observație')
+    expect(screen.getByLabelText('Note')).toHaveValue('observație')
+  })
+
+  it('una anulată poate fi readusă la planificată; restul rămâne blocat până la salvare', async () => {
+    renderWithProviders(
+      <Harness
+        mode="edit"
+        savedStatus="canceled"
+        initial={{ ...initial, status: 'canceled' }}
+        fields={fields}
+      />
+    )
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Planificată' }))
+    expect(screen.getByRole('combobox', { name: 'Mașină' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    expect(screen.getByText(/treci-o pe „Planificată”/)).toBeInTheDocument()
   })
 })
