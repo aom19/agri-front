@@ -130,7 +130,7 @@ describe('FieldDetailPage', { timeout: 20000 }, () => {
     ])
 
     expect(await screen.findByRole('heading', { name: 'Tarla Est' })).toBeInTheDocument()
-    expect(screen.getByText('Grâu · Sezon 2026/2027')).toBeInTheDocument()
+    expect(await screen.findByText('Grâu · Sezon 2026/2027')).toBeInTheDocument()
     expect(screen.getByText('Cadastral 2925501.003.01')).toBeInTheDocument()
     expect(screen.getByTestId('parcel-map')).toHaveTextContent('Tarla Est')
     expect(await screen.findByText('Arat')).toBeInTheDocument()

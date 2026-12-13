@@ -1,10 +1,12 @@
 import { api } from './axios'
+import type { DataScope } from './roles.api'
 
 export type UserProfile = {
   user_id: number
   email: string
   role_id: number
   role_code: string
+  data_scope: DataScope
   role: string
   first_name: string
   last_name: string

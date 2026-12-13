@@ -19,6 +19,7 @@ export const auditEntityLabels: Record<string, EntityLabel> = {
   operation_package: { one: 'pachet de lucrări', many: 'Pachete de lucrări' },
   operator: { one: 'operator', many: 'Operatori' },
   user: { one: 'utilizator', many: 'Utilizatori' },
+  role: { one: 'rol', many: 'Roluri' },
   settings: { one: 'setări fermă', many: 'Setări fermă' },
   resource_type: { one: 'tip de resursă', many: 'Tipuri de resurse' },
   operation_type: { one: 'tip de operațiune', many: 'Tipuri de operațiuni' },

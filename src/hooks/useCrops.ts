@@ -29,22 +29,22 @@ export function useSeasons() {
   })
 }
 
-export function useCrops() {
+export function useCrops(enabled = true) {
   const ready = useAuthReady()
   return useQuery({
     queryKey: CROPS_KEY,
     queryFn: cropsApi.getCrops,
-    enabled: ready,
+    enabled: ready && enabled,
     staleTime: 5 * 60 * 1000,
   })
 }
 
-export function useFieldCrops(filter: FieldCropFilter = {}) {
+export function useFieldCrops(filter: FieldCropFilter = {}, enabled = true) {
   const ready = useAuthReady()
   return useQuery({
     queryKey: [...FIELD_CROPS_KEY, filter],
     queryFn: () => cropsApi.getFieldCrops(filter),
-    enabled: ready,
+    enabled: ready && enabled,
     staleTime: 60 * 1000,
   })
 }

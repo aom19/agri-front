@@ -4,26 +4,26 @@ import { useAuthStore } from '../store/auth.store'
 
 export const NOTIFICATIONS_KEY = ['notifications']
 
-export function useNotifications(params?: { unread?: boolean; limit?: number }) {
+export function useNotifications(params?: { unread?: boolean; limit?: number }, enabled = true) {
   const initialized = useAuthStore((s) => s.initialized)
   const accessToken = useAuthStore((s) => s.accessToken)
 
   return useQuery({
     queryKey: [...NOTIFICATIONS_KEY, accessToken, params ?? {}],
     queryFn: () => notificationsApi.getAll(params),
-    enabled: initialized && !!accessToken,
+    enabled: enabled && initialized && !!accessToken,
     refetchInterval: 30_000,
   })
 }
 
-export function useNotificationCount() {
+export function useNotificationCount(enabled = true) {
   const initialized = useAuthStore((s) => s.initialized)
   const accessToken = useAuthStore((s) => s.accessToken)
 
   return useQuery({
     queryKey: [...NOTIFICATIONS_KEY, 'count', accessToken],
     queryFn: () => notificationsApi.countUnread(),
-    enabled: initialized && !!accessToken,
+    enabled: enabled && initialized && !!accessToken,
     refetchInterval: 30_000,
   })
 }

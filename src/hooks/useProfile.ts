@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { profileApi, type UpdateProfileRequest } from '../api/profile.api'
+import type { DataScope } from '../api/roles.api'
 import { useAuthStore } from '../store/auth.store'
 
 export const PROFILE_KEY = ['profile']
@@ -19,6 +20,12 @@ export function useRoleCode(): string | undefined {
   const { data: profile } = useProfile()
   const user = useAuthStore((s) => s.user)
   return (profile?.role_code ?? profile?.role ?? user?.role)?.toLowerCase()
+}
+
+/** Ce date vede contul (T148): doar lucrările lui sau toată ferma; undefined până vine profilul. */
+export function useDataScope(): DataScope | undefined {
+  const { data: profile } = useProfile()
+  return profile?.data_scope
 }
 
 export function useUpdateProfile() {

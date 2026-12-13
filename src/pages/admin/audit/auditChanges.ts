@@ -1,4 +1,5 @@
 import type { AuditEntry } from '../../../api/audit.types'
+import type { DataScope } from '../../../api/roles.api'
 import { implementTypeOptions } from '../../../schemas/implement.schema'
 import { operationTypeLabel } from '../../../schemas/operation.schema'
 import { resourceUnitLabel } from '../../../schemas/resource.schema'
@@ -12,6 +13,7 @@ import {
   stockMovementReasonMeta,
 } from '../../../utils/stockMovements'
 import { formatHours } from '../../field-operations/schedule'
+import { dataScopeLabels, permissionLabel } from '../roles/rolePermissions'
 
 /** Numele din spatele id-urilor păstrate în jurnal; lipsesc pentru ce s-a șters între timp. */
 export type AuditLookups = {
@@ -43,6 +45,11 @@ const quantity: Formatter = (value, { unit }) => withUnit(formatStockQuantity(Nu
 const price: Formatter = (value, { unit }) =>
   unit ? `${formatLei(Number(value))}/${unit}` : formatLei(Number(value))
 
+const permissionList: Formatter = (value) =>
+  Array.isArray(value)
+    ? value.map((name) => permissionLabel(String(name))).join(', ')
+    : String(value)
+
 const movementTypeLabels: Record<string, string> = {
   in: 'Intrare',
   out: 'Ieșire',
@@ -64,6 +71,13 @@ const changeFields: Record<string, ChangeField> = {
     label: 'Rol',
     format: (value, { lookups }) => lookups.roles.get(Number(value)) ?? `#${value}`,
   },
+  data_scope: {
+    label: 'Ce date vede',
+    format: (value) => dataScopeLabels[value as DataScope] ?? String(value),
+  },
+  permissions: { label: 'Permisiuni', format: permissionList },
+  added_permissions: { label: 'Permisiuni adăugate', format: permissionList },
+  removed_permissions: { label: 'Permisiuni scoase', format: permissionList },
   email_confirmed: { label: 'E-mail confirmat', format: yesNo },
   temporary_password: { label: 'Parolă temporară', format: yesNo },
   status: {

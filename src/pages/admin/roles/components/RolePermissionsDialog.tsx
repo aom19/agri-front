@@ -13,6 +13,7 @@ import {
 } from '@mui/material'
 import type { Role } from '../../../../api/roles.api'
 import { useRolePermissions } from '../../../../hooks/useRoles'
+import { dataScopeLabels } from '../rolePermissions'
 
 type RolePermissionsDialogProps = {
   role: Role | null
@@ -24,11 +25,16 @@ export default function RolePermissionsDialog({ role, onClose }: RolePermissions
 
   return (
     <Dialog open={!!role} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{role ? `Permisiuni: ${role.name} (${role.code})` : 'Permisiuni'}</DialogTitle>
+      <DialogTitle>{role ? `Permisiuni: ${role.name}` : 'Permisiuni'}</DialogTitle>
       <DialogContent>
         {role?.description && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             {role.description}
+          </Typography>
+        )}
+        {role && (
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            Ce date vede: <strong>{dataScopeLabels[role.data_scope].toLowerCase()}</strong>
           </Typography>
         )}
         {isPending ? (

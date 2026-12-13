@@ -152,8 +152,8 @@ export default function OperationTemplatesPage() {
     q: debouncedSearch,
     ...pagination.params,
   })
-  const { data: resources } = useResources()
-  const { data: crops } = useCrops()
+  const { data: resources } = useResources({}, useHasPermission('resources:read'))
+  const { data: crops } = useCrops(useHasPermission('crops:read'))
 
   const createMutation = useCreateOperationTemplate()
   const updateMutation = useUpdateOperationTemplate()

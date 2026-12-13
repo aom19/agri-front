@@ -28,6 +28,7 @@ import {
   type MachineStatusValue,
   type MachineTypeValue,
 } from '../../../schemas/machine.schema'
+import { useDataScope } from '../../../hooks/useProfile'
 import ResponsiveTable from '../../../components/ResponsiveTable'
 import ListEmptyState from '../../../components/ListEmptyState'
 
@@ -70,6 +71,9 @@ export default function MachinesTable({
   footer,
   onResetSearch,
 }: MachinesTableProps) {
+  // alimentările arată activitatea întregii ferme (T148)
+  const canSeeRefuels = useDataScope() === 'all'
+
   return (
     <Card>
       <CardContent>
@@ -143,7 +147,7 @@ export default function MachinesTable({
                     </IconButton>
                   </Tooltip>
 
-                  {machine.fuel_type !== 'electric' && (
+                  {canSeeRefuels && machine.fuel_type !== 'electric' && (
                     <Tooltip title="Alimentările mașinii">
                       <IconButton
                         size="small"

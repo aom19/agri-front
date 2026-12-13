@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { DataScope } from '../../api/roles.api'
 import { findNavLabel, isNavPathActive, navConfig, visibleNavSections } from '../routeConfig'
 
 describe('routeConfig', () => {
@@ -28,20 +29,22 @@ describe('routeConfig', () => {
     expect(groups.map((g) => g.label)).toEqual(['Nomenclatoare', 'Administrare'])
   })
 
-  const menu = (permissions: string[], role?: string) =>
-    visibleNavSections(new Set(permissions), role).flatMap((section) =>
+  const menu = (permissions: string[], scope?: DataScope) =>
+    visibleNavSections(new Set(permissions), scope).flatMap((section) =>
       section.items.flatMap((item) =>
         item.type === 'leaf' ? [item.label] : item.children.map((c) => `${item.label} › ${c.label}`)
       )
     )
 
-  // T70 (T43): operatorul are în meniu doar lucrările lui, fără pagini de administrare,
-  // chiar dacă ar primi din greșeală o permisiune de citire (de exemplu crops:read).
-  it('operatorul vede doar paginile lui', () => {
+  // T70 (T43), T148: meniul vine din permisiuni și din ce date vede rolul, nu din numele lui
+  it('cine vede doar lucrările lui are raportul propriu, nu activitatea fermei', () => {
     const operator = ['field_operations:read', 'field_operations:execute', 'notifications:read']
     const expected = ['Tablou de bord', 'Rapoartele mele', 'Operațiuni pe teren', 'Alocări']
-    expect(menu(operator, 'operator')).toEqual(expected)
-    expect(menu([...operator, 'crops:read', 'operations:read'], 'operator')).toEqual(expected)
+    expect(menu(operator, 'own')).toEqual(expected)
+    const withMachines = menu([...operator, 'machines:read'], 'own')
+    expect(withMachines).toContain('Mașini')
+    expect(withMachines).not.toContain('Alimentări')
+    expect(menu(['machines:read'], 'all')).toContain('Alimentări')
   })
 
   it('managerul vede ferma, fără administrarea conturilor', () => {
@@ -54,7 +57,7 @@ describe('routeConfig', () => {
         'fields:read',
         'operations:read',
       ],
-      'manager'
+      'all'
     )
     expect(items).toContain('Nomenclatoare › Template-uri')
     expect(items).not.toContain('Rapoartele mele')
@@ -62,7 +65,7 @@ describe('routeConfig', () => {
   })
 
   it('o secțiune fără nicio intrare vizibilă dispare', () => {
-    const sections = visibleNavSections(new Set(), 'viewer')
+    const sections = visibleNavSections(new Set(), 'all')
     expect(sections.map((s) => s.label)).toEqual([undefined])
   })
 })
