@@ -232,6 +232,9 @@ export function useCompleteFieldOperation() {
     onSuccess: (result) => {
       if (isQueued(result)) return
       queryClient.invalidateQueries({ queryKey: FIELD_OPERATIONS_KEY })
+      // semănatul trece hibridul și data pe cultura terenului
+      queryClient.invalidateQueries({ queryKey: ['field-crops'] })
+      queryClient.invalidateQueries({ queryKey: ['map'] })
       queryClient.invalidateQueries({ queryKey: ['resources'] })
       queryClient.invalidateQueries({ queryKey: ['stock-movements'] })
       queryClient.invalidateQueries({ queryKey: ['reports'] })

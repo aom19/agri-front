@@ -75,6 +75,9 @@ describe('useFieldOperations', () => {
     expect(fieldOperationsApi.complete).toHaveBeenCalledWith(1, { notes: 'gata' })
     expect(invalidatedKeys(completed.invalidate)).toEqual([
       FIELD_OPERATIONS_KEY,
+      // semănatul trece hibridul și data pe cultură (T150)
+      ['field-crops'],
+      ['map'],
       ['resources'],
       ['stock-movements'],
       ['reports'],

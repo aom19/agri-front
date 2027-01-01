@@ -28,7 +28,14 @@ import { useFields } from '../../../hooks/useFields'
 import { useOperationPackages } from '../../../hooks/useOperationPackages'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
-import { dayLabel, stepsForOtherCrop, stepStarts } from '../../operation-packages/packageHelpers'
+import {
+  dayLabel,
+  stepsForFieldVariety,
+  stepsForOtherCrop,
+  stepStarts,
+} from '../../operation-packages/packageHelpers'
+import { useOperationTemplates } from '../../../hooks/useOperations'
+import MissingCropAlert from './MissingCropAlert'
 
 type Props = {
   onClose: () => void
@@ -64,6 +71,7 @@ export default function FromPackageDialog({ onClose, defaultPackageId }: Props) 
   const { data: packages, isPending: packagesPending } = useOperationPackages()
   const { data: fields } = useFields()
   const { data: openCrops } = useFieldCrops({ status: 'open' })
+  const { data: templates } = useOperationTemplates()
   const { data: settings } = useFarmSettings()
   const createBatch = useCreateFieldOperationBatch()
 
@@ -85,21 +93,33 @@ export default function FromPackageDialog({ onClose, defaultPackageId }: Props) 
     [fields]
   )
 
-  // T107: lucrările se leagă de cultura deschisă a terenului; dacă pachetul e pentru alta, avertizăm
+  // lucrările se leagă de cultura deschisă a terenului; fără ea, sau cu un pachet pentru altă
+  // cultură, nu se pot planifica (T107, T150)
   const fieldCrop = field ? openCrops?.find((crop) => crop.field_id === field.id) : undefined
   const otherCropSteps = pkg && fieldCrop ? stepsForOtherCrop(pkg, fieldCrop.crop_id) : []
   const otherCropNames = [...new Set(otherCropSteps.map((step) => step.crop_name))].join(', ')
+  const steps = stepsForFieldVariety(pkg?.steps ?? [], fieldCrop, templates ?? [])
+  const missingSteps = steps.filter((item) => item.missing)
+  const noCrop = Boolean(field && openCrops && !fieldCrop)
 
   const deletedTemplate = pkg?.steps.some((step) => step.template_deleted)
   const invalidDate = dates.some((date) => !date || !date.isValid())
-  const canSubmit = Boolean(pkg && field && !deletedTemplate && !invalidDate)
+  const canSubmit = Boolean(
+    pkg &&
+    fieldCrop &&
+    templates &&
+    !deletedTemplate &&
+    !invalidDate &&
+    otherCropSteps.length === 0 &&
+    missingSteps.length === 0
+  )
 
   const submit = async () => {
     if (!pkg || !field) return
     try {
       const result = await createBatch.mutateAsync({
         package_id: pkg.id,
-        operations: pkg.steps.map((step, index) => ({
+        operations: steps.map(({ step }, index) => ({
           field_id: field.id,
           operation_template_id: step.template_id,
           planned_start_at: dates[index]!.toISOString(),
@@ -167,12 +187,20 @@ export default function FromPackageDialog({ onClose, defaultPackageId }: Props) 
               renderInput={(params) => <TextField {...params} label="Teren" />}
             />
             {fieldCrop && otherCropSteps.length > 0 && (
-              <Alert severity="warning">
+              <Alert severity="error">
                 Pe {field?.name} e cultura {fieldCrop.crop_name}, dar pachetul are lucrări pentru{' '}
                 {otherCropNames}: {otherCropSteps.map((step) => step.template_name).join(', ')}.
-                Dacă planifici pachetul, costurile lui intră la cultura {fieldCrop.crop_name}.
+                Alege un pachet potrivit culturii.
               </Alert>
             )}
+            {fieldCrop && missingSteps.length > 0 && (
+              <Alert severity="error">
+                Pe {field?.name} e hibridul {fieldCrop.variety_name}, care nu are template pentru:{' '}
+                {missingSteps.map((item) => item.step.operation_label).join(', ')}. Adaugă-l din
+                Configurare → Nomenclatoare → Template-uri.
+              </Alert>
+            )}
+            {field && noCrop && <MissingCropAlert fieldId={field.id} />}
             <DateTimePicker
               label="Începe"
               value={startAt}
@@ -195,7 +223,7 @@ export default function FromPackageDialog({ onClose, defaultPackageId }: Props) 
                   după aceea.
                 </Typography>
                 <Stack spacing={1.5}>
-                  {pkg.steps.map((step, index) => (
+                  {steps.map(({ step, replaced }, index) => (
                     <Stack
                       key={step.id ?? index}
                       direction={{ xs: 'column', sm: 'row' }}
@@ -209,6 +237,11 @@ export default function FromPackageDialog({ onClose, defaultPackageId }: Props) 
                         <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>
                           {step.operation_label} · {dayLabel(step.offset_days)}
                         </Typography>
+                        {replaced && (
+                          <Typography sx={{ fontSize: '0.78rem', color: 'success.dark' }}>
+                            Potrivit hibridului de pe teren: {fieldCrop?.variety_name}
+                          </Typography>
+                        )}
                         {step.template_deleted && (
                           <Typography sx={{ fontSize: '0.78rem', color: 'error.main' }}>
                             Template-ul a fost șters; schimbă lucrarea în pachet.

@@ -5,6 +5,7 @@ import {
   formStatusOptions,
   formStateToPayload,
   initialFieldOperationFormState,
+  templateFits,
   validateFieldOperation,
   withFieldArea,
 } from '../formState'
@@ -27,9 +28,34 @@ describe('formState', () => {
   })
 
   it('tipul e obligatoriu în formular', () => {
-    expect(validateFieldOperation({ ...initialFieldOperationFormState, field_id: 'f1' })).toEqual({
-      operation_type: 'Alege tipul operațiunii.',
+    const state = { ...initialFieldOperationFormState, field_id: 'f1', field_crop_id: '4' }
+    expect(validateFieldOperation(state)).toEqual({ operation_type: 'Alege tipul operațiunii.' })
+  })
+
+  // T150: fără cultură pe teren nu se fac lucrări
+  it('cere o cultură pe terenul ales', () => {
+    const state = {
+      ...initialFieldOperationFormState,
+      field_id: 'f1',
+      operation_type: 'plowing' as const,
+    }
+    expect(validateFieldOperation(state)).toEqual({
+      field_crop_id: 'Lucrarea are nevoie de o cultură pe teren.',
     })
+  })
+
+  it('template-urile se potrivesc culturii și hibridului de pe teren', () => {
+    const glosa = { crop_id: 1, variety_id: 11 }
+    const noHybrid = { crop_id: 1, variety_id: null }
+    const general = {}
+    const crop = { crop_id: 1 }
+    const own = { crop_id: 1, crop_variety_id: 11 }
+    const otherHybrid = { crop_id: 1, crop_variety_id: 12 }
+    const otherCrop = { crop_id: 2, crop_variety_id: 21 }
+    const all = [general, crop, own, otherHybrid, otherCrop]
+    expect(all.filter((t) => templateFits(t, glosa))).toEqual([general, crop, own])
+    expect(all.filter((t) => templateFits(t, noHybrid))).toEqual([general, crop, own, otherHybrid])
+    expect(all.filter((t) => templateFits(t, null))).toEqual([general])
   })
 
   it('o operațiune cu template se deschide cu tipul template-ului', () => {

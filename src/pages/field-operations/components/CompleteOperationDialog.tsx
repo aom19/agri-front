@@ -39,6 +39,7 @@ import { CREW_ROLE_LABELS } from '../crews'
 import { formatHours } from '../schedule'
 import { isQueued, offlineLabel, QUEUED_MESSAGE } from '../../../offline/offlineActions'
 import ResponsiveTable from '../../../components/ResponsiveTable'
+import SeedingSection from './SeedingSection'
 
 type CompleteOperationDialogProps = {
   open: boolean
@@ -71,12 +72,17 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
   const show = useNotificationStore((state) => state.show)
   const complete = useCompleteFieldOperation()
   const canAdjustStock = useHasPermission('resources:write')
+  const canChangeVariety = useHasPermission('crops:write')
   const canAdjustHours = useHasPermission('field_operations:write')
 
   const [notes, setNotes] = useState('')
   const [showResources, setShowResources] = useState(false)
   const [consume, setConsume] = useState(true)
   const [overrides, setOverrides] = useState<Record<number, string>>({})
+  // la semănat: sămânța aleasă în locul celei din normă (null = cea din normă, dacă există)
+  const [chosenSeed, setChosenSeed] = useState<number | null>(null)
+  const [seedQuantity, setSeedQuantity] = useState('')
+  const [replaceVariety, setReplaceVariety] = useState(false)
   // orele utilajelor de sprijin, pe id-ul echipajului; gol = orele lucrării
   const [showCrewHours, setShowCrewHours] = useState(false)
   const [crewHours, setCrewHours] = useState<Record<number, string>>({})
@@ -88,7 +94,27 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
   const workedHours = Math.round((operation.worked_hours ?? 0) * 100) / 100
   // estimarea pe suprafața planificată: „Am terminat” = toată suprafața
   const { data: estimate, isPending: estimateLoading } = useConsumptionEstimate(operation.id, null)
-  const rows = estimate?.items ?? []
+  const seeding = estimate?.seeding
+  const normSeed = seeding?.seed_resource_id ?? null
+  const seedId = chosenSeed ?? normSeed
+  const seed = seeding?.seeds.find((option) => option.resource_id === seedId)
+  // sămânța aleasă ia locul celei din normă, în aceeași cantitate
+  const rows = (estimate?.items ?? []).map((row) =>
+    seed && row.resource_id === normSeed
+      ? { ...row, resource_id: seed.resource_id, resource_name: seed.name }
+      : row
+  )
+  const hasSeedNorm = rows.some((row) => row.category === 'seed')
+  const seedRow = rows.find((row) => row.resource_id === seedId)
+  const handleSeedChange = (next: number | null) => {
+    setChosenSeed(next === normSeed ? null : next)
+    setReplaceVariety(false)
+    // cantitatea corectată rămâne a seminței alese
+    if (seedId != null && next != null && overrides[seedId] != null) {
+      const { [seedId]: value, ...rest } = overrides
+      setOverrides({ ...rest, [next]: value })
+    }
+  }
   const area = estimate?.area_ha ?? operation.area_planned_ha
 
   const buildPayload = (): FieldOperationCompletionPayload | null => {
@@ -108,6 +134,21 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
       payload.consume_from_template = consume
       payload.resources = resources
     }
+    if (canAdjustStock && chosenSeed != null) {
+      if (normSeed != null) {
+        payload.seed_resource_id = chosenSeed
+      } else if (consume) {
+        // fără normă, sămânța se scade cu cantitatea scrisă
+        const quantity = toNumber(seedQuantity)
+        if (quantity == null || quantity <= 0) {
+          setError('Scrie cantitatea de sămânță folosită.')
+          return null
+        }
+        payload.consume_from_template = true
+        payload.resources = [...(payload.resources ?? []), { resource_id: chosenSeed, quantity }]
+      }
+    }
+    if (canChangeVariety && replaceVariety) payload.replace_variety = true
     const crewHoursPayload: { crew_id: number; machine_hours: number }[] = []
     for (const [crewId, value] of Object.entries(crewHours)) {
       if (value.trim() === '') continue
@@ -185,6 +226,26 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
               planificată, iar motorina din alimentări.
             </Typography>
           </Box>
+          {seeding && (
+            <SeedingSection
+              seeding={seeding}
+              hasSeedNorm={hasSeedNorm}
+              seedId={seedId}
+              quantity={
+                seedRow
+                  ? toNumber(overrides[seedRow.resource_id] ?? String(seedRow.quantity))
+                  : toNumber(seedQuantity)
+              }
+              manualQuantity={seedQuantity}
+              consume={consume}
+              replaceVariety={replaceVariety}
+              canChooseSeed={canAdjustStock}
+              canChangeVariety={canChangeVariety}
+              onSeedChange={handleSeedChange}
+              onManualQuantityChange={setSeedQuantity}
+              onReplaceVarietyChange={setReplaceVariety}
+            />
+          )}
           <TextField
             label="Observații (opțional)"
             value={notes}
