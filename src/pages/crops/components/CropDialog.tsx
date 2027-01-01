@@ -36,6 +36,9 @@ function CropForm({ crop, onClose }: { crop: Crop | null; onClose: () => void })
   const [code, setCode] = useState(crop?.code ?? '')
   const [category, setCategory] = useState(crop?.category ?? '')
   const [yieldUnit, setYieldUnit] = useState(crop?.yield_unit ?? 't')
+  const [rotation, setRotation] = useState(
+    crop?.rotation_years != null ? String(crop.rotation_years) : ''
+  )
   const [notes, setNotes] = useState(crop?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   const pending = create.isPending || update.isPending
@@ -45,6 +48,14 @@ function CropForm({ crop, onClose }: { crop: Crop | null; onClose: () => void })
       setError('Numele culturii este obligatoriu.')
       return
     }
+    const rotationYears = rotation.trim() === '' ? null : Number(rotation)
+    if (
+      rotationYears != null &&
+      (!Number.isInteger(rotationYears) || rotationYears < 1 || rotationYears > 10)
+    ) {
+      setError('Rotația trebuie să fie un număr întreg de ani, între 1 și 10.')
+      return
+    }
     setError(null)
     const payload: CropPayload = {
       name: name.trim(),
@@ -52,6 +63,7 @@ function CropForm({ crop, onClose }: { crop: Crop | null; onClose: () => void })
       category: category.trim(),
       yield_unit: yieldUnit.trim() || 't',
       notes,
+      rotation_years: rotationYears,
     }
     const options = {
       onSuccess: () => {
@@ -101,6 +113,15 @@ function CropForm({ crop, onClose }: { crop: Crop | null; onClose: () => void })
               sx={{ minWidth: 140 }}
             />
           </Stack>
+          <TextField
+            label="Revine pe același teren după (ani)"
+            value={rotation}
+            onChange={(event) => setRotation(event.target.value)}
+            size="small"
+            fullWidth
+            slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+            helperText="Ex. 4 = semănată în 2024, poate reveni în 2028. Lasă gol la lucernă și la culturile fără regulă"
+          />
           <TextField
             label="Observații"
             value={notes}

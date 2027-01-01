@@ -246,3 +246,24 @@ export function useRecordWorkHarvest() {
     },
   })
 }
+
+/** Avertismentul de rotație la atribuirea culturii; fără teren, sezon sau cultură nu se cere nimic. */
+export function useRotationCheck(
+  fieldId: string,
+  seasonId: number,
+  cropId: number,
+  excludeId?: number
+) {
+  const ready = useAuthReady()
+  return useQuery({
+    queryKey: [...FIELD_CROPS_KEY, 'rotation', fieldId, seasonId, cropId, excludeId ?? null],
+    queryFn: () =>
+      cropsApi.checkRotation({
+        field_id: fieldId,
+        season_id: seasonId,
+        crop_id: cropId,
+        ...(excludeId ? { exclude_id: excludeId } : {}),
+      }),
+    enabled: ready && Boolean(fieldId && seasonId && cropId),
+  })
+}

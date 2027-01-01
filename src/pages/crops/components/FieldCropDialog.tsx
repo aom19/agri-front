@@ -16,11 +16,13 @@ import {
   useCreateFieldCrop,
   useCropVarieties,
   useFieldCropWorks,
+  useRotationCheck,
   useUpdateFieldCrop,
 } from '../../../hooks/useCrops'
 import { useFields } from '../../../hooks/useFields'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
+import WorkChecksAlert from '../../field-operations/components/WorkChecksAlert'
 import CropWorksList from './CropWorksList'
 import {
   datesBeforePlanting,
@@ -109,6 +111,7 @@ function FieldCropForm({
     item?.expected_yield_per_ha != null ? String(item.expected_yield_per_ha) : ''
   )
   const [notes, setNotes] = useState(item?.notes ?? '')
+  const { data: rotation } = useRotationCheck(fieldId, Number(seasonId), Number(cropId), item?.id)
   const [error, setError] = useState<string | null>(null)
   const pending = create.isPending || update.isPending
   const selectedField = (fields ?? []).find((field) => field.id === fieldId)
@@ -333,6 +336,7 @@ function FieldCropForm({
             multiline
             minRows={2}
           />
+          <WorkChecksAlert checks={rotation} />
           {misfitWorks.length > 0 && (
             <Alert severity="warning">
               Nu se potrivesc cu noua alegere. Schimbă-le template-ul sau anulează-le, apoi

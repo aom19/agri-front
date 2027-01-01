@@ -144,6 +144,9 @@ export default function CropDetail({
             {[
               crop.category || 'fără categorie',
               `producția în ${crop.yield_unit}`,
+              crop.rotation_years
+                ? `revine pe același teren după ${crop.rotation_years === 1 ? 'un an' : `${crop.rotation_years} ani`}`
+                : null,
               crop.code ? `cod ${crop.code}` : null,
             ]
               .filter(Boolean)

@@ -1,3 +1,4 @@
+import type { WorkCheck } from './fieldOperation.api'
 import { api } from './axios'
 import { listParams, type PageParams, type Paginated } from './pagination'
 
@@ -31,6 +32,8 @@ export type Crop = {
   /** Culoarea culturii, aceeași ca pe harta fermei (#RRGGBB). */
   color: string
   harvest_resource_id?: number | null
+  /** După câți ani poate reveni pe același teren; lipsă = fără regulă (T154). */
+  rotation_years?: number | null
   created_at: string
   updated_at: string
 }
@@ -41,6 +44,7 @@ export type CropPayload = {
   category: string
   yield_unit: string
   notes: string
+  rotation_years?: number | null
 }
 
 export type CropVarietyKind = 'hybrid' | 'variety'
@@ -247,6 +251,12 @@ export const cropsApi = {
         harvest: WorkHarvest
       }>(`/field-operations/${operationId}/harvest`, { quantity, to_stock: toStock })
       .then((r) => r.data.harvest),
+  checkRotation: (params: {
+    field_id: string
+    season_id: number
+    crop_id: number
+    exclude_id?: number
+  }) => api.get<WorkCheck[]>('/field-crops/rotation-check', { params }).then((r) => r.data),
   getFieldCropWorks: (id: number) =>
     api.get<FieldCropWork[]>(`/field-crops/${id}/works`).then((r) => r.data),
   closeFieldCrop: (id: number, payload: FieldCropClosePayload) =>

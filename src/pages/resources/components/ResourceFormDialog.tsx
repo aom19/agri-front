@@ -98,6 +98,11 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
     (variety) => !variety.archived || variety.id === resource?.crop_variety_id
   )
   const isSeed = formState.category === 'seed'
+  const isPesticide = formState.category === 'pesticide'
+  const [waitingDays, setWaitingDays] = useState(
+    resource?.pre_harvest_days != null ? String(resource.pre_harvest_days) : ''
+  )
+  const [waitingError, setWaitingError] = useState<string>()
   const submitting = createResource.isPending || updateResource.isPending
   const isCreate = resource == null
   // stocul, prețul mediu și normele sunt deja în unitatea asta (T137)
@@ -133,6 +138,14 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
       return
     }
 
+    const waiting = isPesticide && waitingDays.trim() !== '' ? Number(waitingDays) : null
+    if (waiting != null && (!Number.isInteger(waiting) || waiting < 0 || waiting > 365)) {
+      setWaitingError('Scrie un număr întreg de zile, între 0 și 365.')
+      show('Verifică datele introduse în formular.', 'warning')
+      return
+    }
+
+    setWaitingError(undefined)
     setFormErrors({})
     const values = validation.data
     const payload = {
@@ -142,6 +155,7 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
       minimum_quantity: Number(values.minimumQuantity),
       notes: values.notes || null,
       crop_variety_id: values.category === 'seed' && varietyId ? Number(varietyId) : null,
+      pre_harvest_days: waiting,
     }
 
     try {
@@ -258,6 +272,22 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
                 </MenuItem>
               ))}
             </TextField>
+          )}
+
+          {isPesticide && (
+            <TextField
+              label="Timp de pauză până la recoltat (zile)"
+              value={waitingDays}
+              onChange={(event) => setWaitingDays(event.target.value)}
+              disabled={submitting}
+              error={Boolean(waitingError)}
+              helperText={
+                waitingError ??
+                'De pe eticheta produsului. Apare un avertisment dacă recoltatul e planificat prea devreme.'
+              }
+              slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+              fullWidth
+            />
           )}
 
           <TextField
