@@ -60,6 +60,7 @@ import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import { resourceCategoryLabel } from '../../utils/resourceCategories'
 import { formatLei, formatMoney, formatStockQuantity } from '../../utils/stockMovements'
 import StatTile from '../reports/components/StatTile'
+import PlannedNeedsTab from './components/PlannedNeedsTab'
 import ResourceFormDialog from './components/ResourceFormDialog'
 import ListEmptyState from '../../components/ListEmptyState'
 
@@ -80,7 +81,7 @@ type MovementTarget = { resource: Resource; reason: ManualStockMovementReason }
 export default function ResourcesPage() {
   const navigate = useNavigate()
   const { values, update } = useUrlFilters(PAGE_FILTER_KEYS)
-  const tab = values.tab === 'movements' ? 'movements' : 'stock'
+  const tab = values.tab === 'movements' || values.tab === 'planned' ? values.tab : 'stock'
   const belowOnly = values.below === '1'
   const show = useNotificationStore((state) => state.show)
   const canWrite = useHasPermission('resources:write')
@@ -217,15 +218,18 @@ export default function ResourcesPage() {
 
       <Tabs
         value={tab}
-        onChange={(_, next: string) => update({ tab: next === 'movements' ? 'movements' : '' })}
+        onChange={(_, next: string) => update({ tab: next === 'stock' ? '' : next })}
         sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
       >
         <Tab value="stock" label="Stoc acum" />
         <Tab value="movements" label="Mișcări" />
+        <Tab value="planned" label="Necesar" />
       </Tabs>
 
       {tab === 'movements' ? (
         <StockJournal />
+      ) : tab === 'planned' ? (
+        <PlannedNeedsTab />
       ) : (
         <>
           <Box sx={{ mb: 2 }}>

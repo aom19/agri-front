@@ -47,6 +47,31 @@ export function useStockSummary() {
   })
 }
 
+/** Necesarul lucrărilor nefinalizate; se recitește la fiecare deschidere, pentru că îl schimbă și planificarea. */
+export function usePlannedNeeds(excludeOperationId?: number | null, enabled = true) {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...RESOURCES_KEY, 'planned-needs', excludeOperationId ?? null],
+    queryFn: () => resourceApi.getPlannedNeeds(excludeOperationId),
+    enabled: enabled && initialized && !!accessToken,
+    staleTime: 0,
+  })
+}
+
+export function usePlannedNeedWorks(resourceId: number) {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...RESOURCES_KEY, 'planned-works', resourceId],
+    queryFn: () => resourceApi.getPlannedNeedWorks(resourceId),
+    enabled: initialized && !!accessToken,
+    staleTime: 0,
+  })
+}
+
 /** Numărul de resurse pe categorie, pentru butoanele de filtrare. */
 export function useResourceCategoryCounts() {
   const initialized = useAuthStore((s) => s.initialized)
