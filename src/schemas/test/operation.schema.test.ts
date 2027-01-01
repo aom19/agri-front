@@ -60,6 +60,7 @@ describe('operation.schema', () => {
       unit: 'ha',
       description: '',
       cropId: '',
+      cropVarietyId: '',
     }
     expect(operationTemplateFormSchema.safeParse(valid).success).toBe(true)
     const result = operationTemplateFormSchema.safeParse({

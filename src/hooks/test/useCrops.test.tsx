@@ -15,6 +15,7 @@ import {
 } from '../../test/utils'
 import {
   CROPS_KEY,
+  CROP_VARIETIES_KEY,
   FIELD_CROPS_KEY,
   SEASONS_KEY,
   useCreateCrop,
@@ -39,7 +40,14 @@ vi.mock('../../api/crops.api')
 const season = { id: 1, name: '2026' } as Season
 const crop = { id: 1, name: 'Grâu' } as Crop
 const fieldCrop = { id: 1, crop_id: 1 } as FieldCrop
-const allKeys = [SEASONS_KEY, CROPS_KEY, FIELD_CROPS_KEY, ['reports'], ['field-operations']]
+const allKeys = [
+  SEASONS_KEY,
+  CROPS_KEY,
+  CROP_VARIETIES_KEY,
+  FIELD_CROPS_KEY,
+  ['reports'],
+  ['field-operations'],
+]
 
 describe('useCrops', () => {
   beforeEach(() => {

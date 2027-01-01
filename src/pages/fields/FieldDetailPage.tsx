@@ -31,6 +31,7 @@ import ForecastDays from '../../components/ForecastDays'
 import ParcelMap, { type ParcelProperties } from '../map/components/ParcelMap'
 import CropsTab from '../reports/tabs/CropsTab'
 import WeatherTab from '../reports/tabs/WeatherTab'
+import { cropWithVariety } from '../crops/components/cropFormat'
 import FieldCropsSection from './detail/FieldCropsSection'
 import FieldOperationsSection from './detail/FieldOperationsSection'
 
@@ -163,7 +164,7 @@ export default function FieldDetailPage() {
                 color={openCrop ? 'success' : 'default'}
                 label={
                   openCrop
-                    ? `${openCrop.crop_name} · ${openCrop.season_name}`
+                    ? `${cropWithVariety(openCrop)} · ${openCrop.season_name}`
                     : 'Fără cultură deschisă'
                 }
               />

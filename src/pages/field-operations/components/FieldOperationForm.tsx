@@ -22,6 +22,7 @@ import type { OperationTemplate } from '../../../api/operation.api'
 import { type OperationTypeValue } from '../../../schemas/operation.schema'
 import { operationTypeMenuItems } from '../../../components/operationTypeMenuItems'
 import type { FieldCrop } from '../../../api/crops.api'
+import { cropWithVariety } from '../../crops/components/cropFormat'
 import { useFieldOperationConflicts } from '../../../hooks/useFieldOperations'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { conflictParamsFromForm, describeConflict } from '../conflict.helpers'
@@ -147,21 +148,27 @@ export default function FieldOperationForm({
   const templateOptions = useMemo(() => {
     if (!state.operation_type) return []
     const forType = operationTemplates.filter((t) => t.operation_type === state.operation_type)
+    // întâi template-ul scris pentru hibridul terenului, apoi cel al culturii, apoi cele generice;
+    // la urmă cele pentru alt hibrid al aceleiași culturi și cele pentru altă cultură
     const rank = (t: OperationTemplate) => {
-      if (!t.crop_id) return 1
-      if (selectedCrop && t.crop_id === selectedCrop.crop_id) return 0
-      return 2
+      if (!t.crop_id) return 2
+      if (!selectedCrop || t.crop_id !== selectedCrop.crop_id) return 4
+      if (!t.crop_variety_id) return 1
+      return t.crop_variety_id === selectedCrop.variety_id ? 0 : 3
+    }
+    const tags: Record<number, (t: OperationTemplate) => string> = {
+      0: (t) => `recomandat pentru ${t.crop_name} · ${t.crop_variety_name}`,
+      1: (t) => `recomandat pentru ${t.crop_name ?? 'cultura curentă'}`,
+      2: () => '',
+      3: (t) => `pentru alt hibrid: ${t.crop_variety_name}`,
+      4: (t) =>
+        `pentru ${[t.crop_name ?? 'altă cultură', t.crop_variety_name].filter(Boolean).join(' · ')}`,
     }
     return forType
       .map((template) => ({
         template,
         rank: rank(template),
-        tag:
-          rank(template) === 0
-            ? `recomandat pentru ${template.crop_name ?? 'cultura curentă'}`
-            : rank(template) === 2
-              ? `pentru ${template.crop_name ?? 'altă cultură'}`
-              : '',
+        tag: tags[rank(template)](template),
       }))
       .sort((a, b) => a.rank - b.rank || a.template.name.localeCompare(b.template.name, 'ro'))
   }, [operationTemplates, state.operation_type, selectedCrop])
@@ -347,7 +354,7 @@ export default function FieldOperationForm({
               <ListSubheader>Deschisă · implicit</ListSubheader>
               {openCrop ? (
                 <MenuItem value={String(openCrop.id)}>
-                  {openCrop.crop_name}
+                  {cropWithVariety(openCrop)}
                   <Chip size="small" color="success" label={openCrop.season_name} sx={{ ml: 1 }} />
                 </MenuItem>
               ) : (
@@ -360,7 +367,7 @@ export default function FieldOperationForm({
               )}
               {closedCrops.map((fc) => (
                 <MenuItem key={fc.id} value={String(fc.id)}>
-                  {fc.crop_name}
+                  {cropWithVariety(fc)}
                   <Chip
                     size="small"
                     color={fc.status === 'compromised' ? 'warning' : 'default'}

@@ -41,6 +41,9 @@ export type OperationTemplate = {
   unit: string
   crop_id?: number | null
   crop_name?: string | null
+  /** Template scris pentru un anumit hibrid al culturii. */
+  crop_variety_id?: number | null
+  crop_variety_name?: string | null
   created_at: string
   updated_at: string
   resources?: TemplateResource[]
@@ -62,6 +65,7 @@ export type OperationTemplatePayload = {
   description: string
   unit: string
   crop_id?: number | null
+  crop_variety_id?: number | null
   resources?: TemplateResourcePayload[]
   machine_types?: string[]
   implement_types?: string[]

@@ -45,7 +45,7 @@ import CloseFieldCropDialog from './components/CloseFieldCropDialog'
 import FieldCropDialog from './components/FieldCropDialog'
 import FieldCropStatusChip from './components/FieldCropStatusChip'
 import Section from './components/Section'
-import { formatNumber } from './components/cropFormat'
+import { cropWithVariety, formatNumber } from './components/cropFormat'
 import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
 import TablePaginationBar from '../../components/TablePaginationBar'
@@ -289,7 +289,17 @@ export default function FieldCropsPage() {
                     <TableCell sx={{ fontWeight: 600 }}>
                       <FieldLink fieldId={item.field_id} name={item.field_name} />
                     </TableCell>
-                    <TableCell>{item.crop_name}</TableCell>
+                    <TableCell>
+                      {item.crop_name}
+                      {item.variety_name && (
+                        <Typography
+                          component="span"
+                          sx={{ display: 'block', fontSize: '0.75rem', color: 'text.secondary' }}
+                        >
+                          {item.variety_name}
+                        </Typography>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <FieldCropStatusChip item={item} />
                     </TableCell>
@@ -424,7 +434,7 @@ export default function FieldCropsPage() {
         title="Confirmă ștergerea"
         description={
           deleteTarget
-            ? `Cultura „${deleteTarget.crop_name}” de pe terenul „${deleteTarget.field_name}” va fi ștearsă.`
+            ? `Cultura „${cropWithVariety(deleteTarget)}” de pe terenul „${deleteTarget.field_name}” va fi ștearsă.`
             : ''
         }
         confirmText="Șterge"

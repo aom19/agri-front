@@ -130,6 +130,8 @@ export const operationTemplateFormSchema = z.object({
   unit: z.string().trim().min(1, 'Unitatea de lucru este obligatorie.'),
   description: z.string().trim(),
   cropId: z.string().trim(),
+  // hibridul pentru care e scris template-ul; gol = toți hibrizii culturii
+  cropVarietyId: z.string().trim(),
 })
 
 // în formular tipul poate fi încă nealeas ('')

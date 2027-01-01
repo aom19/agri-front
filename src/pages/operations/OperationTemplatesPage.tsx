@@ -60,7 +60,7 @@ import {
   useUpdateOperationTemplate,
 } from '../../hooks/useOperations'
 import { useResources } from '../../hooks/useResources'
-import { useCrops } from '../../hooks/useCrops'
+import { useCrops, useCropVarieties } from '../../hooks/useCrops'
 import { resourceUnitLabel } from '../../schemas/resource.schema'
 import {
   operationTemplateFormSchema,
@@ -110,6 +110,7 @@ const initialFormState: OperationTemplateFormValues = {
   unit: 'ha',
   description: '',
   cropId: '',
+  cropVarietyId: '',
 }
 
 type ResourceRow = {
@@ -149,6 +150,7 @@ export default function OperationTemplatesPage() {
   )
   const { data: resources } = useResources()
   const { data: crops } = useCrops()
+  const { data: cropVarieties } = useCropVarieties({ include_archived: true })
 
   const createMutation = useCreateOperationTemplate()
   const updateMutation = useUpdateOperationTemplate()
@@ -182,6 +184,7 @@ export default function OperationTemplatesPage() {
       unit: item.unit,
       description: item.description,
       cropId: item.crop_id ? String(item.crop_id) : '',
+      cropVarietyId: item.crop_variety_id ? String(item.crop_variety_id) : '',
     })
     setResourceRows(
       (item.resources ?? []).map((r) => ({
@@ -284,6 +287,10 @@ export default function OperationTemplatesPage() {
       description: validation.data.description,
       unit: validation.data.unit,
       crop_id: validation.data.cropId ? Number(validation.data.cropId) : null,
+      crop_variety_id:
+        validation.data.cropId && validation.data.cropVarietyId
+          ? Number(validation.data.cropVarietyId)
+          : null,
       resources: resPayload,
       machine_types: machineTypes,
       implement_types: implementTypes,
@@ -317,6 +324,12 @@ export default function OperationTemplatesPage() {
   }
 
   const isView = formMode === 'view'
+  // hibrizii culturii alese; cel arhivat apare doar dacă template-ul îl are deja
+  const varietyOptions = (cropVarieties ?? []).filter(
+    (variety) =>
+      variety.crop_id === Number(formState.cropId) &&
+      (!variety.archived || String(variety.id) === formState.cropVarietyId)
+  )
 
   return (
     <Box sx={{ p: { xs: 2, md: 4 } }}>
@@ -429,7 +442,11 @@ export default function OperationTemplatesPage() {
                       {item.crop_name ? (
                         <Chip
                           size="small"
-                          label={item.crop_name}
+                          label={
+                            item.crop_variety_name
+                              ? `${item.crop_name} · ${item.crop_variety_name}`
+                              : item.crop_name
+                          }
                           sx={{ bgcolor: '#e8f5ee', color: '#1a5c38', fontWeight: 600 }}
                         />
                       ) : (
@@ -563,7 +580,9 @@ export default function OperationTemplatesPage() {
               select
               label="Cultură recomandată (opțional)"
               value={formState.cropId}
-              onChange={(e) => setFormState((p) => ({ ...p, cropId: e.target.value }))}
+              onChange={(e) =>
+                setFormState((p) => ({ ...p, cropId: e.target.value, cropVarietyId: '' }))
+              }
               disabled={submitting || isView}
               helperText="Template-ul apare primul la operațiunile de pe terenurile cu această cultură."
               fullWidth
@@ -577,6 +596,29 @@ export default function OperationTemplatesPage() {
                 </MenuItem>
               ))}
             </TextField>
+
+            {varietyOptions.length > 0 && (
+              <TextField
+                select
+                label="Hibrid / soi (opțional)"
+                value={formState.cropVarietyId}
+                onChange={(e) => setFormState((p) => ({ ...p, cropVarietyId: e.target.value }))}
+                disabled={submitting || isView}
+                helperText="Pentru tratamente sau norme care diferă de la un hibrid la altul: template-ul apare primul pe terenurile semănate cu el."
+                fullWidth
+                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+              >
+                <MenuItem value="">
+                  <em>Toți hibrizii culturii</em>
+                </MenuItem>
+                {varietyOptions.map((variety) => (
+                  <MenuItem key={variety.id} value={String(variety.id)}>
+                    {variety.name}
+                    {variety.archived ? ' · arhivat' : ''}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
 
             <TextField
               label="Descriere"

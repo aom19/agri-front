@@ -10,6 +10,7 @@ import {
 } from '@mui/material'
 import type { FieldCrop } from '../../../api/crops.api'
 import FieldCropStatusChip from '../../crops/components/FieldCropStatusChip'
+import { cropWithVariety } from '../../crops/components/cropFormat'
 import { formatIsoDay } from '../../../utils/dateFormat'
 import ResponsiveTable from '../../../components/ResponsiveTable'
 
@@ -57,7 +58,7 @@ export default function FieldCropsSection({ items, isLoading }: Props) {
           {sorted.map((item) => (
             <TableRow key={item.id}>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>{item.season_name}</TableCell>
-              <TableCell sx={{ fontWeight: 600 }}>{item.crop_name}</TableCell>
+              <TableCell sx={{ fontWeight: 600 }}>{cropWithVariety(item)}</TableCell>
               <TableCell>
                 <FieldCropStatusChip item={item} />
               </TableCell>

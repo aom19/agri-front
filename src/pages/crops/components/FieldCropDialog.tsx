@@ -12,11 +12,15 @@ import {
   Typography,
 } from '@mui/material'
 import type { Crop, FieldCrop, FieldCropPayload, Season } from '../../../api/crops.api'
-import { useCreateFieldCrop, useUpdateFieldCrop } from '../../../hooks/useCrops'
+import {
+  useCreateFieldCrop,
+  useCropVarieties,
+  useUpdateFieldCrop,
+} from '../../../hooks/useCrops'
 import { useFields } from '../../../hooks/useFields'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
-import { formatNumber, toOptionalNumber } from './cropFormat'
+import { formatNumber, toOptionalNumber, VARIETY_KIND_LABEL } from './cropFormat'
 
 type FieldCropDialogProps = {
   open: boolean
@@ -53,6 +57,17 @@ function FieldCropForm({
     String(item?.season_id ?? defaultSeasonId ?? seasons[0]?.id ?? '')
   )
   const [cropId, setCropId] = useState(String(item?.crop_id ?? crops[0]?.id ?? ''))
+  const [varietyId, setVarietyId] = useState(item?.variety_id ? String(item.variety_id) : '')
+  // hibrizii culturii alese; cel arhivat apare doar dacă e deja pe această cultură
+  const { data: varieties } = useCropVarieties({ include_archived: true })
+  const varietyOptions = (varieties ?? []).filter(
+    (variety) =>
+      variety.crop_id === Number(cropId) && (!variety.archived || variety.id === item?.variety_id)
+  )
+  const handleCropChange = (value: string) => {
+    setCropId(value)
+    setVarietyId('')
+  }
   const isEdit = Boolean(item)
   // deschis de pe rândul unui teren fără cultură: suprafața se preia din teren, ca la alegerea lui
   const defaultFieldArea = (fields ?? []).find((field) => field.id === defaultFieldId)?.area_ha
@@ -104,6 +119,7 @@ function FieldCropForm({
       field_id: fieldId,
       season_id: Number(seasonId),
       crop_id: Number(cropId),
+      variety_id: varietyId ? Number(varietyId) : null,
       planted_area_ha: numbers.planted,
       planted_at: plantedAt || null,
       harvested_at: harvestedAt || null,
@@ -171,7 +187,7 @@ function FieldCropForm({
               select
               label="Cultură"
               value={cropId}
-              onChange={(event) => setCropId(event.target.value)}
+              onChange={(event) => handleCropChange(event.target.value)}
               size="small"
               fullWidth
             >
@@ -181,6 +197,32 @@ function FieldCropForm({
                 </MenuItem>
               ))}
             </TextField>
+            <TextField
+              select
+              label="Hibrid / soi"
+              value={varietyId}
+              onChange={(event) => setVarietyId(event.target.value)}
+              size="small"
+              fullWidth
+              disabled={varietyOptions.length === 0}
+              helperText={
+                varietyOptions.length === 0
+                  ? 'Cultura nu are hibrizi în catalog'
+                  : 'Unul singur pe teren într-un sezon'
+              }
+              slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+            >
+              <MenuItem value="">Fără hibrid ales</MenuItem>
+              {varietyOptions.map((variety) => (
+                <MenuItem key={variety.id} value={String(variety.id)}>
+                  {variety.name}
+                  {variety.kind === 'variety' ? ` (${VARIETY_KIND_LABEL.variety.toLowerCase()})` : ''}
+                  {variety.archived ? ' · arhivat' : ''}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Stack>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             <TextField
               label="Suprafață cultivată (ha)"
               value={plantedArea}

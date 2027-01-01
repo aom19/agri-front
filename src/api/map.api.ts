@@ -23,6 +23,8 @@ export type MapCropProperties = {
   area_ha: number | null
   crop_id: number | null
   crop_name: string | null
+  /** hibridul sau soiul semănat, dacă a fost ales */
+  variety_name: string | null
   /** hex; null când terenul nu are cultură în sezon */
   color: string | null
   /** YYYY-MM-DD */

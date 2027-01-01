@@ -22,6 +22,10 @@ export type Resource = {
   quantity: number
   minimum_quantity: number
   notes: string | null
+  /** Hibridul de care e legată sămânța (doar la categoria seed). */
+  crop_variety_id?: number | null
+  crop_variety_name?: string | null
+  crop_variety_crop?: string | null
   /** Valoarea stocului la prețul mediu. */
   stock_value: number
   /** Ultimul preț de cumpărare (fără achizițiile anulate); lipsește fără achiziții. */
@@ -39,6 +43,7 @@ export type ResourcePayload = {
   unit: string
   minimum_quantity: number
   notes: string | null
+  crop_variety_id?: number | null
 }
 
 /** Filtrul de listare aplicat în API (SQL): categoria resursei și text în nume/categorie/unitate. */
