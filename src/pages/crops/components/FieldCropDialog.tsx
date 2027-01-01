@@ -12,13 +12,20 @@ import {
   Typography,
 } from '@mui/material'
 import type { Crop, FieldCrop, FieldCropPayload, Season } from '../../../api/crops.api'
-import { useCreateFieldCrop, useCropVarieties, useUpdateFieldCrop } from '../../../hooks/useCrops'
+import {
+  useCreateFieldCrop,
+  useCropVarieties,
+  useFieldCropWorks,
+  useUpdateFieldCrop,
+} from '../../../hooks/useCrops'
 import { useFields } from '../../../hooks/useFields'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
+import CropWorksList from './CropWorksList'
 import {
   datesBeforePlanting,
   formatNumber,
+  workFitsCrop,
   toOptionalNumber,
   VARIETY_KIND_LABEL,
 } from './cropFormat'
@@ -70,6 +77,18 @@ function FieldCropForm({
     setVarietyId('')
   }
   const isEdit = Boolean(item)
+  // lucrările nefinalizate cu template pentru altă cultură sau alt hibrid blochează schimbarea
+  const choiceChanged =
+    item != null &&
+    (Number(cropId) !== item.crop_id || (Number(varietyId) || null) !== (item.variety_id ?? null))
+  const { data: works } = useFieldCropWorks(choiceChanged ? item.id : null)
+  const misfitWorks = choiceChanged
+    ? (works ?? []).filter(
+        (work) =>
+          work.status !== 'completed' &&
+          !workFitsCrop(work, Number(cropId), Number(varietyId) || null)
+      )
+    : []
   // recolta din stoc stă pe resursa culturii vechi: cultura se schimbă doar după corecția la 0
   const harvestInStock = Boolean(item?.harvest_recorded_quantity)
   // deschis de pe rândul unui teren fără cultură: suprafața se preia din teren, ca la alegerea lui
@@ -314,6 +333,13 @@ function FieldCropForm({
             multiline
             minRows={2}
           />
+          {misfitWorks.length > 0 && (
+            <Alert severity="warning">
+              Nu se potrivesc cu noua alegere. Schimbă-le template-ul sau anulează-le, apoi
+              salvează:
+              <CropWorksList works={misfitWorks} />
+            </Alert>
+          )}
           {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       </DialogContent>
@@ -321,7 +347,7 @@ function FieldCropForm({
         <Button onClick={onClose} disabled={pending}>
           Renunță
         </Button>
-        <Button variant="contained" onClick={submit} disabled={pending}>
+        <Button variant="contained" onClick={submit} disabled={pending || misfitWorks.length > 0}>
           {pending ? 'Se salvează...' : 'Salvează'}
         </Button>
       </DialogActions>

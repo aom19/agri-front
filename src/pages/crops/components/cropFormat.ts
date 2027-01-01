@@ -1,3 +1,4 @@
+import type { FieldCropWork } from '../../../api/crops.api'
 import { formatIsoDay } from '../../../utils/dateFormat'
 
 /** Formatare și parsare numerică pentru paginile de culturi. */
@@ -31,4 +32,12 @@ export function datesBeforePlanting(
   const wrong = Object.entries(dates).find(([, value]) => value && value < plantedAt)
   if (!wrong) return null
   return `Data ${wrong[0]} (${formatIsoDay(wrong[1])}) este înaintea semănatului (${formatIsoDay(plantedAt)}).`
+}
+
+/** Template-ul lucrării se potrivește culturii și hibridului; aceeași regulă ca în API (T151). */
+export function workFitsCrop(work: FieldCropWork, cropId: number, varietyId: number | null) {
+  if (work.template_crop_id != null && work.template_crop_id !== cropId) return false
+  return (
+    work.template_variety_id == null || varietyId == null || work.template_variety_id === varietyId
+  )
 }

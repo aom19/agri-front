@@ -14,10 +14,11 @@ import {
   Typography,
 } from '@mui/material'
 import type { FieldCrop, FieldCropClosePayload } from '../../../api/crops.api'
-import { useCloseFieldCrop } from '../../../hooks/useCrops'
+import { useCloseFieldCrop, useFieldCropWorks } from '../../../hooks/useCrops'
 import { useNotificationStore } from '../../../store/notification.store'
 import { toIsoDate } from '../../../utils/dateFormat'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
+import CropWorksList from './CropWorksList'
 import { datesBeforePlanting, formatNumber, toOptionalNumber } from './cropFormat'
 
 type CloseFieldCropDialogProps = {
@@ -44,6 +45,11 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
   )
   const [notes, setNotes] = useState(item.notes ?? '')
   const [error, setError] = useState<string | null>(null)
+  // dacă lista nu s-a încărcat, API-ul refuză închiderea cu lista lucrărilor
+  const { data: works } = useFieldCropWorks(item.id)
+  const startedWorks = (works ?? []).filter((work) => work.status === 'in_progress')
+  const plannedWorks = (works ?? []).filter((work) => work.status === 'planned')
+  const [openWorks, setOpenWorks] = useState<FieldCropClosePayload['open_works'] | ''>('')
   const compromised = status === 'compromised'
   const recorded = item.harvest_recorded_quantity ?? 0
   const recordedText = `${formatNumber(recorded, 3)} ${item.yield_unit}`
@@ -67,6 +73,10 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
       setError('La o cultură compromisă, scrie ce s-a întâmplat.')
       return
     }
+    if (plannedWorks.length > 0 && !openWorks) {
+      setError('Alege ce se întâmplă cu lucrările planificate.')
+      return
+    }
     setError(null)
     close.mutate(
       {
@@ -76,6 +86,7 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
           closed_at: closedAt,
           production_total: parsedProduction,
           notes: notes.trim() || null,
+          ...(plannedWorks.length > 0 && openWorks ? { open_works: openWorks } : {}),
         },
       },
       {
@@ -148,6 +159,36 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
             Lucrările deja salvate rămân neschimbate. Producția se poate înregistra în stoc și după
             închidere.
           </Typography>
+          {startedWorks.length > 0 && (
+            <Alert severity="error">
+              Cultura are lucrări în lucru. Finalizează-le, apoi închide cultura:
+              <CropWorksList works={startedWorks} />
+            </Alert>
+          )}
+          {startedWorks.length === 0 && plannedWorks.length > 0 && (
+            <Alert severity="warning">
+              Cultura are lucrări planificate:
+              <CropWorksList works={plannedWorks} />
+              <RadioGroup
+                value={openWorks}
+                onChange={(event) =>
+                  setOpenWorks(event.target.value as FieldCropClosePayload['open_works'])
+                }
+                sx={{ mt: 0.5 }}
+              >
+                <FormControlLabel
+                  value="cancel"
+                  control={<Radio size="small" />}
+                  label="Anulează-le"
+                />
+                <FormControlLabel
+                  value="keep"
+                  control={<Radio size="small" />}
+                  label="Păstrează-le, se fac după închidere (ex. balotatul paielor)"
+                />
+              </RadioGroup>
+            </Alert>
+          )}
           {compromised && recorded > 0 && (
             <Alert severity="warning">
               Recolta înregistrată ({recordedText}) va fi scoasă din stoc.
@@ -164,7 +205,7 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
           variant="contained"
           color={compromised ? 'warning' : 'primary'}
           onClick={submit}
-          disabled={close.isPending}
+          disabled={close.isPending || startedWorks.length > 0}
         >
           {close.isPending ? 'Se salvează...' : 'Închide cultura'}
         </Button>

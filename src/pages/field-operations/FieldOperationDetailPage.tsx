@@ -38,7 +38,11 @@ import {
   Typography,
 } from '@mui/material'
 import type { FieldOperationStatus } from '../../api/fieldOperation.api'
-import { useFieldOperation, useStartFieldOperation } from '../../hooks/useFieldOperations'
+import {
+  useFieldOperation,
+  useStartChecks,
+  useStartFieldOperation,
+} from '../../hooks/useFieldOperations'
 import { isQueued, offlineLabel, QUEUED_MESSAGE } from '../../offline/offlineActions'
 import { useHasPermission } from '../../hooks/usePermissions'
 import { useNotificationStore } from '../../store/notification.store'
@@ -51,6 +55,7 @@ import { operationStatusLabel } from './status'
 import { estimatedWorkTime, formatHours, getOverdueMs } from './schedule'
 import { fuelPerHaLabel, fuelUsedLabel } from './fuel'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
+import WorkChecksAlert from './components/WorkChecksAlert'
 import OperationConflictChip from './components/OperationConflictChip'
 import WeatherWarningChip from './components/WeatherWarningChip'
 import { useWeatherWarnings } from '../../hooks/useWeather'
@@ -283,6 +288,9 @@ export default function FieldOperationDetailPage() {
   const [selectedResource, setSelectedResource] = useState<ResourceDialogData | null>(null)
   const [fieldMapOpen, setFieldMapOpen] = useState(false)
   const [completeOpen, setCompleteOpen] = useState(false)
+  const { data: startChecks } = useStartChecks(
+    operation?.status === 'planned' ? operation.id : null
+  )
   const [stopOpen, setStopOpen] = useState(false)
 
   const active = operation?.status === 'planned' || operation?.status === 'in_progress'
@@ -895,6 +903,7 @@ export default function FieldOperationDetailPage() {
               )}
               {operationPlanned && canExecute && (
                 <>
+                  <WorkChecksAlert checks={startChecks} />
                   <FormControlLabel
                     control={
                       <Checkbox

@@ -8,6 +8,7 @@ import {
   type FieldOperationCompletionPayload,
   type FieldOperationConflictParams,
   type FieldOperationSchedulePayload,
+  type WorkCheckParams,
 } from '../api/fieldOperation.api'
 import { useAuthStore } from '../store/auth.store'
 import { isQueued, runOrQueue } from '../offline/offlineActions'
@@ -67,6 +68,32 @@ export function useFieldOperationConflicts(params: FieldOperationConflictParams 
     queryFn: () => fieldOperationsApi.getConflicts(params!),
     enabled: initialized && !!accessToken && params != null,
     placeholderData: keepPreviousData,
+    staleTime: 30 * 1000,
+  })
+}
+
+/** Avertismentele lucrării din formular (cultură nesemănată, semănat de două ori); null = nimic de verificat. */
+export function useWorkChecks(params: WorkCheckParams | null) {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...FIELD_OPERATIONS_KEY, accessToken, 'checks', params],
+    queryFn: () => fieldOperationsApi.getChecks(params!),
+    enabled: initialized && !!accessToken && params != null,
+    staleTime: 30 * 1000,
+  })
+}
+
+/** Avertismentele unei lucrări care urmează să pornească. */
+export function useStartChecks(id: number | null) {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...FIELD_OPERATIONS_KEY, accessToken, 'start-checks', id],
+    queryFn: () => fieldOperationsApi.getStartChecks(id!),
+    enabled: initialized && !!accessToken && id != null,
     staleTime: 30 * 1000,
   })
 }
