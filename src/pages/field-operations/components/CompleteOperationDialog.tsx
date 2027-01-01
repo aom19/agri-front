@@ -39,6 +39,7 @@ import { CREW_ROLE_LABELS } from '../crews'
 import { formatHours } from '../schedule'
 import { isQueued, offlineLabel, QUEUED_MESSAGE } from '../../../offline/offlineActions'
 import ResponsiveTable from '../../../components/ResponsiveTable'
+import HarvestFields from './HarvestFields'
 import SeedingSection from './SeedingSection'
 
 type CompleteOperationDialogProps = {
@@ -86,6 +87,9 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
   // orele utilajelor de sprijin, pe id-ul echipajului; gol = orele lucrării
   const [showCrewHours, setShowCrewHours] = useState(false)
   const [crewHours, setCrewHours] = useState<Record<number, string>>({})
+  // la recoltat: producția lucrării; gol = se trece mai târziu
+  const [harvestQuantity, setHarvestQuantity] = useState('')
+  const [harvestToStock, setHarvestToStock] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const crewsWithMachine = canAdjustHours
@@ -95,6 +99,7 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
   // estimarea pe suprafața planificată: „Am terminat” = toată suprafața
   const { data: estimate, isPending: estimateLoading } = useConsumptionEstimate(operation.id, null)
   const seeding = estimate?.seeding
+  const harvest = estimate?.harvest
   const normSeed = seeding?.seed_resource_id ?? null
   const seedId = chosenSeed ?? normSeed
   const seed = seeding?.seeds.find((option) => option.resource_id === seedId)
@@ -149,6 +154,15 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
       }
     }
     if (canChangeVariety && replaceVariety) payload.replace_variety = true
+    if (canChangeVariety && harvest && harvestQuantity.trim() !== '') {
+      const quantity = toNumber(harvestQuantity)
+      if (quantity == null || quantity < 0) {
+        setError('Producția trebuie să fie un număr pozitiv.')
+        return null
+      }
+      payload.harvest_quantity = quantity
+      payload.harvest_to_stock = harvestToStock
+    }
     const crewHoursPayload: { crew_id: number; machine_hours: number }[] = []
     for (const [crewId, value] of Object.entries(crewHours)) {
       if (value.trim() === '') continue
@@ -222,8 +236,11 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
           <Box>
             {summary && <Typography sx={{ fontWeight: 800 }}>{summary}</Typography>}
             <Typography sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
-              Nu e nimic de completat: orele vin din zilele de lucru, suprafața e toată cea
-              planificată, iar motorina din alimentări.
+              {harvest && canChangeVariety
+                ? 'Completează doar producția: orele'
+                : 'Nu e nimic de completat: orele'}{' '}
+              vin din zilele de lucru, suprafața e toată cea planificată, iar motorina din
+              alimentări.
             </Typography>
           </Box>
           {seeding && (
@@ -246,6 +263,21 @@ function CompleteOperationForm({ operation, onClose }: CompleteOperationFormProp
               onReplaceVarietyChange={setReplaceVariety}
             />
           )}
+          {harvest &&
+            (canChangeVariety ? (
+              <HarvestFields
+                harvest={harvest}
+                quantity={harvestQuantity}
+                toStock={harvestToStock}
+                optional
+                onQuantityChange={setHarvestQuantity}
+                onToStockChange={setHarvestToStock}
+              />
+            ) : (
+              <Typography sx={{ fontSize: '0.85rem' }}>
+                Producția o trece managerul, după cântărire. Dacă o știi, scrie-o la observații.
+              </Typography>
+            ))}
           <TextField
             label="Observații (opțional)"
             value={notes}

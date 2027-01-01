@@ -129,6 +129,7 @@ const changeFields: Record<string, ChangeField> = {
     label: 'Sămânță folosită',
     format: (value, { lookups }) => lookups.resources.get(Number(value))?.name ?? `#${value}`,
   },
+  harvested_quantity: { label: 'Producția lucrării', format: number('') },
   replace_variety: { label: 'Hibridul culturii', format: () => 'schimbat după sămânță' },
   liters: { label: 'Cantitate', format: number(' L') },
   refueled_at: { label: 'Alimentat la', format: dateTime },
