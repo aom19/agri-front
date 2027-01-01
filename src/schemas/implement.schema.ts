@@ -34,7 +34,7 @@ export const implementStatusOptions: ReadonlyArray<{
   value: ImplementStatusValue
 }> = [
   { label: 'Activ', value: 'active' },
-  { label: 'In mentenanta', value: 'maintenance' },
+  { label: 'În mentenanță', value: 'maintenance' },
   { label: 'Inactiv', value: 'inactive' },
 ]
 

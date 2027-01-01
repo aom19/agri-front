@@ -103,6 +103,7 @@ export default function PermissionsPage() {
           onOpenFilters={openFiltersDialog}
           onSortClick={handleSortClick}
           onOpenDetails={openDetails}
+          onResetSearch={activeFilterCount > 0 ? clearFilters : undefined}
         />
       </Box>
 

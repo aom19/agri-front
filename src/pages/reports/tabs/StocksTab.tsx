@@ -201,6 +201,17 @@ export default function StocksTab({ filters }: StocksTabProps) {
       color: resourceCategoryColor(item.key),
       formatted: formatCompact(item.value),
     }))
+  // cu un filtru activ, motorina e partea lucrărilor filtrate din alimentări, ca în Sumar (T145)
+  const isFiltered = Boolean(
+    filters.field_id ||
+    filters.operation_type ||
+    filters.operation_group ||
+    filters.machine_id ||
+    filters.operator_id
+  )
+  const consumptionScope = isFiltered
+    ? 'lucrările filtrate, cu motorina lor'
+    : 'lucrări și alimentări'
   const consumptionCost = data.estimated_consumption.reduce((sum, item) => sum + item.cost, 0)
   const costByResource = foldSeries(
     data.estimated_consumption
@@ -240,8 +251,8 @@ export default function StocksTab({ filters }: StocksTabProps) {
             value={formatCompact(data.real_consumption_cost)}
             hint={
               consumptionCost > 0
-                ? `${formatPercent(data.real_consumption_cost, consumptionCost)} din estimat · ${formatInt(data.movement_totals.out_count)} ieșiri`
-                : `${formatInt(data.movement_totals.out_count)} ieșiri din stoc în perioadă`
+                ? `${formatPercent(data.real_consumption_cost, consumptionCost)} din estimat · ${consumptionScope}`
+                : consumptionScope
             }
           />
         </Grid>
@@ -334,7 +345,11 @@ export default function StocksTab({ filters }: StocksTabProps) {
 
       <ReportTable
         title="Consum real de resurse"
-        subtitle="Ieșiri din stoc înregistrate în perioada selectată (la finalizarea lucrărilor sau manual)"
+        subtitle={
+          isFiltered
+            ? 'Consumul lucrărilor care trec de filtre; motorina e partea lor din alimentări, împărțită pe orele lucrate'
+            : 'Consumul la lucrări, cel introdus manual și alimentările din perioada selectată, fără vânzări și mișcări anulate'
+        }
         columns={realConsumptionColumns}
         rows={data.real_consumption}
         rowKey={(row) => row.resource_id}

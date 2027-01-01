@@ -12,15 +12,16 @@ import {
   Typography,
 } from '@mui/material'
 import type { Crop, FieldCrop, FieldCropPayload, Season } from '../../../api/crops.api'
-import {
-  useCreateFieldCrop,
-  useCropVarieties,
-  useUpdateFieldCrop,
-} from '../../../hooks/useCrops'
+import { useCreateFieldCrop, useCropVarieties, useUpdateFieldCrop } from '../../../hooks/useCrops'
 import { useFields } from '../../../hooks/useFields'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
-import { formatNumber, toOptionalNumber, VARIETY_KIND_LABEL } from './cropFormat'
+import {
+  datesBeforePlanting,
+  formatNumber,
+  toOptionalNumber,
+  VARIETY_KIND_LABEL,
+} from './cropFormat'
 
 type FieldCropDialogProps = {
   open: boolean
@@ -69,6 +70,8 @@ function FieldCropForm({
     setVarietyId('')
   }
   const isEdit = Boolean(item)
+  // recolta din stoc stă pe resursa culturii vechi: cultura se schimbă doar după corecția la 0
+  const harvestInStock = Boolean(item?.harvest_recorded_quantity)
   // deschis de pe rândul unui teren fără cultură: suprafața se preia din teren, ca la alegerea lui
   const defaultFieldArea = (fields ?? []).find((field) => field.id === defaultFieldId)?.area_ha
   const [plantedArea, setPlantedArea] = useState(
@@ -112,6 +115,14 @@ function FieldCropForm({
       Object.values(numbers).some((value) => value != null && (Number.isNaN(value) || value < 0))
     ) {
       setError('Valorile numerice trebuie să fie pozitive.')
+      return
+    }
+    const dateError = datesBeforePlanting(plantedAt, {
+      recoltării: harvestedAt,
+      închiderii: item?.closed_at,
+    })
+    if (dateError) {
+      setError(dateError)
       return
     }
     setError(null)
@@ -190,6 +201,12 @@ function FieldCropForm({
               onChange={(event) => handleCropChange(event.target.value)}
               size="small"
               fullWidth
+              disabled={harvestInStock}
+              helperText={
+                harvestInStock
+                  ? 'Recolta e în stoc la această cultură. Ca să o schimbi, pune producția la 0 și apasă „Înregistrează recolta în stoc”'
+                  : undefined
+              }
             >
               {crops.map((crop) => (
                 <MenuItem key={crop.id} value={String(crop.id)}>
@@ -216,7 +233,9 @@ function FieldCropForm({
               {varietyOptions.map((variety) => (
                 <MenuItem key={variety.id} value={String(variety.id)}>
                   {variety.name}
-                  {variety.kind === 'variety' ? ` (${VARIETY_KIND_LABEL.variety.toLowerCase()})` : ''}
+                  {variety.kind === 'variety'
+                    ? ` (${VARIETY_KIND_LABEL.variety.toLowerCase()})`
+                    : ''}
                   {variety.archived ? ' · arhivat' : ''}
                 </MenuItem>
               ))}

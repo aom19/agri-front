@@ -1,13 +1,19 @@
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import type { Field } from '../../../../api/fields.api'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/utils'
 import FieldOperationForm from '../FieldOperationForm'
-import { initialFieldOperationFormState, type FieldOperationFormState } from '../../formState'
+import {
+  initialFieldOperationFormState,
+  type FieldOperationFormMode,
+  type FieldOperationFormState,
+} from '../../formState'
 import type { OperationTemplate } from '../../../../api/operation.api'
 import type { Machine } from '../../../../api/machine.api'
 import type { Implement } from '../../../../api/implement.api'
+import type { Operator } from '../../../../api/operator.api'
 import { weatherApi, type WeatherForecast } from '../../../../api/weather.api'
 
 vi.mock('../../../../api/weather.api')
@@ -35,34 +41,44 @@ const harvestTemplate = {
 } as OperationTemplate
 
 const machines = [
-  { id: 1, name: 'Combina Claas', type: 'combine' },
-  { id: 2, name: 'Tractor MTZ', type: 'tractor' },
-  { id: 3, name: 'Dacia Duster', type: 'car' },
+  { id: 1, name: 'Combina Claas', type: 'combine', status: 'active' },
+  { id: 2, name: 'Tractor MTZ', type: 'tractor', status: 'active' },
+  { id: 3, name: 'Dacia Duster', type: 'car', status: 'active' },
+  { id: 4, name: 'Tractor vechi', type: 'tractor', status: 'inactive' },
 ] as Machine[]
 
 const implementItems = [
-  { id: 10, name: 'Header 9m', type: 'header' },
-  { id: 11, name: 'Remorcă 12t', type: 'trailer' },
+  { id: 10, name: 'Header 9m', type: 'header', status: 'active' },
+  { id: 11, name: 'Remorcă 12t', type: 'trailer', status: 'active' },
 ] as Implement[]
 
 function Harness({
   initial,
   templates = [harvestTemplate],
+  operators = [],
+  mode = 'create',
+  fields = [],
+  savedStatus,
 }: {
   initial: FieldOperationFormState
   templates?: OperationTemplate[]
+  operators?: Operator[]
+  mode?: FieldOperationFormMode
+  fields?: Field[]
+  savedStatus?: FieldOperationFormState['status']
 }) {
   const [state, setState] = useState(initial)
   return (
     <FieldOperationForm
-      mode="create"
+      mode={mode}
       state={state}
       errors={{}}
-      fields={[]}
+      fields={fields}
       operationTemplates={templates}
       machines={machines}
       implementItems={implementItems}
-      operators={[]}
+      operators={operators}
+      savedStatus={savedStatus}
       onChange={setState}
     />
   )
@@ -167,5 +183,130 @@ describe('FieldOperationForm cu prognoza meteo', () => {
     expect(
       within(screen.getByRole('list', { name: 'Prognoza pe zile' })).getAllByRole('listitem')
     ).toHaveLength(2)
+  })
+})
+
+// T94: corecturile găsite la testul fluxului complet teren → lucrări → stoc.
+describe('FieldOperationForm, corecturi T94', () => {
+  const operators = [{ id: 7, name: 'Vasile Operator' }] as Operator[]
+
+  it('utilajele inactive nu se pot alege, dar cel deja atribuit rămâne vizibil', async () => {
+    const { unmount } = renderWithProviders(
+      <Harness initial={{ ...initialFieldOperationFormState, operation_type: 'plowing' }} />
+    )
+    expect(await optionsOf('Mașină')).not.toContain('Tractor vechi • Tractor')
+    unmount()
+
+    renderWithProviders(
+      <Harness
+        initial={{ ...initialFieldOperationFormState, operation_type: 'plowing', machine_id: '4' }}
+      />
+    )
+    expect(await optionsOf('Mașină')).toContain('Tractor vechi • Tractor')
+  })
+
+  it('schimbarea utilajului păstrează operatorul ales', async () => {
+    renderWithProviders(
+      <Harness
+        initial={{
+          ...initialFieldOperationFormState,
+          operation_type: 'plowing',
+          machine_id: '1',
+          operator_id: '7',
+        }}
+        operators={operators}
+      />
+    )
+    await userEvent.click(screen.getByRole('combobox', { name: 'Mașină' }))
+    await userEvent.click(screen.getByRole('option', { name: /Tractor MTZ/ }))
+    expect(screen.getByRole('combobox', { name: 'Operator' })).toHaveTextContent('Vasile Operator')
+  })
+})
+
+// T97: o lucrare nu poate fi pornită sau finalizată din formular (fără consum și ore reale)
+describe('FieldOperationForm, câmpul Status', () => {
+  it('o lucrare planificată poate fi doar anulată', async () => {
+    renderWithProviders(<Harness mode="edit" initial={initialFieldOperationFormState} />)
+    expect(await optionsOf('Status')).toEqual(['Planificată', 'Anulată'])
+    expect(screen.getByText(/finalizarea se fac din butoanele lucrării/)).toBeInTheDocument()
+  })
+
+  // T105: formularul arată cât de mare poate fi lucrarea
+  it('arată limita suprafeței după terenul ales', () => {
+    const field = { id: 'f1', name: 'Lot Nord', area_ha: 12.5 } as Field
+    renderWithProviders(
+      <Harness
+        fields={[field]}
+        initial={{ ...initialFieldOperationFormState, field_id: 'f1', area_planned_ha: '12.5' }}
+      />
+    )
+    expect(screen.getByText('Cel mult 12,5 ha, cât are terenul')).toBeInTheDocument()
+    expect(screen.getByLabelText('Suprafață (ha)')).toHaveAttribute('max', '12.5')
+  })
+
+  it('o lucrare nouă e planificată', () => {
+    renderWithProviders(<Harness initial={initialFieldOperationFormState} />)
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Planificată')
+  })
+
+  it('o lucrare în lucru își păstrează statusul', () => {
+    renderWithProviders(
+      <Harness mode="edit" initial={{ ...initialFieldOperationFormState, status: 'in_progress' }} />
+    )
+    const status = screen.getByRole('combobox', { name: 'Status' })
+    expect(status).toHaveAttribute('aria-disabled', 'true')
+    expect(status).toHaveTextContent('În lucru')
+  })
+})
+
+describe('FieldOperationForm – lucrare încheiată (T133)', () => {
+  const initial: FieldOperationFormState = {
+    ...initialFieldOperationFormState,
+    field_id: 'f1',
+    operation_type: 'harvesting',
+    operation_template_id: '3',
+    machine_id: '1',
+    area_planned_ha: '5',
+    status: 'completed',
+  }
+  const fields = [{ id: 'f1', name: 'Lot 1', area_ha: 5 }] as Field[]
+  const locked = ['Teren', 'Tip operațiune', 'Template (opțional)', 'Cultură', 'Mașină', 'Operator']
+
+  it('la una finalizată se pot schimba doar notele', async () => {
+    renderWithProviders(
+      <Harness mode="edit" savedStatus="completed" initial={initial} fields={fields} />
+    )
+    for (const name of [...locked, 'Echipament', 'Status']) {
+      expect(
+        screen.getByRole('combobox', { name: new RegExp(name.split(' (')[0]) })
+      ).toHaveAttribute('aria-disabled', 'true')
+    }
+    expect(screen.getByLabelText('Suprafață (ha)')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Adaugă/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Se mai pot schimba doar notele/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Note'), 'observație')
+    expect(screen.getByLabelText('Note')).toHaveValue('observație')
+  })
+
+  it('una anulată poate fi readusă la planificată; restul rămâne blocat până la salvare', async () => {
+    renderWithProviders(
+      <Harness
+        mode="edit"
+        savedStatus="canceled"
+        initial={{ ...initial, status: 'canceled' }}
+        fields={fields}
+      />
+    )
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Planificată' }))
+    expect(screen.getByRole('combobox', { name: 'Mașină' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    expect(screen.getByText(/treci-o pe „Planificată”/)).toBeInTheDocument()
   })
 })

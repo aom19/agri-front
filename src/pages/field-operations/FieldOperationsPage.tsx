@@ -35,6 +35,7 @@ import { operationFilterParams } from '../../schemas/operation.schema'
 import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
 import TablePaginationBar from '../../components/TablePaginationBar'
+import ListEmptyState from '../../components/ListEmptyState'
 
 export default function FieldOperationsPage() {
   const navigate = useNavigate()
@@ -106,11 +107,15 @@ export default function FieldOperationsPage() {
   const { data: statusCounts } = useFieldOperationStatusCounts(countFilters)
 
   const pagination = usePagination({ filters, sort })
-  const { data: itemsPage, isPending } = usePagedQuery(
-    FIELD_OPERATIONS_KEY,
-    fieldOperationsApi.getPage,
-    { ...filters, sort: sort || undefined, ...pagination.params }
-  )
+  const {
+    data: itemsPage,
+    isPending,
+    isPlaceholderData,
+  } = usePagedQuery(FIELD_OPERATIONS_KEY, fieldOperationsApi.getPage, {
+    ...filters,
+    sort: sort || undefined,
+    ...pagination.params,
+  })
   const items = itemsPage?.items
   const deleteMutation = useDeleteFieldOperation()
 
@@ -171,7 +176,16 @@ export default function FieldOperationsPage() {
         onEdit={openEdit}
         onDelete={openDeleteDialog}
         footer={<TablePaginationBar pagination={pagination} total={itemsPage?.total} />}
-        emptyText={hasFilters ? 'Nicio operațiune nu corespunde filtrelor.' : undefined}
+        emptyText={
+          <ListEmptyState
+            emptyText="Nu există operațiuni pe teren."
+            onReset={
+              hasFilters || isPlaceholderData
+                ? () => updateFilters(EMPTY_FIELD_OPERATIONS_FILTERS)
+                : undefined
+            }
+          />
+        }
         status={filterState.status}
         onStatusChange={(next) => updateFilters({ status: next })}
         statusCounts={statusCounts}

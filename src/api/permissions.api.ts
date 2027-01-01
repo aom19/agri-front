@@ -4,6 +4,12 @@ export type Permission = {
   id: number
   name: string
   description: string
+  /** Permisiunile fără de care aceasta nu ajută; serverul le adaugă singur la rol. */
+  requires?: string[]
+  /** Rămâne doar la administrator. */
+  admin_only?: boolean
+  /** Se poate da unui rol care vede doar lucrările lui. */
+  own_scope?: boolean
 }
 
 export const permissionsApi = {

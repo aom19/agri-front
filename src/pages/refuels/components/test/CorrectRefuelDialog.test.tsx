@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { refuelsApi, type Refuel } from '../../../../api/refuels.api'
+import { machineApi, type Machine } from '../../../../api/machine.api'
 import { renderWithProviders, setAuth } from '../../../../test/utils'
 import CorrectRefuelDialog from '../CorrectRefuelDialog'
 
 vi.mock('../../../../api/refuels.api')
+vi.mock('../../../../api/machine.api')
 
 const refuel = {
   id: 3,
@@ -23,6 +25,9 @@ describe('CorrectRefuelDialog', { timeout: 20000 }, () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setAuth()
+    vi.mocked(machineApi.getAllMachines).mockResolvedValue([
+      { id: 2, name: 'VALTRA', operating_hours: 1012 } as Machine,
+    ])
     vi.mocked(refuelsApi.correct).mockResolvedValue(refuel)
   })
 
@@ -50,5 +55,15 @@ describe('CorrectRefuelDialog', { timeout: 20000 }, () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvează' }))
     await waitFor(() => expect(refuelsApi.correct).toHaveBeenCalled())
     expect(vi.mocked(refuelsApi.correct).mock.calls[0][1].hour_meter).toBeNull()
+  })
+
+  it('avertizează când orele sar mult peste cele știute, dar lasă salvarea (T136)', async () => {
+    renderWithProviders(<CorrectRefuelDialog refuel={refuel} onClose={vi.fn()} />)
+    const hours = screen.getByLabelText('Ore pe bord (opțional)')
+    await userEvent.clear(hours)
+    await userEvent.type(hours, '10120')
+    expect(await screen.findByText(/Cu 9108 h peste cele știute/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează' }))
+    await waitFor(() => expect(refuelsApi.correct).toHaveBeenCalled())
   })
 })

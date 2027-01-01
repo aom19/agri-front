@@ -38,7 +38,7 @@ import AppLogo from '../components/AppLogo'
 import { useAuthStore } from '../store/auth.store'
 import { useLogout } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
-import { usePermissions } from '../hooks/usePermissions'
+import { useHasPermission, usePermissions } from '../hooks/usePermissions'
 import { useCurrentWeather } from '../hooks/useWeather'
 import { useFarmSettings } from '../hooks/useFarmSettings'
 import {
@@ -181,8 +181,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const permSet = useMemo(() => new Set(permissions?.map((p) => p.name) ?? []), [permissions])
   const isMenuLoading = Boolean(accessToken) && permissionsPending
   const can = (perm?: string) => !perm || permSet.has(perm)
-  const role = (profile?.role_code ?? profile?.role ?? user?.role)?.toLowerCase()
-  const navSections = useMemo(() => visibleNavSections(permSet, role), [permSet, role])
+  const scope = profile?.data_scope
+  const navSections = useMemo(() => visibleNavSections(permSet, scope), [permSet, scope])
   const canOpenWeather = !isMenuLoading && can('fields:read')
 
   const handleNav = (path: string) => {
@@ -376,10 +376,11 @@ export default function DashboardLayout() {
   const user = useAuthStore((s) => s.user)
   const logout = useLogout()
   const { data: profile } = useProfile()
-  const { data: notifCountData } = useNotificationCount()
-  const { data: recentNotifs } = useNotifications({ unread: true, limit: 10 })
+  const canSeeNotifications = useHasPermission('notifications:read')
+  const { data: notifCountData } = useNotificationCount(canSeeNotifications)
+  const { data: recentNotifs } = useNotifications({ unread: true, limit: 10 }, canSeeNotifications)
   const markRead = useMarkNotificationRead()
-  useNotificationSocket()
+  useNotificationSocket(canSeeNotifications)
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -465,25 +466,27 @@ export default function DashboardLayout() {
                 <SearchOutlined />
               </IconButton>
 
-              <Tooltip title="Deschide notificările" arrow>
-                <span>
-                  <IconButton
-                    size="small"
-                    aria-label="Notificări"
-                    sx={{ color: 'text.secondary' }}
-                    onClick={(e) => setNotifAnchor(e.currentTarget)}
-                  >
-                    <Badge
-                      badgeContent={unreadCount}
-                      color="error"
-                      variant="dot"
-                      invisible={unreadCount === 0}
+              {canSeeNotifications && (
+                <Tooltip title="Deschide notificările" arrow>
+                  <span>
+                    <IconButton
+                      size="small"
+                      aria-label="Notificări"
+                      sx={{ color: 'text.secondary' }}
+                      onClick={(e) => setNotifAnchor(e.currentTarget)}
                     >
-                      <NotificationsOutlined />
-                    </Badge>
-                  </IconButton>
-                </span>
-              </Tooltip>
+                      <Badge
+                        badgeContent={unreadCount}
+                        color="error"
+                        variant="dot"
+                        invisible={unreadCount === 0}
+                      >
+                        <NotificationsOutlined />
+                      </Badge>
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              )}
 
               <Menu
                 anchorEl={notifAnchor}

@@ -6,7 +6,8 @@ type FieldsPageHeaderProps = {
   totalFilteredArea: number
   activeFilterCount: number
   onOpenMap: () => void
-  onCreate: () => void
+  /** Lipsește fără dreptul de scriere pe terenuri (T103): butonul nu apare. */
+  onCreate?: () => void
   /** Import din GeoJSON/KML (T75); lipsă = fără buton. */
   onImport?: () => void
 }
@@ -67,9 +68,11 @@ export default function FieldsPageHeader({
             Importă
           </Button>
         )}
-        <Button variant="contained" startIcon={<AddOutlined />} onClick={onCreate}>
-          Teren nou
-        </Button>
+        {onCreate && (
+          <Button variant="contained" startIcon={<AddOutlined />} onClick={onCreate}>
+            Teren nou
+          </Button>
+        )}
       </Stack>
     </Stack>
   )

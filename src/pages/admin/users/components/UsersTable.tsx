@@ -21,6 +21,7 @@ import {
 } from '@mui/material'
 import type { User } from '../../../../api/users.api'
 import ResponsiveTable from '../../../../components/ResponsiveTable'
+import ListEmptyState from '../../../../components/ListEmptyState'
 
 type UsersTableProps = {
   users: User[]
@@ -28,6 +29,8 @@ type UsersTableProps = {
   canWrite: boolean
   canDisable: boolean
   canEnable: boolean
+  /** Contul celui conectat: nu și-l poate dezactiva singur (T131). */
+  ownUserId?: number
   sendingResetForUserId: number | null
   onView: (user: User) => void
   onResetEmail: (user: User) => void
@@ -36,6 +39,8 @@ type UsersTableProps = {
   onEnable: (user: User) => void
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
+  /** Golește căutarea; lipsește când nu e nicio căutare activă (T109). */
+  onResetSearch?: () => void
 }
 
 export default function UsersTable({
@@ -44,6 +49,7 @@ export default function UsersTable({
   canWrite,
   canDisable,
   canEnable,
+  ownUserId,
   sendingResetForUserId,
   onView,
   onResetEmail,
@@ -51,11 +57,12 @@ export default function UsersTable({
   onDisable,
   onEnable,
   footer,
+  onResetSearch,
 }: UsersTableProps) {
   return (
     <Card>
       <CardContent>
-        <ResponsiveTable>
+        <ResponsiveTable cardsBelow="lg">
           <TableHead>
             <TableRow>
               <TableCell>
@@ -108,7 +115,7 @@ export default function UsersTable({
                     variant={user.disabled ? 'filled' : 'outlined'}
                   />
                 </TableCell>
-                <TableCell align="right">
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                   <Tooltip title="Vezi detalii">
                     <IconButton size="small" onClick={() => onView(user)} aria-label="Vezi detalii">
                       <VisibilityOutlined fontSize="small" />
@@ -159,16 +166,24 @@ export default function UsersTable({
                   ) : (
                     <>
                       {canDisable && (
-                        <Tooltip title={'Dezactivează utilizator'}>
-                          <IconButton
-                            size="small"
-                            color="warning"
-                            onClick={() => onDisable(user)}
-                            aria-label="Dezactivează utilizator"
-                            disabled={user.disabled}
-                          >
-                            <BlockOutlined fontSize="small" />
-                          </IconButton>
+                        <Tooltip
+                          title={
+                            user.id === ownUserId
+                              ? 'Nu îți poți dezactiva propriul cont'
+                              : 'Dezactivează utilizator'
+                          }
+                        >
+                          <span>
+                            <IconButton
+                              size="small"
+                              color="warning"
+                              onClick={() => onDisable(user)}
+                              aria-label="Dezactivează utilizator"
+                              disabled={user.id === ownUserId}
+                            >
+                              <BlockOutlined fontSize="small" />
+                            </IconButton>
+                          </span>
                         </Tooltip>
                       )}
                     </>
@@ -181,7 +196,10 @@ export default function UsersTable({
               <TableRow>
                 <TableCell colSpan={5}>
                   <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                    Nu există utilizatori pentru filtrul curent.
+                    <ListEmptyState
+                      emptyText="Nu există utilizatori încă."
+                      onReset={onResetSearch}
+                    />
                   </Box>
                 </TableCell>
               </TableRow>

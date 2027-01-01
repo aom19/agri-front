@@ -131,13 +131,11 @@ export default function SummaryTab({ filters }: SummaryTabProps) {
         </Grid>
         <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
           <StatTile
-            label="Cost real resurse"
+            // costul complet nu se compară cu estimatul, care are doar resursele; procentul pe
+            // aceleași componente e în Stocuri (T146)
+            label="Cost real complet"
             value={formatCompact(current.real_cost)}
-            hint={
-              current.estimated_cost > 0
-                ? `${formatPercent(current.real_cost, current.estimated_cost)} din costul estimat`
-                : 'din ieșirile de stoc legate de lucrări'
-            }
+            hint="consumabile, motorină, manoperă, utilaje"
             delta={{
               percent: deltaPercent(current.real_cost, previous.real_cost),
               periodLabel,

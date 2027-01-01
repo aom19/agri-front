@@ -24,7 +24,7 @@ import { useResource } from '../../hooks/useResources'
 import { useResourceHistory } from '../../hooks/useStockMovements'
 import { useUrlFilters } from '../../hooks/useUrlFilters'
 import { resourceUnitLabel } from '../../schemas/resource.schema'
-import { formatIsoDay } from '../../utils/dateFormat'
+import { formatIsoDay, toIsoDate } from '../../utils/dateFormat'
 import { resourceCategoryLabel } from '../../utils/resourceCategories'
 import { formatLei, formatMoney, formatStockQuantity } from '../../utils/stockMovements'
 import { historySeries } from '../../utils/stockHistory'
@@ -61,11 +61,11 @@ function EvolutionTab({ resource, from, to }: { resource: Resource; from: string
   if (isError || !history)
     return <Alert severity="error">Nu am putut încărca evoluția stocului.</Alert>
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toIsoDate(new Date())
   const rows = historySeries(history, from, to, today)
   const dates = rows.map((row) => new Date(`${row.day}T12:00:00`))
   const hasPrices = rows.some((row) => row.average != null && row.average > 0)
-  const dayFormatter = (value: Date) => formatIsoDay(value.toISOString().slice(0, 10))
+  const dayFormatter = (value: Date) => formatIsoDay(toIsoDate(value))
   const xAxis = [{ scaleType: 'time' as const, data: dates, valueFormatter: dayFormatter }]
 
   return (

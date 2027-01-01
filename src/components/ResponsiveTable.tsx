@@ -24,10 +24,11 @@ function cssString(value: string) {
 
 type ResponsiveTableProps = TableProps & {
   /**
-   * Până la ce lățime rândurile sunt carduri: `sm` (implicit) doar pe telefon; `md` și pe tabletă,
-   * unde cardurile stau pe două coloane. `md` e pentru tabelele late, care pe tabletă n-ar încăpea.
+   * Până la ce lățime rândurile sunt carduri: `sm` (implicit) doar pe telefon; `md` și pe tabletă;
+   * `lg` și într-o fereastră medie, unde meniul lateral ia din lățime (T144). Peste telefon,
+   * cardurile stau pe două coloane. Pentru tabelele late, care altfel n-ar încăpea.
    */
-  cardsBelow?: 'sm' | 'md'
+  cardsBelow?: 'sm' | 'md' | 'lg'
 }
 
 /**
@@ -121,6 +122,9 @@ export default function ResponsiveTable({
             },
             // prima coloană e titlul cardului
             '& tbody td:first-of-type': {
+              // etichetele de lângă titlu coboară pe rândul următor în loc să fie tăiate
+              flexWrap: 'wrap',
+              rowGap: 0.5,
               justifyContent: 'flex-start',
               textAlign: 'left',
               fontWeight: 600,
@@ -137,8 +141,8 @@ export default function ResponsiveTable({
             ...columnRules,
           },
           // pe tabletă, cardurile tabelelor late stau câte două pe rând
-          ...(cardsBelow === 'md' && {
-            [screenOnly(theme.breakpoints.between('sm', 'md'))]: {
+          ...(cardsBelow !== 'sm' && {
+            [screenOnly(theme.breakpoints.between('sm', cardsBelow))]: {
               '& tbody': {
                 display: 'grid',
                 gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',

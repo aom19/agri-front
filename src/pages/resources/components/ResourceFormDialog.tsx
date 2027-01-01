@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isAxiosError } from 'axios'
 import {
   Alert,
   Button,
@@ -17,6 +18,7 @@ import {
 } from '@mui/material'
 import type { Resource } from '../../../api/resource.api'
 import { useCropVarieties } from '../../../hooks/useCrops'
+import { useHasPermission } from '../../../hooks/usePermissions'
 import { useCreateResource, useUpdateResource } from '../../../hooks/useResources'
 import {
   defaultUnitByCategory,
@@ -25,6 +27,7 @@ import {
   resourceUnitLabel,
   resourceUnitOptions,
   resourceUnitValues,
+  resourceWithMovementsSchema,
   type ResourceCategoryValue,
   type ResourceFormErrors,
   type ResourceFormState,
@@ -59,7 +62,7 @@ function mapResourceToFormState(resource: Resource): ResourceFormState {
   return {
     name: resource.name,
     category: resource.category,
-    unit: isListedUnit(resource.unit) ? resource.unit : '',
+    unit: resource.has_movements || isListedUnit(resource.unit) ? resource.unit : '',
     minimumQuantity: String(resource.minimum_quantity),
     notes: resource.notes ?? '',
   }
@@ -87,13 +90,18 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
   const [varietyId, setVarietyId] = useState(
     resource?.crop_variety_id ? String(resource.crop_variety_id) : ''
   )
-  const { data: varieties } = useCropVarieties({ include_archived: true })
+  const { data: varieties } = useCropVarieties(
+    { include_archived: true },
+    useHasPermission('crops:read')
+  )
   const varietyOptions = (varieties ?? []).filter(
     (variety) => !variety.archived || variety.id === resource?.crop_variety_id
   )
   const isSeed = formState.category === 'seed'
   const submitting = createResource.isPending || updateResource.isPending
   const isCreate = resource == null
+  // stocul, prețul mediu și normele sunt deja în unitatea asta (T137)
+  const locked = resource?.has_movements ?? false
   const formUnit = resourceUnitLabel(formState.unit)
 
   const close = () => {
@@ -109,7 +117,8 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
     })
 
   const handleSubmit = async () => {
-    const validation = resourceFormSchema.safeParse(formState)
+    const schema = locked ? resourceWithMovementsSchema : resourceFormSchema
+    const validation = schema.safeParse(formState)
     if (!validation.success) {
       const fieldErrors = validation.error.flatten().fieldErrors
       const nextErrors: ResourceFormErrors = {}
@@ -148,6 +157,9 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
         onClose()
       }
     } catch (error) {
+      // numele e al altei resurse (T143): mesajul stă și lângă câmp, nu doar în notificare
+      if (isAxiosError(error) && error.response?.data?.field === 'name')
+        setFormErrors({ name: getApiErrorMessage(error, 'Numele e deja folosit.') })
       show(getApiErrorMessage(error, 'Nu am putut salva resursa.'), 'error')
     }
   }
@@ -180,7 +192,7 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
                 label="Categorie"
                 value={formState.category}
                 onChange={(event) => changeCategory(event.target.value as ResourceCategoryValue)}
-                disabled={submitting}
+                disabled={submitting || locked}
               >
                 {resourceCategoryOptions.map((option) => (
                   <MenuItem key={option.value} value={option.value}>
@@ -200,11 +212,14 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
                 onChange={(event) =>
                   setFormState((prev) => ({
                     ...prev,
-                    unit: event.target.value as ResourceUnitValue,
+                    unit: event.target.value,
                   }))
                 }
-                disabled={submitting}
+                disabled={submitting || locked}
               >
+                {formState.unit && !isListedUnit(formState.unit) && (
+                  <MenuItem value={formState.unit}>{formState.unit}</MenuItem>
+                )}
                 {resourceUnitOptions.map((option) => (
                   <MenuItem key={option.value} value={option.value}>
                     {option.label}
@@ -216,6 +231,13 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
               </FormHelperText>
             </FormControl>
           </Stack>
+
+          {locked && (
+            <Alert severity="info">
+              Categoria și unitatea nu se mai pot schimba, pentru că resursa are mișcări de stoc.
+              Pentru altă unitate, creează o resursă nouă.
+            </Alert>
+          )}
 
           {isSeed && varietyOptions.length > 0 && (
             <TextField

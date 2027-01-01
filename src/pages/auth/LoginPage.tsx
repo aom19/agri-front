@@ -15,6 +15,7 @@ import { LockOutlined, PersonOutlined } from '@mui/icons-material'
 import { Link } from 'react-router-dom'
 import { PasswordField } from '../../components'
 import { useLogin } from '../../hooks/useAuth'
+import { useAuthStore } from '../../store/auth.store'
 import { loginSchema, toLoginRequest, type LoginForm } from '../../schemas/auth.schema'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import AuthLayout from './AuthLayout'
@@ -22,6 +23,7 @@ import DevLoginAccounts from './DevLoginAccounts'
 
 export default function LoginPage() {
   const mutation = useLogin()
+  const accountDisabled = useAuthStore((s) => s.accountDisabled)
 
   const {
     register,
@@ -41,6 +43,11 @@ export default function LoginPage() {
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <Stack spacing={2.5}>
+          {accountDisabled && mutation.isIdle && (
+            <Alert severity="error" sx={{ borderRadius: 2 }}>
+              Contul tău a fost dezactivat. Contactează administratorul.
+            </Alert>
+          )}
           {mutation.isError && (
             <Alert severity="error" sx={{ borderRadius: 2 }}>
               {getApiErrorMessage(mutation.error, 'E-mail, telefon sau parolă incorectă.')}

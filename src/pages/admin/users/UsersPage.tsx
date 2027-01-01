@@ -3,6 +3,7 @@ import { SearchOutlined } from '@mui/icons-material'
 import { Box, CircularProgress, InputAdornment, TextField } from '@mui/material'
 import ModalConfirmAction from '../../../components/ModalConfirmAction'
 import { useHasPermission } from '../../../hooks/usePermissions'
+import { useProfile } from '../../../hooks/useProfile'
 import { useRoles } from '../../../hooks/useRoles'
 import {
   useCreateUser,
@@ -50,11 +51,16 @@ export default function UsersPage() {
 
   const show = useNotificationStore((s) => s.show)
   const canWrite = useHasPermission('users:write')
+  const { data: profile } = useProfile()
 
   // căutarea și paginarea se fac în API; la o căutare nouă tabelul revine la prima pagină
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const pagination = usePagination(debouncedSearch)
-  const { data: usersPage, isPending } = usePagedQuery(USERS_KEY, usersApi.getPage, {
+  const {
+    data: usersPage,
+    isPending,
+    isPlaceholderData,
+  } = usePagedQuery(USERS_KEY, usersApi.getPage, {
     q: debouncedSearch,
     ...pagination.params,
   })
@@ -69,6 +75,8 @@ export default function UsersPage() {
   const enabling = enableUser.isPending
 
   const filteredUsers = usersPage?.items ?? []
+  // și cât se încarcă lista nouă, ca mesajul de listă goală să nu se schimbe între timp
+  const searching = Boolean(debouncedSearch) || isPlaceholderData
 
   const openCreateDialog = () => {
     setSelectedUser(null)
@@ -240,12 +248,14 @@ export default function UsersPage() {
         </Box>
       ) : (
         <UsersTable
+          onResetSearch={searching ? () => setSearch('') : undefined}
           users={filteredUsers}
           isLoading={isPending}
           footer={<TablePaginationBar pagination={pagination} total={usersPage?.total} />}
           canWrite={canWrite}
           canDisable={canWrite}
           canEnable={canWrite}
+          ownUserId={profile?.user_id}
           sendingResetForUserId={sendingResetForUserId}
           onView={openViewDialog}
           onResetEmail={handleSendResetEmail}

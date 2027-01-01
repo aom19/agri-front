@@ -26,6 +26,8 @@ import {
   LocalGasStationOutlined,
   CalendarMonthOutlined,
 } from '@mui/icons-material'
+import type { DataScope } from '../api/roles.api'
+
 type IconComponent = FC<SvgIconProps>
 export type NavLeaf = {
   type: 'leaf'
@@ -33,10 +35,11 @@ export type NavLeaf = {
   path: string
   icon: IconComponent
   permission?: string
-  /** Role codes (lowercase) for which the entry is hidden even if the permission is granted. */
-  hiddenForRoles?: string[]
-  /** Role codes (lowercase) that alone see the entry; others don't, whatever their permissions. */
-  onlyForRoles?: string[]
+  /**
+   * Intrarea apare doar conturilor care văd aceste date (T148): `own` = doar lucrările lor,
+   * `all` = toată ferma. Fără el, decide doar permisiunea.
+   */
+  scope?: DataScope
 }
 
 export type NavGroup = {
@@ -44,7 +47,6 @@ export type NavGroup = {
   label: string
   icon: IconComponent
   children: NavLeaf[]
-  hiddenForRoles?: string[]
 }
 
 export type NavItem = NavLeaf | NavGroup
@@ -87,7 +89,7 @@ export const navConfig: NavSection[] = [
         path: '/my-reports',
         icon: AssessmentOutlined,
         permission: 'field_operations:read',
-        onlyForRoles: ['operator'],
+        scope: 'own',
       },
     ],
   },
@@ -107,7 +109,6 @@ export const navConfig: NavSection[] = [
         path: '/planning',
         icon: CalendarMonthOutlined,
         permission: 'field_operations:write',
-        hiddenForRoles: ['operator'],
       },
       {
         type: 'leaf',
@@ -122,7 +123,7 @@ export const navConfig: NavSection[] = [
         path: '/refuels',
         icon: LocalGasStationOutlined,
         permission: 'machines:read',
-        hiddenForRoles: ['operator'],
+        scope: 'all',
       },
       {
         type: 'leaf',
@@ -130,7 +131,6 @@ export const navConfig: NavSection[] = [
         path: '/crops',
         icon: GrassOutlined,
         permission: 'crops:read',
-        hiddenForRoles: ['operator'],
       },
       {
         type: 'leaf',
@@ -138,7 +138,6 @@ export const navConfig: NavSection[] = [
         path: '/seasons',
         icon: EventNoteOutlined,
         permission: 'crops:read',
-        hiddenForRoles: ['operator'],
       },
     ],
   },
@@ -186,7 +185,6 @@ export const navConfig: NavSection[] = [
         path: '/purchases-sales',
         icon: ReceiptLongOutlined,
         permission: 'resources:read',
-        hiddenForRoles: ['operator'],
       },
     ],
   },
@@ -197,7 +195,6 @@ export const navConfig: NavSection[] = [
         type: 'group',
         label: 'Nomenclatoare',
         icon: TuneOutlined,
-        hiddenForRoles: ['operator'],
         children: [
           {
             type: 'leaf',
@@ -269,24 +266,21 @@ export const navConfig: NavSection[] = [
 ]
 
 /**
- * Meniul pe care îl vede un cont: intrările fără permisiune sau ascunse pentru rolul lui dispar,
- * la fel grupurile și secțiunile rămase goale.
+ * Meniul pe care îl vede un cont: intrările fără permisiune sau pentru alt fel de date dispar, la
+ * fel grupurile și secțiunile rămase goale.
  */
 export function visibleNavSections(
   permissions: ReadonlySet<string>,
-  role: string | undefined,
+  scope: DataScope | undefined,
   sections: NavSection[] = navConfig
 ): NavSection[] {
-  const can = (permission?: string) => !permission || permissions.has(permission)
-  const hiddenForRole = (item: { hiddenForRoles?: string[]; onlyForRoles?: string[] }) =>
-    Boolean(role && item.hiddenForRoles?.includes(role)) ||
-    Boolean(item.onlyForRoles && !(role && item.onlyForRoles.includes(role)))
+  const visible = (leaf: NavLeaf) =>
+    (!leaf.permission || permissions.has(leaf.permission)) && (!leaf.scope || leaf.scope === scope)
 
   return sections.flatMap((section) => {
     const items = section.items.flatMap((item): NavItem[] => {
-      if (hiddenForRole(item)) return []
-      if (item.type === 'leaf') return can(item.permission) ? [item] : []
-      const children = item.children.filter((c) => can(c.permission) && !hiddenForRole(c))
+      if (item.type === 'leaf') return visible(item) ? [item] : []
+      const children = item.children.filter(visible)
       return children.length > 0 ? [{ ...item, children }] : []
     })
     return items.length > 0 ? [{ ...section, items }] : []

@@ -1,8 +1,8 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '../store/auth.store'
-import { useNotificationStore } from '../store/notification.store'
 import { useConnectionStore } from '../store/connection.store'
-import { isNetworkError, isSessionRejected } from './network'
+import { isNetworkError } from './network'
+import { refreshSession } from './session'
 
 if (!import.meta.env.VITE_API_BASE_URL) {
   throw new Error('VITE_API_BASE_URL nu este definit. Verifică fișierul .env')
@@ -24,32 +24,6 @@ api.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
-})
-
-let isRefreshing = false
-type QueueItem = {
-  resolve: (token: string | null) => void
-  reject: (error?: unknown) => void
-}
-let failedQueue: QueueItem[] = []
-
-const processQueue = (error: unknown, token: string | null = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error)
-    } else {
-      prom.resolve(token)
-    }
-  })
-  failedQueue = []
-}
-
-// Resetează starea de refresh la logout
-useAuthStore.subscribe((state, prevState) => {
-  if (prevState.accessToken && !state.accessToken) {
-    isRefreshing = false
-    processQueue(new Error('Logged out'), null)
-  }
 })
 
 api.interceptors.response.use(
@@ -87,53 +61,22 @@ api.interceptors.response.use(
 
     originalRequest._retry = true
 
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        failedQueue.push({ resolve, reject })
-      })
-        .then((token) => {
-          if (token) {
-            originalRequest.headers.Authorization = `Bearer ${token}`
-          }
-          return api(originalRequest)
-        })
-        .catch((err) => {
-          return Promise.reject(err)
-        })
+    // Cererea a plecat cu un token înlocuit între timp (altă cerere sau pornirea aplicației a
+    // reîmprospătat deja sesiunea): se reia cu cel nou, fără încă o reîmprospătare (T94).
+    const current = useAuthStore.getState().accessToken
+    const sent = String(originalRequest.headers.Authorization ?? '')
+    if (current && sent !== `Bearer ${current}`) {
+      originalRequest.headers.Authorization = `Bearer ${current}`
+      return api(originalRequest)
     }
 
-    isRefreshing = true
-    const refreshToken = useAuthStore.getState().refreshToken
-
-    if (!refreshToken) {
+    if (!useAuthStore.getState().refreshToken) {
       useAuthStore.getState().logout()
       return Promise.reject(error)
     }
 
-    try {
-      const response = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/auth/refresh`, {
-        refresh_token: refreshToken,
-      })
-      const { access_token, refresh_token } = response.data
-      useAuthStore.getState().setTokens(access_token, refresh_token)
-      originalRequest.headers.Authorization = `Bearer ${access_token}`
-      processQueue(null, access_token)
-      return api(originalRequest)
-    } catch (err) {
-      processQueue(err, null)
-      // Deconectare doar când serverul refuză sesiunea (T71). Fără semnal sau cu serverul căzut,
-      // sesiunea rămâne: cererea eșuează acum, iar următoarea reîncearcă reîmprospătarea.
-      if (isSessionRejected(err)) {
-        useAuthStore.getState().logout()
-        useNotificationStore
-          .getState()
-          .show('Sesiunea a expirat. Te-ai deconectat automat.', 'warning')
-      } else if (isNetworkError(err)) {
-        useConnectionStore.getState().setOnline(false)
-      }
-      return Promise.reject(err)
-    } finally {
-      isRefreshing = false
-    }
+    const token = await refreshSession()
+    originalRequest.headers.Authorization = `Bearer ${token}`
+    return api(originalRequest)
   }
 )

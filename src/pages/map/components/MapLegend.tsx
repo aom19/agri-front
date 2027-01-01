@@ -91,7 +91,7 @@ export default function MapLegend({
                 </Typography>
                 <Typography
                   component="span"
-                  sx={{ fontSize: '0.8rem', color: 'text.secondary', whiteSpace: 'nowrap' }}
+                  sx={{ fontSize: '0.8rem', color: 'text.secondary', textAlign: 'right' }}
                 >
                   {formatInt(item.count)} {item.count === 1 ? 'teren' : 'terenuri'}
                   {item.areaHa != null && item.count > 0 && ` · ${formatHa(item.areaHa)}`}

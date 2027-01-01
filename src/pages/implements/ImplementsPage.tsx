@@ -90,14 +90,14 @@ export default function ImplementsPage() {
   // căutarea și paginarea se fac în API; la o căutare nouă tabelul revine la prima pagină
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const pagination = usePagination(debouncedSearch)
-  const { data: implementsDataPage, isPending } = usePagedQuery(
-    IMPLEMENTS_KEY,
-    implementApi.getImplementsPage,
-    {
-      q: debouncedSearch,
-      ...pagination.params,
-    }
-  )
+  const {
+    data: implementsDataPage,
+    isPending,
+    isPlaceholderData,
+  } = usePagedQuery(IMPLEMENTS_KEY, implementApi.getImplementsPage, {
+    q: debouncedSearch,
+    ...pagination.params,
+  })
   const createImplement = useCreateImplement()
   const updateImplement = useUpdateImplement()
   const deactivateImplement = useDeactivateImplement()
@@ -109,6 +109,8 @@ export default function ImplementsPage() {
   const toggling = deactivateImplement.isPending || activateImplement.isPending
 
   const filteredImplements = implementsDataPage?.items ?? []
+  // și cât se încarcă lista nouă, ca mesajul de listă goală să nu se schimbe între timp
+  const searching = Boolean(debouncedSearch) || isPlaceholderData
 
   const openCreateDialog = () => {
     setSelectedImplement(null)
@@ -283,6 +285,7 @@ export default function ImplementsPage() {
         </Box>
       ) : (
         <ImplementsTable
+          onResetSearch={searching ? () => setSearch('') : undefined}
           implementsData={filteredImplements}
           isLoading={isPending}
           footer={<TablePaginationBar pagination={pagination} total={implementsDataPage?.total} />}

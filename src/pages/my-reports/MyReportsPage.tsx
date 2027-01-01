@@ -51,6 +51,7 @@ const typeColumns: ReportColumn<OperationStatRow>[] = [
     align: 'right',
     render: (row) => formatInt(row.completed),
   },
+  { key: 'canceled', label: 'Anulate', align: 'right', render: (row) => formatInt(row.canceled) },
   {
     key: 'area',
     label: 'Ha planificate',
@@ -227,7 +228,7 @@ export default function MyReportsPage() {
                       tickLabelStyle: { fontSize: 11 },
                     },
                   ]}
-                  yAxis={[{ valueFormatter: (value: number) => formatInt(value) }]}
+                  yAxis={[{ valueFormatter: (value: number) => formatInt(value), tickMinStep: 1 }]}
                   series={STATUS_KEYS.map((key) => ({
                     data: data.timeline.map((bucket) => bucket[key]),
                     label: OPERATION_STATUS_META[key].label,

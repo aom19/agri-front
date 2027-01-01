@@ -4,6 +4,13 @@ import type { OperationGroupValue, OperationTypeValue } from '../schemas/operati
 import { listParams, type PageParams, type Paginated } from './pagination'
 
 export const FIELD_OPERATION_STATUSES = ['planned', 'in_progress', 'completed', 'canceled'] as const
+
+/**
+ * Doar o lucrare neîncepută (planificată sau anulată) se poate șterge (T98): una pornită sau
+ * finalizată are ore, consum din stoc și cost în rapoarte.
+ */
+export const isDeletableFieldOperation = (op: { status: string }) =>
+  op.status === 'planned' || op.status === 'canceled'
 export type FieldOperationStatus = (typeof FIELD_OPERATION_STATUSES)[number]
 
 export type ConflictResource = 'operator' | 'machine' | 'implement'

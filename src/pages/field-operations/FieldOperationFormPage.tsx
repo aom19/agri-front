@@ -30,7 +30,9 @@ import {
   fieldOperationToFormState,
   formStateToPayload,
   initialFieldOperationFormState,
+  isClosedOperation,
   validateFieldOperation,
+  withFieldArea,
   type FieldOperationFormErrors,
   type FieldOperationFormMode,
   type FieldOperationFormState,
@@ -73,6 +75,14 @@ export default function FieldOperationFormPage({ mode }: Props) {
   const [formErrors, setFormErrors] = useState<FieldOperationFormErrors>({})
   const [loadedId, setLoadedId] = useState<number | null>(null)
 
+  // terenul din adresă: suprafața lui ajunge în formular când lista de terenuri e încărcată; o
+  // singură dată, ca o suprafață ștearsă de utilizator să rămână ștearsă (T94)
+  const [areaPrefilled, setAreaPrefilled] = useState(false)
+  if (isCreate && !areaPrefilled && fields) {
+    setAreaPrefilled(true)
+    setFormState((state) => withFieldArea(state, fields))
+  }
+
   if (existing && existing.id !== loadedId) {
     setLoadedId(existing.id)
     setFormState(fieldOperationToFormState(existing))
@@ -88,7 +98,12 @@ export default function FieldOperationFormPage({ mode }: Props) {
   const goBack = () => navigate(returnTo ?? '/field-operations')
 
   const handleSubmit = async () => {
-    const errors = validateFieldOperation(formState)
+    const fieldArea = fields?.find((f) => f.id === formState.field_id)?.area_ha
+    // la o lucrare încheiată celelalte câmpuri sunt blocate, deci utilizatorul n-ar avea ce corecta
+    const errors =
+      isEdit && isClosedOperation(existing?.status)
+        ? {}
+        : validateFieldOperation(formState, fieldArea)
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors)
       show('Verifică datele introduse.', 'warning')
@@ -143,6 +158,7 @@ export default function FieldOperationFormPage({ mode }: Props) {
               operators={operators ?? []}
               fieldCrops={fieldCrops ?? []}
               operationId={id}
+              savedStatus={existing?.status}
               onChange={setFormState}
             />
 

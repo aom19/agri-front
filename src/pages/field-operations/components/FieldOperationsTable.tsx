@@ -38,11 +38,12 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material'
-import type {
-  FieldOperation,
-  FieldOperationSort,
-  FieldOperationStatus,
-  FieldOperationStatusCounts,
+import {
+  isDeletableFieldOperation,
+  type FieldOperation,
+  type FieldOperationSort,
+  type FieldOperationStatus,
+  type FieldOperationStatusCounts,
 } from '../../../api/fieldOperation.api'
 import { formatDateTime } from '../../../utils/dateFormat'
 import { ACTIVE_STATUSES } from '../filters'
@@ -64,7 +65,7 @@ type Props = {
   /** Sub tabel, în același card (ex. paginarea). */
   footer?: ReactNode
   /** Mesajul pentru lista goală (ex. când filtrele nu potrivesc nimic). */
-  emptyText?: string
+  emptyText?: ReactNode
   /** Tab-ul de status ales: '' = toate, ACTIVE_STATUSES sau un status. */
   status: string
   onStatusChange: (status: string) => void
@@ -512,7 +513,7 @@ export default function FieldOperationsTable({
             <ListItemText>Editează</ListItemText>
           </MenuItem>
         )}
-        {canDelete && (
+        {canDelete && menu && isDeletableFieldOperation(menu.item) && (
           <MenuItem onClick={() => runAction(onDelete)} sx={{ color: 'error.main' }}>
             <ListItemIcon>
               <DeleteOutlined fontSize="small" color="error" />

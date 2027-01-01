@@ -86,6 +86,8 @@ export type ReportOperationTypeStat = {
   operation_type_name: string
   total: number
   completed: number
+  canceled: number
+  /** Suprafața și costul estimat nu includ lucrările anulate. */
   area_ha: number
   estimated_cost: number
 }

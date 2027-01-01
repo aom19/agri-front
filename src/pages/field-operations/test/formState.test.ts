@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { FieldOperation } from '../../../api/fieldOperation.api'
 import {
   fieldOperationToFormState,
+  formStatusOptions,
   formStateToPayload,
   initialFieldOperationFormState,
   validateFieldOperation,
+  withFieldArea,
 } from '../formState'
 
 describe('formState', () => {
@@ -42,5 +44,60 @@ describe('formState', () => {
       operation_type: 'spraying',
       operation_template_id: '3',
     })
+  })
+})
+
+// T94: lucrarea creată din pagina terenului primește suprafața terenului.
+describe('withFieldArea', () => {
+  const fields = [
+    { id: 'f1', area_ha: 5 },
+    { id: 'f2', area_ha: null },
+  ]
+
+  it('ia suprafața terenului ales', () => {
+    const state = withFieldArea({ ...initialFieldOperationFormState, field_id: 'f1' }, fields)
+    expect(state.area_planned_ha).toBe('5')
+  })
+
+  it('păstrează suprafața deja completată și nu inventează una', () => {
+    const typed = { ...initialFieldOperationFormState, field_id: 'f1', area_planned_ha: '2' }
+    expect(withFieldArea(typed, fields)).toBe(typed)
+    const noArea = { ...initialFieldOperationFormState, field_id: 'f2' }
+    expect(withFieldArea(noArea, fields)).toBe(noArea)
+    const noField = { ...initialFieldOperationFormState }
+    expect(withFieldArea(noField, fields)).toBe(noField)
+  })
+
+  // T97: pornirea și finalizarea au butoanele lor; din formular doar planificată ↔ anulată
+  it('din formular statusul e doar planificată sau anulată', () => {
+    expect(formStatusOptions('create', 'planned')).toEqual(['planned'])
+    expect(formStatusOptions('edit', 'planned')).toEqual(['planned', 'canceled'])
+    expect(formStatusOptions('edit', 'canceled')).toEqual(['planned', 'canceled'])
+    expect(formStatusOptions('edit', 'in_progress')).toEqual(['in_progress'])
+    expect(formStatusOptions('edit', 'completed')).toEqual(['completed'])
+  })
+
+  // T105: suprafața lucrării nu poate depăși terenul
+  it('refuză o suprafață mai mare decât terenul', () => {
+    const plan = (area: string) => ({
+      ...initialFieldOperationFormState,
+      field_id: 'f1',
+      operation_type: 'plowing' as const,
+      area_planned_ha: area,
+    })
+    expect(validateFieldOperation(plan('500'), 5).area_planned_ha).toBe(
+      'Terenul are 5 ha; lucrarea nu poate fi mai mare.'
+    )
+    expect(validateFieldOperation(plan('12.6'), 12.5).area_planned_ha).toBe(
+      'Terenul are 12,5 ha; lucrarea nu poate fi mai mare.'
+    )
+    for (const area of ['5', '5.004', '2.5', '']) {
+      expect(validateFieldOperation(plan(area), 5).area_planned_ha, area).toBeUndefined()
+    }
+    // terenul fără suprafață nu are limită
+    expect(validateFieldOperation(plan('500'), null).area_planned_ha).toBeUndefined()
+    expect(validateFieldOperation(plan('-1'), 5).area_planned_ha).toBe(
+      'Suprafața nu poate fi negativă.'
+    )
   })
 })

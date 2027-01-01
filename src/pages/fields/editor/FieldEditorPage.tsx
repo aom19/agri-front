@@ -37,6 +37,9 @@ type Draft = {
 
 const EMPTY_DRAFT: Draft = { name: '', cadastralNumber: '', areaHaInput: '', points: [] }
 
+/** Limita serverului pentru o parcelă (T106): mai mult e o greșeală de introducere (ex. m²). */
+const MAX_FIELD_AREA_HA = 10000
+
 /** Suprafața scrisă de mână: gol = fără, invalid = undefined. */
 function parseArea(raw: string): number | null | undefined {
   const value = raw.trim().replace(',', '.')
@@ -125,6 +128,10 @@ export default function FieldEditorPage() {
       show('Suprafața trebuie să fie un număr mai mare sau egal cu 0.', 'warning')
       return
     }
+    if (areaHa != null && areaHa > MAX_FIELD_AREA_HA) {
+      show(`Suprafața unui teren poate fi cel mult ${MAX_FIELD_AREA_HA} ha.`, 'warning')
+      return
+    }
     if (draft.points.length === 0 && !areaHa) {
       show('Fără contur pe hartă, completează suprafața terenului.', 'warning')
       return
@@ -144,8 +151,6 @@ export default function FieldEditorPage() {
             show('Terenul a fost actualizat.', 'success')
             navigate(returnTo)
           },
-          onError: (error) =>
-            show(getApiErrorMessage(error, 'Nu am putut actualiza terenul.'), 'error'),
         }
       )
       return
@@ -155,7 +160,6 @@ export default function FieldEditorPage() {
         show('Terenul a fost creat.', 'success')
         navigate(created?.id ? `/fields/${created.id}` : returnTo)
       },
-      onError: (error) => show(getApiErrorMessage(error, 'Nu am putut crea terenul.'), 'error'),
     })
   }
 
@@ -176,6 +180,10 @@ export default function FieldEditorPage() {
       </Box>
     )
   }
+
+  // motivul refuzului rămâne în formular până la următoarea salvare: poate numi mai multe lucrări
+  // (T116), prea mult pentru un mesaj care dispare singur
+  const saveError = isEdit ? updateField.error : createField.error
 
   const title = isEdit ? `Editează: ${field?.name}` : 'Teren nou'
 
@@ -209,6 +217,14 @@ export default function FieldEditorPage() {
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: 'stretch' }}>
         <Paper variant="outlined" sx={{ p: 2, width: { md: 320 }, flexShrink: 0 }}>
           <Stack spacing={2}>
+            {saveError && (
+              <Alert severity="error">
+                {getApiErrorMessage(
+                  saveError,
+                  isEdit ? 'Nu am putut actualiza terenul.' : 'Nu am putut crea terenul.'
+                )}
+              </Alert>
+            )}
             <TextField
               label="Nume teren"
               value={draft.name}

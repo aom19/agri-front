@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   CardContent,
+  CircularProgress,
   Grid,
   LinearProgress,
   List,
@@ -31,8 +32,10 @@ import {
   useDashboardQuickStats,
   type DashboardCardKey,
 } from '../../hooks/useDashboardCards'
+import { useHasPermission } from '../../hooks/usePermissions'
 import type { DashboardActivityItem, DashboardQuickStats } from '../../api/dashboard.api'
 import OperatorDashboard from './OperatorDashboard.tsx'
+import { auditActionLabels, auditEntityLabels, auditStatusLabels } from '../../utils/auditLabels'
 import { formatDateTime } from '../../utils/dateFormat'
 
 const kpiConfig = [
@@ -94,54 +97,6 @@ function trendVisual(value: number) {
   return { icon: TrendingFlat, color: NEUTRAL_COLOR, textColor: '#4a5e54' }
 }
 
-// Etichete în limba română pentru intrările din jurnalul de audit afișate în „Activitate recentă”.
-const entityLabels: Record<string, string> = {
-  machine: 'mașină',
-  implement: 'echipament',
-  field: 'teren',
-  field_operation: 'lucrare',
-  stock: 'stoc',
-  resource: 'resursă',
-  resource_type: 'tip de resursă',
-  operator: 'operator',
-  operation_type: 'tip de operațiune',
-  operation_template: 'șablon de operațiune',
-  assignment: 'alocare',
-  user: 'utilizator',
-  season: 'sezon',
-  crop: 'cultură',
-  field_crop: 'cultură pe teren',
-}
-
-const actionLabels: Record<string, string> = {
-  create: 'Creare',
-  update: 'Actualizare',
-  delete: 'Ștergere',
-  activate: 'Activare',
-  deactivate: 'Dezactivare',
-  enable: 'Activare cont',
-  disable: 'Dezactivare cont',
-  start: 'Pornire',
-  close: 'Închidere',
-  checklist: 'Actualizare checklist',
-  overdue: 'Depășire timp estimat',
-  status_change: 'Schimbare status',
-  complete: 'Finalizare',
-  movement: 'Mișcare de stoc',
-  harvest: 'Recoltă în stoc',
-}
-
-const statusLabels: Record<string, string> = {
-  active: 'Activ',
-  inactive: 'Inactiv',
-  maintenance: 'Mentenanță',
-  planned: 'Planificat',
-  in_progress: 'În lucru',
-  completed: 'Finalizat',
-  cancelled: 'Anulat',
-  canceled: 'Anulat',
-}
-
 const actionColors: Record<string, string> = {
   create: '#059669',
   activate: '#059669',
@@ -167,12 +122,12 @@ function activityColor(action: string) {
 }
 
 function activityText(item: DashboardActivityItem) {
-  const action = actionLabels[item.action] ?? item.action
-  const entity = entityLabels[item.entity_type] ?? item.entity_type
+  const action = auditActionLabels[item.action] ?? item.action
+  const entity = auditEntityLabels[item.entity_type]?.one ?? item.entity_type
   const name = cleanText(item.entity_name) || `#${item.entity_id}`
   const base = `${action} ${entity} „${name}”`
-  const oldStatus = item.old_status ? (statusLabels[item.old_status] ?? item.old_status) : null
-  const status = item.status ? (statusLabels[item.status] ?? item.status) : null
+  const oldStatus = item.old_status ? (auditStatusLabels[item.old_status] ?? item.old_status) : null
+  const status = item.status ? (auditStatusLabels[item.status] ?? item.status) : null
   if (oldStatus && status && oldStatus !== status) return `${base} (${oldStatus} → ${status})`
   return base
 }
@@ -238,17 +193,22 @@ type ManagerDashboardProps = {
 
 function ManagerDashboard({ displayName, greeting }: ManagerDashboardProps) {
   const navigate = useNavigate()
-  const { data: cards, isError: isCardsError, isLoading: isCardsLoading } = useDashboardCards()
+  const canReadDashboard = useHasPermission('dashboard:read')
+  const {
+    data: cards,
+    isError: isCardsError,
+    isLoading: isCardsLoading,
+  } = useDashboardCards(canReadDashboard)
   const {
     data: quickStatsData,
     isError: isQuickStatsError,
     isLoading: isQuickStatsLoading,
-  } = useDashboardQuickStats()
+  } = useDashboardQuickStats(canReadDashboard)
   const {
     data: activity,
     isError: isActivityError,
     isLoading: isActivityLoading,
-  } = useDashboardActivity(5)
+  } = useDashboardActivity(5, canReadDashboard)
 
   const cardsByKey = new Map(cards?.map((card) => [card.key, card]))
   const dashboardKpis = kpiConfig.map((config) => {
@@ -523,14 +483,37 @@ function ManagerDashboard({ displayName, greeting }: ManagerDashboardProps) {
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user)
-  const { data: profile } = useProfile()
+  const { data: profile, isLoading: isProfileLoading } = useProfile()
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Bună dimineața' : hour < 18 ? 'Bună ziua' : 'Bună seara'
   const displayName = profile?.first_name || user?.email?.split('@')[0] || 'User'
-  const role = profile?.role_code ?? profile?.role ?? user?.role
+  const canSeeFarm = useHasPermission('dashboard:read')
 
-  if (role?.toLowerCase() === 'operator') {
+  // până se știe ce date vede contul nu alegem tabloul: cel al fermei ar cere date refuzate celui
+  // care vede doar lucrările lui (T104, T148)
+  if (isProfileLoading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}>
+        <CircularProgress size={28} aria-label="Se încarcă tabloul de bord" />
+      </Box>
+    )
+  }
+
+  if (profile?.data_scope === 'own') {
     return <OperatorDashboard displayName={displayName} greeting={greeting} />
+  }
+  if (!canSeeFarm) {
+    return (
+      <Box sx={{ p: { xs: 2, md: 4 } }}>
+        <Typography variant="h5" sx={{ fontWeight: 700 }}>
+          {greeting}, {displayName}!
+        </Typography>
+        <Typography color="text.secondary" sx={{ mt: 1 }}>
+          Alege din meniu pagina cu care vrei să lucrezi. Rolul tău nu include tabloul de bord al
+          fermei.
+        </Typography>
+      </Box>
+    )
   }
 
   return <ManagerDashboard displayName={displayName} greeting={greeting} />

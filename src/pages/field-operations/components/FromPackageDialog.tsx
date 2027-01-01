@@ -21,13 +21,14 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/ro'
 import type { Field } from '../../../api/fields.api'
+import { useFieldCrops } from '../../../hooks/useCrops'
 import { useFarmSettings } from '../../../hooks/useFarmSettings'
 import { useCreateFieldOperationBatch } from '../../../hooks/useFieldOperations'
 import { useFields } from '../../../hooks/useFields'
 import { useOperationPackages } from '../../../hooks/useOperationPackages'
 import { useNotificationStore } from '../../../store/notification.store'
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage'
-import { dayLabel, stepStarts } from '../../operation-packages/packageHelpers'
+import { dayLabel, stepsForOtherCrop, stepStarts } from '../../operation-packages/packageHelpers'
 
 type Props = {
   onClose: () => void
@@ -62,6 +63,7 @@ export default function FromPackageDialog({ onClose, defaultPackageId }: Props) 
   const show = useNotificationStore((s) => s.show)
   const { data: packages, isPending: packagesPending } = useOperationPackages()
   const { data: fields } = useFields()
+  const { data: openCrops } = useFieldCrops({ status: 'open' })
   const { data: settings } = useFarmSettings()
   const createBatch = useCreateFieldOperationBatch()
 
@@ -82,6 +84,11 @@ export default function FromPackageDialog({ onClose, defaultPackageId }: Props) 
     () => [...(fields ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'ro')),
     [fields]
   )
+
+  // T107: lucrările se leagă de cultura deschisă a terenului; dacă pachetul e pentru alta, avertizăm
+  const fieldCrop = field ? openCrops?.find((crop) => crop.field_id === field.id) : undefined
+  const otherCropSteps = pkg && fieldCrop ? stepsForOtherCrop(pkg, fieldCrop.crop_id) : []
+  const otherCropNames = [...new Set(otherCropSteps.map((step) => step.crop_name))].join(', ')
 
   const deletedTemplate = pkg?.steps.some((step) => step.template_deleted)
   const invalidDate = dates.some((date) => !date || !date.isValid())
@@ -159,6 +166,13 @@ export default function FromPackageDialog({ onClose, defaultPackageId }: Props) 
               )}
               renderInput={(params) => <TextField {...params} label="Teren" />}
             />
+            {fieldCrop && otherCropSteps.length > 0 && (
+              <Alert severity="warning">
+                Pe {field?.name} e cultura {fieldCrop.crop_name}, dar pachetul are lucrări pentru{' '}
+                {otherCropNames}: {otherCropSteps.map((step) => step.template_name).join(', ')}.
+                Dacă planifici pachetul, costurile lui intră la cultura {fieldCrop.crop_name}.
+              </Alert>
+            )}
             <DateTimePicker
               label="Începe"
               value={startAt}

@@ -162,4 +162,54 @@ describe('FieldEditorPage', { timeout: 20000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Anulează' }))
     expect(await screen.findByTestId('location')).toHaveTextContent('/fields')
   })
+
+  // T106: suprafața are o limită rezonabilă; numele dublat vine ca mesaj de la server
+  it('oprește o suprafață absurdă și arată numele deja folosit', async () => {
+    const user = userEvent.setup()
+    renderEditor('/fields/new')
+
+    await user.type(screen.getByLabelText(/Nume teren/), 'Lot Nord')
+    await user.type(screen.getByLabelText('Suprafață (ha)'), '1000000000000')
+    await user.click(screen.getByRole('button', { name: 'Salvează' }))
+    expect(useNotificationStore.getState().message).toBe(
+      'Suprafața unui teren poate fi cel mult 10000 ha.'
+    )
+    expect(fieldsApi.create).not.toHaveBeenCalled()
+
+    vi.mocked(fieldsApi.create).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 409, data: { error: 'Există deja un teren cu numele „Lot Nord”.' } },
+    })
+    await user.clear(screen.getByLabelText('Suprafață (ha)'))
+    await user.type(screen.getByLabelText('Suprafață (ha)'), '12')
+    await user.click(screen.getByRole('button', { name: 'Salvează' }))
+    expect(await screen.findByText('Există deja un teren cu numele „Lot Nord”.')).toBeVisible()
+  })
+
+  // T116: motivul numește lucrările, deci rămâne în formular până la următoarea salvare
+  it('arată în formular de ce terenul nu poate fi micșorat', async () => {
+    const user = userEvent.setup()
+    const reason =
+      'Terenul nu poate avea 5 ha. Are pe o suprafață mai mare: cultura deschisă Grâu (20 ha).'
+    vi.mocked(fieldsApi.update)
+      .mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 409, data: { error: reason } },
+      })
+      .mockResolvedValue(existing)
+    renderEditor(`/fields/${existing.id}/edit?return=/fields`)
+
+    const area = await screen.findByLabelText('Suprafață (ha)')
+    await user.clear(area)
+    await user.type(area, '5')
+    await user.click(screen.getByRole('button', { name: 'Salvează' }))
+    expect(await screen.findByText(reason)).toBeVisible()
+    expect(area).toHaveValue('5')
+
+    await user.clear(area)
+    await user.type(area, '20')
+    await user.click(screen.getByRole('button', { name: 'Salvează' }))
+    expect(await screen.findByTestId('location')).toHaveTextContent('/fields')
+    expect(screen.queryByText(reason)).not.toBeInTheDocument()
+  })
 })

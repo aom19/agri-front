@@ -5,14 +5,14 @@ import { useAuthStore } from '../store/auth.store'
 export const RESOURCES_KEY = ['resources']
 
 /** Lista de resurse; cu filtru, filtrarea se face în API (categorie, text). */
-export function useResources(filter: ResourceListFilter = {}) {
+export function useResources(filter: ResourceListFilter = {}, enabled = true) {
   const initialized = useAuthStore((s) => s.initialized)
   const accessToken = useAuthStore((s) => s.accessToken)
 
   return useQuery({
     queryKey: [...RESOURCES_KEY, filter],
     queryFn: () => resourceApi.getAllResources(filter),
-    enabled: initialized && !!accessToken,
+    enabled: enabled && initialized && !!accessToken,
     // la schimbarea filtrului rămâne lista veche pe ecran până vine cea nouă
     placeholderData: keepPreviousData,
     // include stocul, care se schimbă la fiecare mișcare

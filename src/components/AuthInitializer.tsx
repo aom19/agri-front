@@ -1,21 +1,16 @@
 import { useEffect, useRef } from 'react'
-import axios from 'axios'
 import { useAuthStore } from '../store/auth.store'
-import { useNotificationStore } from '../store/notification.store'
-import { isSessionRejected } from '../api/network'
+import { refreshSession } from '../api/session'
 
 /**
- * La montare, dacă există un refreshToken salvat, apelează /auth/refresh
- * pentru a valida sesiunea și a obține un accessToken proaspăt.
- * Dacă serverul refuză sesiunea (token expirat/invalid), face logout automat; fără semnal sau cu
+ * La montare, dacă există un refreshToken salvat, reîmprospătează sesiunea pentru a obține un
+ * accessToken proaspăt. Folosește aceeași reîmprospătare ca cererile cu 401 (T94), ca să nu plece
+ * două în paralel. Dacă serverul refuză sesiunea, utilizatorul e deconectat; fără semnal sau cu
  * serverul căzut, sesiunea salvată rămâne (T71) și se reîmprospătează la prima cerere cu 401.
  */
 export default function AuthInitializer() {
   const refreshToken = useAuthStore((s) => s.refreshToken)
-  const setTokens = useAuthStore((s) => s.setTokens)
-  const logout = useAuthStore((s) => s.logout)
   const setInitialized = useAuthStore((s) => s.setInitialized)
-  const show = useNotificationStore((s) => s.show)
   const attempted = useRef(false)
 
   useEffect(() => {
@@ -27,17 +22,9 @@ export default function AuthInitializer() {
       return
     }
 
-    axios
-      .post(`${import.meta.env.VITE_API_BASE_URL}/auth/refresh`, {
-        refresh_token: refreshToken,
-      })
-      .then((res) => {
-        setTokens(res.data.access_token, res.data.refresh_token)
-      })
-      .catch((error) => {
-        if (!isSessionRejected(error)) return
-        logout()
-        show('Sesiunea a expirat. Te-ai deconectat automat.', 'warning')
+    refreshSession()
+      .catch(() => {
+        // deconectarea sau banda „Fără conexiune” le tratează refreshSession
       })
       .finally(() => {
         setInitialized()

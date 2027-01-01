@@ -32,33 +32,33 @@ export function useSeasons() {
   })
 }
 
-export function useCrops() {
+export function useCrops(enabled = true) {
   const ready = useAuthReady()
   return useQuery({
     queryKey: CROPS_KEY,
     queryFn: cropsApi.getCrops,
-    enabled: ready,
+    enabled: ready && enabled,
     staleTime: 5 * 60 * 1000,
   })
 }
 
 /** Hibrizii și soiurile din catalog; implicit doar cei nearhivați. */
-export function useCropVarieties(filter: CropVarietyFilter = {}) {
+export function useCropVarieties(filter: CropVarietyFilter = {}, enabled = true) {
   const ready = useAuthReady()
   return useQuery({
     queryKey: [...CROP_VARIETIES_KEY, filter],
     queryFn: () => cropsApi.getCropVarieties(filter),
-    enabled: ready,
+    enabled: ready && enabled,
     staleTime: 60 * 1000,
   })
 }
 
-export function useFieldCrops(filter: FieldCropFilter = {}) {
+export function useFieldCrops(filter: FieldCropFilter = {}, enabled = true) {
   const ready = useAuthReady()
   return useQuery({
     queryKey: [...FIELD_CROPS_KEY, filter],
     queryFn: () => cropsApi.getFieldCrops(filter),
-    enabled: ready,
+    enabled: ready && enabled,
     staleTime: 60 * 1000,
   })
 }
@@ -175,10 +175,16 @@ export function useDeleteFieldCrop() {
 
 export function useCloseFieldCrop() {
   const invalidate = useInvalidateCrops()
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: FieldCropClosePayload }) =>
       cropsApi.closeFieldCrop(id, payload),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate()
+      // o cultură compromisă își scoate recolta din stoc
+      queryClient.invalidateQueries({ queryKey: ['stock-movements'] })
+      queryClient.invalidateQueries({ queryKey: ['resources'] })
+    },
   })
 }
 

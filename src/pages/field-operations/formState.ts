@@ -45,6 +45,24 @@ export type FieldOperationFormErrors = Partial<Record<keyof FieldOperationFormSt
 
 export type FieldOperationFormMode = 'create' | 'edit' | 'view'
 
+/**
+ * Statusurile alese din formular (T97): o lucrare nouă e planificată, iar una planificată poate fi
+ * doar anulată (și invers). Pornirea și finalizarea au butoanele lor, care scad stocul și
+ * înregistrează orele; o lucrare în lucru sau finalizată își păstrează statusul în formular.
+ */
+export function formStatusOptions(
+  mode: FieldOperationFormMode,
+  status: FieldOperation['status']
+): FieldOperation['status'][] {
+  if (mode === 'create') return ['planned']
+  if (status === 'planned' || status === 'canceled') return ['planned', 'canceled']
+  return [status]
+}
+
+/** O lucrare finalizată sau anulată: din formular i se schimbă doar notele (T133). */
+export const isClosedOperation = (status: FieldOperation['status'] | null | undefined) =>
+  status === 'completed' || status === 'canceled'
+
 export const initialFieldOperationFormState: FieldOperationFormState = {
   field_id: '',
   operation_type: '',
@@ -125,12 +143,27 @@ export function formStateToPayload(state: FieldOperationFormState): FieldOperati
   }
 }
 
-export function validateFieldOperation(state: FieldOperationFormState): FieldOperationFormErrors {
+/** Hectarele cu virgulă și cel mult două zecimale („5,25”, „500”). */
+export function formatHa(value: number): string {
+  return value.toLocaleString('ro-RO', { maximumFractionDigits: 2 })
+}
+
+/** Toleranța la rotunjire, ca pe server: suprafața terenului vine din poligon, cu multe zecimale. */
+const AREA_TOLERANCE_HA = 0.005
+
+/** fieldAreaHa: suprafața terenului ales; lucrarea nu o poate depăși (T105). */
+export function validateFieldOperation(
+  state: FieldOperationFormState,
+  fieldAreaHa?: number | null
+): FieldOperationFormErrors {
   const errors: FieldOperationFormErrors = {}
   if (!state.field_id) errors.field_id = 'Alege terenul.'
   if (!state.operation_type) errors.operation_type = 'Alege tipul operațiunii.'
-  if (state.area_planned_ha && Number(state.area_planned_ha) < 0) {
+  const area = state.area_planned_ha ? Number(state.area_planned_ha) : null
+  if (area != null && area < 0) {
     errors.area_planned_ha = 'Suprafața nu poate fi negativă.'
+  } else if (area != null && fieldAreaHa != null && area > fieldAreaHa + AREA_TOLERANCE_HA) {
+    errors.area_planned_ha = `Terenul are ${formatHa(fieldAreaHa)} ha; lucrarea nu poate fi mai mare.`
   }
   if (state.planned_start_at && state.planned_end_at) {
     if (new Date(state.planned_end_at) < new Date(state.planned_start_at)) {
@@ -175,4 +208,17 @@ export function supportCrewProblems(state: FieldOperationFormState): Record<stri
     }
   }
   return problems
+}
+
+/**
+ * Lucrare nouă cu terenul din adresă (pagina terenului): suprafața se ia din teren, ca la
+ * alegerea lui din listă (T94). Fără ea, estimarea și consumul din stoc ar fi 0.
+ */
+export function withFieldArea(
+  state: FieldOperationFormState,
+  fields: { id: string; area_ha?: number | null }[]
+): FieldOperationFormState {
+  if (!state.field_id || state.area_planned_ha) return state
+  const area = fields.find((f) => f.id === state.field_id)?.area_ha
+  return area == null ? state : { ...state, area_planned_ha: String(area) }
 }

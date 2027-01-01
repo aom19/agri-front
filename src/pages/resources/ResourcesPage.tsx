@@ -61,6 +61,7 @@ import { resourceCategoryLabel } from '../../utils/resourceCategories'
 import { formatLei, formatMoney, formatStockQuantity } from '../../utils/stockMovements'
 import StatTile from '../reports/components/StatTile'
 import ResourceFormDialog from './components/ResourceFormDialog'
+import ListEmptyState from '../../components/ListEmptyState'
 
 const PAGE_FILTER_KEYS = ['tab', 'q', 'cat', 'below'] as const
 
@@ -97,7 +98,11 @@ export default function ResourcesPage() {
   // textul se trimite cu întârziere, ca să nu facă o cerere la fiecare tastă
   const debouncedSearch = useDebouncedValue(values.q.trim(), 300)
   const pagination = usePagination({ cat: values.cat, debouncedSearch, belowOnly })
-  const { data: resourcesPage, isPending } = usePagedQuery(
+  const {
+    data: resourcesPage,
+    isPending,
+    isPlaceholderData,
+  } = usePagedQuery(
     RESOURCES_KEY,
     resourceApi.getResourcesPage,
     {
@@ -109,6 +114,8 @@ export default function ResourcesPage() {
     tab === 'stock'
   )
   const resources = resourcesPage?.items ?? []
+  const searching = Boolean(debouncedSearch || values.cat)
+  const resetSearch = () => update({ q: '', cat: '', below: '' })
 
   const openMenu = (event: MouseEvent<HTMLElement>, resource: Resource) => {
     event.stopPropagation()
@@ -161,14 +168,14 @@ export default function ResourcesPage() {
       </Stack>
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatTile
             label="Valoarea stocului"
             value={summary ? formatLei(summary.total_value) : '…'}
             hint="la prețul mediu"
           />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <Box
             role="button"
             tabIndex={0}
@@ -192,14 +199,14 @@ export default function ResourcesPage() {
             />
           </Box>
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatTile
             label="La lucrări în curs"
             value={summary ? formatLei(summary.in_progress_value) : '…'}
             hint="materiale date, nereturnate"
           />
         </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
+        <Grid size={{ xs: 6, lg: 3 }}>
           <StatTile
             label="Achiziții luna aceasta"
             value={summary ? formatLei(summary.month_purchases) : '…'}
@@ -361,9 +368,19 @@ export default function ResourcesPage() {
                         <TableRow>
                           <TableCell colSpan={10}>
                             <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                              {belowOnly
-                                ? 'Nicio resursă nu e sub minim.'
-                                : 'Nu există resurse pentru filtrul curent.'}
+                              <ListEmptyState
+                                emptyText="Nu există resurse încă."
+                                noMatchText={
+                                  belowOnly && !searching
+                                    ? 'Nicio resursă nu e sub minim.'
+                                    : undefined
+                                }
+                                onReset={
+                                  searching || belowOnly || isPlaceholderData
+                                    ? resetSearch
+                                    : undefined
+                                }
+                              />
                             </Box>
                           </TableCell>
                         </TableRow>

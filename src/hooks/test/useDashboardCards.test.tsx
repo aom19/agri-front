@@ -39,4 +39,10 @@ describe('useDashboardCards', () => {
     expectQueryDisabled(() => useDashboardQuickStats())
     expectQueryDisabled(() => useDashboardActivity())
   })
+
+  it('nu interoghează fără dreptul dashboard:read (T104)', () => {
+    expectQueryDisabled(() => useDashboardCards(false))
+    expectQueryDisabled(() => useDashboardQuickStats(false))
+    expectQueryDisabled(() => useDashboardActivity(5, false))
+  })
 })

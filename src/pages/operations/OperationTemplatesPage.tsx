@@ -30,6 +30,7 @@ import {
   Stack,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -79,6 +80,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import TablePaginationBar from '../../components/TablePaginationBar'
 import ResponsiveTable from '../../components/ResponsiveTable'
 import { operationTypeMenuItems } from '../../components/operationTypeMenuItems'
+import ListEmptyState from '../../components/ListEmptyState'
 
 type FormMode = 'create' | 'edit' | 'view'
 
@@ -143,14 +145,18 @@ export default function OperationTemplatesPage() {
   // căutarea și paginarea se fac în API; la o căutare nouă tabelul revine la prima pagină
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const pagination = usePagination(debouncedSearch)
-  const { data: templatesPage, isPending: templatesLoading } = usePagedQuery(
-    OPERATION_TEMPLATES_KEY,
-    operationApi.getTemplatesPage,
-    { q: debouncedSearch, ...pagination.params }
-  )
-  const { data: resources } = useResources()
-  const { data: crops } = useCrops()
-  const { data: cropVarieties } = useCropVarieties({ include_archived: true })
+  const {
+    data: templatesPage,
+    isPending: templatesLoading,
+    isPlaceholderData,
+  } = usePagedQuery(OPERATION_TEMPLATES_KEY, operationApi.getTemplatesPage, {
+    q: debouncedSearch,
+    ...pagination.params,
+  })
+  const { data: resources } = useResources({}, useHasPermission('resources:read'))
+  const canReadCrops = useHasPermission('crops:read')
+  const { data: crops } = useCrops(canReadCrops)
+  const { data: cropVarieties } = useCropVarieties({ include_archived: true }, canReadCrops)
 
   const createMutation = useCreateOperationTemplate()
   const updateMutation = useUpdateOperationTemplate()
@@ -160,6 +166,7 @@ export default function OperationTemplatesPage() {
   const isPending = templatesLoading
 
   const filtered = templatesPage?.items ?? []
+  const searching = Boolean(debouncedSearch) || isPlaceholderData
 
   const openCreate = () => {
     setSelected(null)
@@ -379,139 +386,153 @@ export default function OperationTemplatesPage() {
       ) : (
         <Card>
           <CardContent>
-            <ResponsiveTable>
-              <TableHead>
-                <TableRow>
-                  <TableCell>
-                    <Typography sx={{ fontWeight: 700 }}>Nume</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography sx={{ fontWeight: 700 }}>Tip operațiune</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Tooltip title="Unitatea de lucru la care se raportează consumurile de resurse (ex: ha, km, buc).">
-                      <Typography sx={{ fontWeight: 700, cursor: 'help' }}>
-                        Unitate de lucru
-                      </Typography>
-                    </Tooltip>
-                  </TableCell>
-                  <TableCell>
-                    <Typography sx={{ fontWeight: 700 }}>Cultură</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography sx={{ fontWeight: 700 }}>Resurse consumate</Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography sx={{ fontWeight: 700 }}>Acțiuni</Typography>
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filtered.map((item) => (
-                  <TableRow key={item.id} hover>
+            <TableContainer>
+              <ResponsiveTable cardsBelow="lg">
+                <TableHead>
+                  <TableRow>
                     <TableCell>
-                      {item.name}
-                      {(item.support_crews?.length ?? 0) > 0 && (
-                        <Typography
-                          component="div"
-                          sx={{ fontSize: '0.75rem', color: 'text.secondary' }}
-                        >
-                          +{' '}
-                          {item
-                            .support_crews!.map(
-                              (crew) =>
-                                `${CREW_ROLE_LABELS[crew.role].toLowerCase()} ${crewCountLabel(crew.min_count, crew.max_count)}`
-                            )
-                            .join(', ')}
-                        </Typography>
-                      )}
+                      <Typography sx={{ fontWeight: 700 }}>Nume</Typography>
                     </TableCell>
                     <TableCell>
-                      {operationTypeLabel(item.operation_type) || '—'}
-                      {operationTypeGroup(item.operation_type) && (
-                        <Typography
-                          component="div"
-                          sx={{ fontSize: '0.75rem', color: 'text.secondary' }}
-                        >
-                          {operationGroupLabel(operationTypeGroup(item.operation_type))}
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell>{item.unit}</TableCell>
-                    <TableCell>
-                      {item.crop_name ? (
-                        <Chip
-                          size="small"
-                          label={
-                            item.crop_variety_name
-                              ? `${item.crop_name} · ${item.crop_variety_name}`
-                              : item.crop_name
-                          }
-                          sx={{ bgcolor: '#e8f5ee', color: '#1a5c38', fontWeight: 600 }}
-                        />
-                      ) : (
-                        <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
-                          Generic
-                        </Typography>
-                      )}
+                      <Typography sx={{ fontWeight: 700 }}>Tip operațiune</Typography>
                     </TableCell>
                     <TableCell>
-                      {item.resources && item.resources.length > 0 ? (
-                        <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                          {item.resources.slice(0, 3).map((r) => (
-                            <Chip
-                              key={r.id}
-                              size="small"
-                              variant="outlined"
-                              label={`${r.resource?.name ?? r.resource_id}: ${[r.quantity_per_unit, resourceUnitLabel(r.resource?.unit)].filter(Boolean).join(' ')}/${item.unit}`}
-                            />
-                          ))}
-                          {item.resources.length > 3 && (
-                            <Chip size="small" label={`+${item.resources.length - 3}`} />
-                          )}
-                        </Stack>
-                      ) : (
-                        '—'
-                      )}
+                      <Tooltip title="Unitatea de lucru la care se raportează consumurile de resurse (ex: ha, km, buc).">
+                        <Typography sx={{ fontWeight: 700, cursor: 'help' }}>
+                          Unitate de lucru
+                        </Typography>
+                      </Tooltip>
+                    </TableCell>
+                    <TableCell>
+                      <Typography sx={{ fontWeight: 700 }}>Cultură</Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography sx={{ fontWeight: 700 }}>Resurse consumate</Typography>
                     </TableCell>
                     <TableCell align="right">
-                      <Tooltip title="Vezi detalii">
-                        <IconButton size="small" onClick={() => openView(item)}>
-                          <VisibilityOutlined fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                      {canWrite && (
-                        <Tooltip title="Editează">
-                          <IconButton size="small" onClick={() => openEdit(item)}>
-                            <EditOutlined fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-                      {canWrite && (
-                        <Tooltip title="Șterge">
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => openDeleteDialog(item)}
+                      <Typography sx={{ fontWeight: 700 }}>Acțiuni</Typography>
+                    </TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {filtered.map((item) => (
+                    <TableRow key={item.id} hover>
+                      <TableCell>
+                        {item.name}
+                        {(item.support_crews?.length ?? 0) > 0 && (
+                          <Typography
+                            component="div"
+                            sx={{ fontSize: '0.75rem', color: 'text.secondary' }}
                           >
-                            <DeleteOutlined fontSize="small" />
+                            +{' '}
+                            {item
+                              .support_crews!.map(
+                                (crew) =>
+                                  `${CREW_ROLE_LABELS[crew.role].toLowerCase()} ${crewCountLabel(crew.min_count, crew.max_count)}`
+                              )
+                              .join(', ')}
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {operationTypeLabel(item.operation_type) || '—'}
+                        {operationTypeGroup(item.operation_type) && (
+                          <Typography
+                            component="div"
+                            sx={{ fontSize: '0.75rem', color: 'text.secondary' }}
+                          >
+                            {operationGroupLabel(operationTypeGroup(item.operation_type))}
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>{item.unit}</TableCell>
+                      <TableCell>
+                        {item.crop_name ? (
+                          <Chip
+                            size="small"
+                            label={
+                              item.crop_variety_name
+                                ? `${item.crop_name} · ${item.crop_variety_name}`
+                                : item.crop_name
+                            }
+                            sx={{ bgcolor: '#e8f5ee', color: '#1a5c38', fontWeight: 600 }}
+                          />
+                        ) : (
+                          <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+                            Generic
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {item.resources && item.resources.length > 0 ? (
+                          <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                            {item.resources.slice(0, 3).map((r) => (
+                              <Chip
+                                key={r.id}
+                                size="small"
+                                variant="outlined"
+                                // într-un card îngust, numele lung trece pe rândul următor
+                                sx={{
+                                  height: 'auto',
+                                  minHeight: 24,
+                                  '& .MuiChip-label': {
+                                    whiteSpace: 'normal',
+                                    overflowWrap: 'anywhere',
+                                  },
+                                }}
+                                label={`${r.resource?.name ?? r.resource_id}: ${[r.quantity_per_unit, resourceUnitLabel(r.resource?.unit)].filter(Boolean).join(' ')}/${item.unit}`}
+                              />
+                            ))}
+                            {item.resources.length > 3 && (
+                              <Chip size="small" label={`+${item.resources.length - 3}`} />
+                            )}
+                          </Stack>
+                        ) : (
+                          '—'
+                        )}
+                      </TableCell>
+                      <TableCell align="right">
+                        <Tooltip title="Vezi detalii">
+                          <IconButton size="small" onClick={() => openView(item)}>
+                            <VisibilityOutlined fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {filtered.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={6}>
-                      <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
-                        Nu există template-uri de operațiuni.
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </ResponsiveTable>
+                        {canWrite && (
+                          <Tooltip title="Editează">
+                            <IconButton size="small" onClick={() => openEdit(item)}>
+                              <EditOutlined fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                        {canWrite && (
+                          <Tooltip title="Șterge">
+                            <IconButton
+                              size="small"
+                              color="error"
+                              onClick={() => openDeleteDialog(item)}
+                            >
+                              <DeleteOutlined fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {filtered.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6}>
+                        <Box sx={{ py: 3, textAlign: 'center', color: 'text.secondary' }}>
+                          <ListEmptyState
+                            emptyText="Nu există template-uri de operațiuni încă."
+                            onReset={searching ? () => setSearch('') : undefined}
+                          />
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </ResponsiveTable>
+            </TableContainer>
             <TablePaginationBar pagination={pagination} total={templatesPage?.total} />
           </CardContent>
         </Card>

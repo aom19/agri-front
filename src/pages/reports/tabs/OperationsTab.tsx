@@ -43,6 +43,7 @@ const typeColumns: ReportColumn<OperationStatRow>[] = [
     align: 'right',
     render: (row) => formatInt(row.completed),
   },
+  { key: 'canceled', label: 'Anulate', align: 'right', render: (row) => formatInt(row.canceled) },
   {
     key: 'area',
     label: 'Ha planificate',
@@ -162,7 +163,7 @@ export default function OperationsTab({ filters }: OperationsTabProps) {
           >
             <BarChart
               xAxis={[{ scaleType: 'band', data: labels, tickLabelStyle: { fontSize: 11 } }]}
-              yAxis={[{ valueFormatter: (value: number) => formatInt(value) }]}
+              yAxis={[{ valueFormatter: (value: number) => formatInt(value), tickMinStep: 1 }]}
               series={timelineSeries}
               height={320}
               borderRadius={4}
@@ -209,7 +210,7 @@ export default function OperationsTab({ filters }: OperationsTabProps) {
 
       <ReportTable
         title="Sinteză pe grupe și lucrări"
-        subtitle={`${formatHa(data.metrics.planned_area_ha)} planificate · ${formatHa(data.metrics.realized_area_ha)} realizate · cost estimat ${formatDecimal(data.metrics.estimated_cost, 2)} · cost real ${formatDecimal(data.metrics.real_cost, 2)}`}
+        subtitle={`${formatHa(data.metrics.planned_area_ha)} planificate · ${formatHa(data.metrics.realized_area_ha)} realizate · cost estimat resurse ${formatDecimal(data.metrics.estimated_cost, 2)} · cost real complet ${formatDecimal(data.metrics.real_cost, 2)}`}
         columns={typeColumns}
         rows={operationStatRows(data.by_type)}
         rowKey={(row) => row.key}
