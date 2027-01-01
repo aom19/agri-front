@@ -26,6 +26,8 @@ export type Resource = {
   crop_variety_id?: number | null
   crop_variety_name?: string | null
   crop_variety_crop?: string | null
+  /** Zilele de pauză între tratament și recoltat (doar la pesticide); lipsă = netrecut (T154). */
+  pre_harvest_days?: number | null
   /** Valoarea stocului la prețul mediu. */
   stock_value: number
   /** Ultimul preț de cumpărare (fără achizițiile anulate); lipsește fără achiziții. */
@@ -46,6 +48,7 @@ export type ResourcePayload = {
   minimum_quantity: number
   notes: string | null
   crop_variety_id?: number | null
+  pre_harvest_days?: number | null
 }
 
 /** Filtrul de listare aplicat în API (SQL): categoria resursei și text în nume/categorie/unitate. */

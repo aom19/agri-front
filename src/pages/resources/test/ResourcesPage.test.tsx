@@ -276,6 +276,7 @@ describe('ResourcesPage – Stocuri', { timeout: 20000 }, () => {
         minimum_quantity: 3,
         notes: null,
         crop_variety_id: null,
+        pre_harvest_days: null,
       })
     )
   })
@@ -345,6 +346,7 @@ describe('ResourcesPage – Stocuri', { timeout: 20000 }, () => {
         minimum_quantity: 0,
         notes: null,
         crop_variety_id: null,
+        pre_harvest_days: null,
       })
     )
     const movement = await screen.findByRole('dialog', { name: /Benzină/ })

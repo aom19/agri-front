@@ -206,6 +206,9 @@ export default function ResourceDetailPage() {
             {resource.crop_variety_name
               ? ` · ${resource.crop_variety_crop} ${resource.crop_variety_name}`
               : ''}
+            {resource.pre_harvest_days != null
+              ? ` · zile de pauză până la recoltat: ${resource.pre_harvest_days}`
+              : ''}
             {resource.notes ? ` · ${resource.notes}` : ''}
           </Typography>
         </Box>
