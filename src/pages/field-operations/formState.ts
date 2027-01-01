@@ -3,6 +3,7 @@ import type {
   FieldOperationPayload,
   SupportCrewRole,
 } from '../../api/fieldOperation.api'
+import type { FieldCrop } from '../../api/crops.api'
 import type { OperationTypeValue } from '../../schemas/operation.schema'
 
 /** Un echipaj de sprijin în formular; `key` îl identifică în listă, `id` e al celui salvat. */
@@ -37,7 +38,7 @@ export type FieldOperationFormState = {
   area_planned_ha: string
   notes: string
   status: FieldOperation['status']
-  /** Cultura pe teren ('' = fără cultură). Implicit: cultura deschisă a terenului. */
+  /** Cultura pe teren, obligatorie (T150). Implicit: cultura deschisă a terenului. */
   field_crop_id: string
 }
 
@@ -138,9 +139,24 @@ export function formStateToPayload(state: FieldOperationFormState): FieldOperati
     area_planned_ha: state.area_planned_ha ? Number(state.area_planned_ha) : null,
     notes: state.notes,
     status: state.status,
-    // 0 = explicit fără cultură; serverul nu mai alege nimic după dată
+    // 0 = fără cultură: serverul o refuză, nu alege alta în locul utilizatorului
     field_crop_id: state.field_crop_id ? Number(state.field_crop_id) : 0,
   }
+}
+
+/**
+ * Template-ul se potrivește culturii de pe teren (T150): e general (arat, fertilizat), al culturii
+ * sau al hibridului ei. Cultura fără hibrid primește template-urile tuturor hibrizilor ei.
+ */
+export function templateFits(
+  template: { crop_id?: number | null; crop_variety_id?: number | null },
+  crop: Pick<FieldCrop, 'crop_id' | 'variety_id'> | null | undefined
+): boolean {
+  if (!template.crop_id) return true
+  if (!crop || template.crop_id !== crop.crop_id) return false
+  return (
+    !template.crop_variety_id || !crop.variety_id || template.crop_variety_id === crop.variety_id
+  )
 }
 
 /** Hectarele cu virgulă și cel mult două zecimale („5,25”, „500”). */
@@ -158,6 +174,7 @@ export function validateFieldOperation(
 ): FieldOperationFormErrors {
   const errors: FieldOperationFormErrors = {}
   if (!state.field_id) errors.field_id = 'Alege terenul.'
+  else if (!state.field_crop_id) errors.field_crop_id = 'Lucrarea are nevoie de o cultură pe teren.'
   if (!state.operation_type) errors.operation_type = 'Alege tipul operațiunii.'
   const area = state.area_planned_ha ? Number(state.area_planned_ha) : null
   if (area != null && area < 0) {

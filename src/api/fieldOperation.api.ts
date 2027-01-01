@@ -168,6 +168,10 @@ export type FieldOperationCompletionPayload = {
   consume_from_template?: boolean
   /** Orele utilajelor din echipajele de sprijin, când diferă de ale lucrării. */
   crew_hours?: { crew_id: number; machine_hours: number }[]
+  /** La semănat, altă sămânță decât cea din normă, în aceeași cantitate; doar cu drept pe stocuri. */
+  seed_resource_id?: number
+  /** Hibridul sămânței îl înlocuiește pe cel ales pe cultură; doar cu drept pe culturi. */
+  replace_variety?: boolean
 }
 
 export type ConsumptionEstimateItem = {
@@ -183,6 +187,32 @@ export type ConsumptionEstimateItem = {
 export type ConsumptionEstimate = {
   area_ha: number
   items: ConsumptionEstimateItem[]
+  /** Doar la semănatul pe un teren cu cultură (T150). */
+  seeding?: SeedingInfo
+}
+
+/** O sămânță care se poate semăna pe cultura lucrării; fără `variety_id` nu e legată de un hibrid. */
+export type SeedOption = {
+  resource_id: number
+  name: string
+  unit: string
+  stock: number
+  variety_id: number | null
+  variety_name: string
+}
+
+/** Cultura lucrării de semănat și semințele ei: sămânța scăzută din stoc dă hibridul culturii. */
+export type SeedingInfo = {
+  field_crop_id: number
+  crop_name: string
+  variety_id: number | null
+  variety_name: string
+  planted_at: string | null
+  /** Sămânța din norma template-ului; null dacă norma are niciuna sau mai multe. */
+  seed_resource_id: number | null
+  seeds: SeedOption[]
+  template_variety_id: number | null
+  template_variety_name: string
 }
 
 export type FieldOperationCompletionResult = {

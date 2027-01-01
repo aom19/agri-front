@@ -156,7 +156,7 @@ export default function FieldOperationFormPage({ mode }: Props) {
               machines={machines ?? []}
               implementItems={implementsData ?? []}
               operators={operators ?? []}
-              fieldCrops={fieldCrops ?? []}
+              fieldCrops={fieldCrops}
               operationId={id}
               savedStatus={existing?.status}
               onChange={setFormState}

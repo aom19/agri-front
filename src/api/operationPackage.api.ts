@@ -13,6 +13,9 @@ export type OperationPackageStep = {
   /** Cultura template-ului (T107); lipsește la lucrările potrivite oricărei culturi (ex. discuit). */
   crop_id?: number | null
   crop_name?: string
+  /** Hibridul pentru care e scris template-ul; lipsește la cele pentru toată cultura. */
+  crop_variety_id?: number | null
+  crop_variety_name?: string
   /** Template-ul a fost șters după ce a intrat în pachet. */
   template_deleted?: boolean
 }

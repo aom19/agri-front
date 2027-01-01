@@ -25,7 +25,10 @@ import type { FieldCrop } from '../../../api/crops.api'
 import { cropWithVariety } from '../../crops/components/cropFormat'
 import { useFieldOperationConflicts } from '../../../hooks/useFieldOperations'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
+import { toNumber } from '../completion.helpers'
 import { conflictParamsFromForm, describeConflict } from '../conflict.helpers'
+import MissingCropAlert from './MissingCropAlert'
+import SeedPlan from './SeedPlan'
 import SupportCrewsEditor from './SupportCrewsEditor'
 import PlannedWeather from './PlannedWeather'
 import { type FieldOperationStatus } from '../../../api/fieldOperation.api'
@@ -34,6 +37,7 @@ import {
   formStatusOptions,
   isClosedOperation,
   supportCrewProblems,
+  templateFits,
   type FieldOperationFormErrors,
   type FieldOperationFormMode,
   type FieldOperationFormState,
@@ -60,6 +64,7 @@ type Props = {
   machines: Machine[]
   implementItems: Implement[]
   operators: Operator[]
+  /** Lipsește cât timp culturile se încarcă. */
   fieldCrops?: FieldCrop[]
   /** Lucrarea editată: nu intră în verificarea suprapunerilor cu ea însăși. */
   operationId?: number | null
@@ -84,7 +89,7 @@ export default function FieldOperationForm({
   machines,
   implementItems,
   operators,
-  fieldCrops = [],
+  fieldCrops: loadedFieldCrops,
   operationId = null,
   savedStatus = null,
   onChange,
@@ -130,6 +135,7 @@ export default function FieldOperationForm({
 
   // Culturile terenului ales: cea deschisă e implicită; cele închise rămân disponibile pentru
   // lucrări introduse târziu. Data planificată nu influențează nimic.
+  const fieldCrops = useMemo(() => loadedFieldCrops ?? [], [loadedFieldCrops])
   const fieldCropOptions = useMemo(
     () => fieldCrops.filter((fc) => fc.field_id === state.field_id),
     [fieldCrops, state.field_id]
@@ -154,9 +160,14 @@ export default function FieldOperationForm({
   }, [mode, openCrop?.id, state.field_id])
   const templateOptions = useMemo(() => {
     if (!state.operation_type) return []
-    const forType = operationTemplates.filter((t) => t.operation_type === state.operation_type)
-    // întâi template-ul scris pentru hibridul terenului, apoi cel al culturii, apoi cele generice;
-    // la urmă cele pentru alt hibrid al aceleiași culturi și cele pentru altă cultură
+    // doar cele generale, ale culturii și ale hibridului ei (T150); cel deja salvat pe lucrare rămâne
+    // vizibil și dacă între timp s-a schimbat hibridul
+    const forType = operationTemplates.filter(
+      (t) =>
+        t.operation_type === state.operation_type &&
+        (templateFits(t, selectedCrop) || String(t.id) === state.operation_template_id)
+    )
+    // întâi template-ul scris pentru hibridul terenului, apoi cel al culturii, apoi cele generale
     const rank = (t: OperationTemplate) => {
       if (!t.crop_id) return 2
       if (!selectedCrop || t.crop_id !== selectedCrop.crop_id) return 4
@@ -167,7 +178,8 @@ export default function FieldOperationForm({
       0: (t) => `recomandat pentru ${t.crop_name} · ${t.crop_variety_name}`,
       1: (t) => `recomandat pentru ${t.crop_name ?? 'cultura curentă'}`,
       2: () => '',
-      3: (t) => `pentru alt hibrid: ${t.crop_variety_name}`,
+      3: (t) =>
+        `${selectedCrop?.variety_id ? 'pentru alt hibrid' : 'pentru hibridul'}: ${t.crop_variety_name}`,
       4: (t) =>
         `pentru ${[t.crop_name ?? 'altă cultură', t.crop_variety_name].filter(Boolean).join(' · ')}`,
     }
@@ -178,7 +190,7 @@ export default function FieldOperationForm({
         tag: tags[rank(template)](template),
       }))
       .sort((a, b) => a.rank - b.rank || a.template.name.localeCompare(b.template.name, 'ro'))
-  }, [operationTemplates, state.operation_type, selectedCrop])
+  }, [operationTemplates, state.operation_type, state.operation_template_id, selectedCrop])
 
   const crewRules = useMemo(() => templateCrewRules(selectedTemplate), [selectedTemplate])
 
@@ -229,7 +241,17 @@ export default function FieldOperationForm({
       field_id: value,
       area_planned_ha: nextArea,
       field_crop_id: nextOpenCrop ? String(nextOpenCrop.id) : '',
+      operation_template_id: templateFor(nextOpenCrop),
     })
+  }
+
+  // template-ul ales rămâne doar dacă se potrivește și noii culturi
+  const templateFor = (crop: FieldCrop | undefined) =>
+    selectedTemplate && !templateFits(selectedTemplate, crop) ? '' : state.operation_template_id
+
+  const handleFieldCropChange = (value: string) => {
+    const crop = fieldCropOptions.find((fc) => String(fc.id) === value)
+    onChange({ ...state, field_crop_id: value, operation_template_id: templateFor(crop) })
   }
 
   // Schimbarea tipului scoate doar template-ul; utilajul, echipamentul și operatorul rămân
@@ -316,7 +338,9 @@ export default function FieldOperationForm({
             helperText={
               !state.operation_type
                 ? 'Alege întâi tipul operațiunii'
-                : 'Lasă gol pentru operațiune manuală (fără template)'
+                : selectedCrop
+                  ? `Doar cele generale și cele pentru ${cropWithVariety(selectedCrop)}`
+                  : 'Lasă gol pentru operațiune manuală (fără template)'
             }
             disabled={locked || !state.operation_type}
           >
@@ -371,14 +395,18 @@ export default function FieldOperationForm({
               fullWidth
               label="Cultură"
               value={state.field_crop_id}
-              onChange={(e) => patch('field_crop_id', e.target.value)}
+              onChange={(e) => handleFieldCropChange(e.target.value)}
               disabled={locked}
+              required
+              error={!!errors.field_crop_id && !state.field_crop_id}
               helperText={
                 selectedCrop
                   ? selectedCrop.status === 'open'
                     ? 'Cultura deschisă a terenului. Costul lucrării intră la ea.'
                     : 'Cultură închisă: folosește-o doar pentru lucrări introduse târziu.'
-                  : 'Lucrarea nu intră în costul niciunei culturi.'
+                  : locked
+                    ? 'Lucrarea nu are cultură.'
+                    : 'Lucrarea are nevoie de o cultură pe teren.'
               }
             >
               <ListSubheader>Deschisă · implicit</ListSubheader>
@@ -406,19 +434,19 @@ export default function FieldOperationForm({
                   />
                 </MenuItem>
               ))}
-              <ListSubheader>Fără cultură</ListSubheader>
-              <MenuItem value="">
-                <em>Fără cultură · nu intră în niciun cost</em>
-              </MenuItem>
             </TextField>
-            {!openCrop && !state.field_crop_id && !locked ? (
-              <Alert severity="warning" sx={{ py: 0 }}>
-                Terenul nu are nicio cultură deschisă. Lucrarea se salvează fără cultură și nu intră
-                în niciun cost. Deschide o cultură în pagina Culturi sau alege una închisă din
-                listă.
-              </Alert>
+            {loadedFieldCrops && !openCrop && !state.field_crop_id && !locked ? (
+              <MissingCropAlert fieldId={state.field_id} />
             ) : null}
           </Stack>
+        ) : null}
+
+        {selectedTemplate?.operation_type === 'seeding' && !locked ? (
+          <SeedPlan
+            template={selectedTemplate}
+            crop={selectedCrop}
+            areaHa={toNumber(state.area_planned_ha)}
+          />
         ) : null}
 
         {selectedTemplate &&

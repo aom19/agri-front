@@ -1,5 +1,11 @@
 import type { Dayjs } from 'dayjs'
-import type { OperationPackage, OperationPackagePayload } from '../../api/operationPackage.api'
+import type { FieldCrop } from '../../api/crops.api'
+import type { OperationTemplate } from '../../api/operation.api'
+import type {
+  OperationPackage,
+  OperationPackagePayload,
+  OperationPackageStep,
+} from '../../api/operationPackage.api'
 
 /** Limitele din API: cel mult 12 lucrări, ziua de început cel târziu după 365 de zile. */
 export const MAX_PACKAGE_STEPS = 12
@@ -18,6 +24,36 @@ export const stepStarts = (start: Dayjs, pkg: Pick<OperationPackage, 'steps'>) =
  */
 export const stepsForOtherCrop = (pkg: Pick<OperationPackage, 'steps'>, fieldCropId: number) =>
   pkg.steps.filter((step) => step.crop_id != null && step.crop_id !== fieldCropId)
+
+/**
+ * Lucrările pachetului, potrivite hibridului de pe teren (T150): un template scris pentru alt hibrid
+ * e înlocuit cu cel de același tip al hibridului terenului. `missing` = nu există un înlocuitor.
+ */
+export function stepsForFieldVariety(
+  steps: OperationPackageStep[],
+  fieldCrop: Pick<FieldCrop, 'crop_id' | 'variety_id'> | undefined,
+  templates: OperationTemplate[]
+): { step: OperationPackageStep; replaced: boolean; missing: boolean }[] {
+  return steps.map((step) => {
+    const fits =
+      !step.crop_variety_id ||
+      !fieldCrop?.variety_id ||
+      step.crop_id !== fieldCrop.crop_id ||
+      step.crop_variety_id === fieldCrop.variety_id
+    if (fits) return { step, replaced: false, missing: false }
+    const own = templates.find(
+      (template) =>
+        template.operation_type === step.operation_type &&
+        template.crop_variety_id === fieldCrop.variety_id
+    )
+    if (!own) return { step, replaced: false, missing: true }
+    return {
+      step: { ...step, template_id: own.id, template_name: own.name },
+      replaced: true,
+      missing: false,
+    }
+  })
+}
 
 export type PackageStepForm = { key: number; templateId: string; day: string }
 

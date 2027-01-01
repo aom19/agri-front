@@ -5,6 +5,7 @@ import {
   fieldOperationsApi,
   type ConsumptionEstimate,
   type FieldOperation,
+  type SeedingInfo,
 } from '../../../../api/fieldOperation.api'
 import { useHasPermission } from '../../../../hooks/usePermissions'
 import { renderWithProviders, setAuth } from '../../../../test/utils'
@@ -126,6 +127,106 @@ describe('CompleteOperationDialog', { timeout: 20000 }, () => {
       notes: '',
       consume_from_template: false,
       resources: [],
+    })
+  })
+
+  // T150: norma de sămânță e id 2 (Glosa); cultura are alt hibrid ales
+  const wheatSeeding: SeedingInfo = {
+    field_crop_id: 40,
+    crop_name: 'Grâu',
+    variety_id: 12,
+    variety_name: 'Izvor',
+    planted_at: null,
+    seed_resource_id: 2,
+    seeds: [
+      {
+        resource_id: 2,
+        name: 'Sămânță Glosa',
+        unit: 'kg',
+        stock: 100,
+        variety_id: 11,
+        variety_name: 'Glosa',
+      },
+      {
+        resource_id: 3,
+        name: 'Sămânță Izvor',
+        unit: 'kg',
+        stock: 900,
+        variety_id: 12,
+        variety_name: 'Izvor',
+      },
+    ],
+    template_variety_id: 11,
+    template_variety_name: 'Glosa',
+  }
+
+  it('la semănat, sămânța din stoc arată hibridul și se poate schimba', async () => {
+    allow('resources:write', 'crops:write')
+    vi.mocked(fieldOperationsApi.getConsumptionEstimate).mockResolvedValue({
+      ...estimate,
+      seeding: wheatSeeding,
+    })
+    renderWithProviders(<CompleteOperationDialog open operation={operation} onClose={vi.fn()} />)
+
+    expect(await screen.findByText(/Stocul nu ajunge: trebuie 250 kg, sunt 100 kg/)).toBeVisible()
+    await userEvent.click(screen.getByLabelText('Schimbă hibridul culturii în Glosa'))
+
+    // cealaltă sămânță e a hibridului ales pe cultură și ajunge; bifa nu se mai păstrează
+    await userEvent.click(screen.getByRole('combobox', { name: 'Sămânța din stoc' }))
+    await userEvent.click(screen.getByRole('option', { name: /Sămânță Izvor · în stoc 900 kg/ }))
+    expect(screen.queryByText(/Stocul nu ajunge/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Hibridul e cel ales pe cultură: Izvor/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Finalizează lucrarea' }))
+    await waitFor(() => expect(fieldOperationsApi.complete).toHaveBeenCalled())
+    expect(vi.mocked(fieldOperationsApi.complete).mock.calls[0][1]).toEqual({
+      notes: '',
+      seed_resource_id: 3,
+    })
+  })
+
+  it('operatorul vede hibridul diferit, dar nu îl schimbă', async () => {
+    allow('field_operations:execute')
+    vi.mocked(fieldOperationsApi.getConsumptionEstimate).mockResolvedValue({
+      ...estimate,
+      seeding: wheatSeeding,
+    })
+    renderWithProviders(<CompleteOperationDialog open operation={operation} onClose={vi.fn()} />)
+
+    expect(await screen.findByText(/Cultura rămâne cu Izvor/)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Schimbă hibridul/)).not.toBeInTheDocument()
+  })
+
+  it('semănatul fără normă scade sămânța aleasă, cu cantitatea scrisă', async () => {
+    allow('resources:write')
+    vi.mocked(fieldOperationsApi.getConsumptionEstimate).mockResolvedValue({
+      area_ha: 10,
+      items: [],
+      seeding: {
+        ...wheatSeeding,
+        variety_id: null,
+        variety_name: '',
+        seed_resource_id: null,
+        template_variety_id: null,
+        template_variety_name: '',
+      },
+    })
+    renderWithProviders(<CompleteOperationDialog open operation={operation} onClose={vi.fn()} />)
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Sămânța din stoc' }))
+    await userEvent.click(screen.getByRole('option', { name: /Sămânță Izvor/ }))
+    expect(screen.getByText(/Cultura Grâu primește hibridul Izvor/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Finalizează lucrarea' }))
+    expect(screen.getByText('Scrie cantitatea de sămânță folosită.')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Cantitate (kg)'), '300')
+    await userEvent.click(screen.getByRole('button', { name: 'Finalizează lucrarea' }))
+    await waitFor(() => expect(fieldOperationsApi.complete).toHaveBeenCalled())
+    expect(vi.mocked(fieldOperationsApi.complete).mock.calls[0][1]).toEqual({
+      notes: '',
+      consume_from_template: true,
+      resources: [{ resource_id: 3, quantity: 300 }],
     })
   })
 })

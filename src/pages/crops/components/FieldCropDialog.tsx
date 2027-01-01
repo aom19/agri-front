@@ -225,7 +225,7 @@ function FieldCropForm({
               helperText={
                 varietyOptions.length === 0
                   ? 'Cultura nu are hibrizi în catalog'
-                  : 'Unul singur pe teren într-un sezon'
+                  : 'Poate rămâne gol: se completează la semănat, din sămânța scăzută din stoc'
               }
               slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
             >
@@ -300,8 +300,9 @@ function FieldCropForm({
             </>
           ) : (
             <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
-              Data semănatului, randamentul estimat și producția se completează mai târziu, din
-              „Editează”. Recolta se înregistrează la închiderea culturii.
+              Data semănatului se completează la finalizarea semănatului. Randamentul estimat și
+              producția se pun mai târziu, din „Editează”. Recolta se înregistrează la închiderea
+              culturii.
             </Typography>
           )}
           <TextField
