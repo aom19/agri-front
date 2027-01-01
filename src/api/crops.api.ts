@@ -28,6 +28,8 @@ export type Crop = {
   category: string
   yield_unit: string
   notes: string
+  /** Culoarea culturii, aceeași ca pe harta fermei (#RRGGBB). */
+  color: string
   harvest_resource_id?: number | null
   created_at: string
   updated_at: string

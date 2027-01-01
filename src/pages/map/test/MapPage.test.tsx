@@ -44,6 +44,7 @@ const crops = (season: Season): MapCropsResponse => ({
         area_ha: 20,
         crop_id: 3,
         crop_name: 'Grâu',
+        variety_name: null,
         color: '#e0b020',
         seeded_at: '2026-10-01',
         days_since_seeding: 66,
