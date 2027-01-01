@@ -90,11 +90,19 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
         },
       },
       {
-        onSuccess: () => {
+        onSuccess: (closed) => {
+          const canceled = closed.canceled_works?.length ?? 0
+          const canceledText =
+            canceled === 0
+              ? ''
+              : canceled === 1
+                ? ' O lucrare planificată a fost anulată.'
+                : ` ${canceled} lucrări planificate au fost anulate.`
           show(
-            compromised
+            (compromised
               ? `Cultura a fost închisă ca fiind compromisă.${recorded > 0 ? ` ${recordedText} au ieșit din stoc.` : ''}`
-              : 'Cultura a fost închisă. Lucrările noi de pe teren nu mai merg la ea.',
+              : 'Cultura a fost închisă. Lucrările noi de pe teren nu mai merg la ea.') +
+              canceledText,
             'success'
           )
           onClose()
@@ -156,8 +164,7 @@ function CloseFieldCropForm({ item, onClose }: { item: FieldCrop; onClose: () =>
           />
           <Typography sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
             După închidere, lucrările noi de pe acest teren nu mai merg la această cultură.
-            Lucrările deja salvate rămân neschimbate. Producția se poate înregistra în stoc și după
-            închidere.
+            Producția se poate înregistra în stoc și după închidere.
           </Typography>
           {startedWorks.length > 0 && (
             <Alert severity="error">

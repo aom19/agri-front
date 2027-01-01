@@ -91,6 +91,8 @@ export type CropVarietyFilter = { crop_id?: number; include_archived?: boolean }
 export type FieldCropStatus = 'open' | 'closed' | 'compromised'
 
 export type FieldCrop = {
+  /** Doar în răspunsul închiderii: lucrările planificate anulate (T151). */
+  canceled_works?: number[]
   id: number
   field_id: string
   field_name: string
