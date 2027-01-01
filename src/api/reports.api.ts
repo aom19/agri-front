@@ -399,7 +399,49 @@ export type ReportWeather = {
   latest: WeatherSnapshot[]
 }
 
+/** O cultură la care s-a semănat cel puțin un hibrid. */
+export type ReportVarietyCrop = {
+  crop_id: number
+  crop_name: string
+  yield_unit: string
+  varieties_count: number
+}
+
+/**
+ * Un hibrid într-un sezon (T149). Producția, costurile și venitul sunt doar de pe terenurile
+ * recoltate, pe `harvested_area_ha`; variety_id null adună terenurile fără hibrid ales.
+ */
+export type ReportVarietySeasonStat = CostBreakdown &
+  CropRevenue & {
+    season_id: number
+    variety_id: number | null
+    variety_name: string
+    variety_kind: string
+    fields_count: number
+    planted_area_ha: number
+    compromised_fields: number
+    harvested_area_ha: number
+    production_total: number
+    real_cost: number
+  }
+
+export type ReportVarietyComparison = {
+  crops: ReportVarietyCrop[]
+  /** Cultura comparată; lipsește cât timp nu s-a semănat niciun hibrid. */
+  crop?: ReportVarietyCrop
+  /** Sezoanele în care s-a semănat cultura, în ordinea lor. */
+  seasons: { id: number; name: string; start_date: string }[]
+  rows: ReportVarietySeasonStat[]
+}
+
 export const reportsExtraApi = {
+  /** Hibrizii unei culturi, sezon cu sezon; fără cultură, serverul o alege pe prima de comparat. */
+  compareVarieties: (cropId?: number, fieldId?: string) =>
+    api
+      .get<ReportVarietyComparison>('/reports/crop-varieties', {
+        params: { crop_id: cropId || undefined, field_id: fieldId || undefined },
+      })
+      .then((r) => r.data),
   getCrops: (seasonId?: number, fieldId?: string) =>
     api
       .get<ReportCrops>('/reports/crops', {

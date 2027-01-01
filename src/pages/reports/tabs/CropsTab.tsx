@@ -1,4 +1,5 @@
 import { Button, Chip, Grid, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { BalanceOutlined } from '@mui/icons-material'
 import { BarChart } from '@mui/x-charts/BarChart'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type {
@@ -305,6 +306,16 @@ export default function CropsTab({ filters }: CropsTabProps) {
     )
   }
 
+  // comparația păstrează filtrele raportului, dar își alege singură cultura și sezoanele
+  const compareVarieties = () => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous)
+      next.set('tab', 'compare')
+      next.set('cmp', 'varieties')
+      return next
+    })
+  }
+
   if (!data.season) {
     return (
       <ChartCard title="Culturi și producție" subtitle="Randamente pe cultură și teren, pe sezon">
@@ -544,6 +555,17 @@ export default function CropsTab({ filters }: CropsTabProps) {
           rows={data.by_variety}
           rowKey={(row) => `${row.crop_id}-${row.variety_id ?? 'none'}`}
           csvName="raport-hibrizi"
+          action={
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<BalanceOutlined />}
+              onClick={compareVarieties}
+              sx={{ whiteSpace: 'nowrap' }}
+            >
+              Compară hibrizii
+            </Button>
+          }
           maxHeight={360}
         />
       )}

@@ -46,8 +46,8 @@ const TABS = [
 // Comparația nu e un tab, ci o vedere deschisă din butonul de lângă „Trimite pe e-mail”.
 type TabKey = (typeof TABS)[number]['key'] | 'compare'
 
-// Alegerea din comparație (tip, cele două entități) supraviețuiește resetării filtrelor.
-const COMPARE_PARAMS = ['tab', 'cmp', 'a', 'b']
+// Alegerea din comparație (tip, entitățile comparate) supraviețuiește resetării filtrelor.
+const COMPARE_PARAMS = ['tab', 'cmp', 'a', 'b', 'crop', 'hybrids', 'seasons']
 
 const PARAM_NAMES: Record<keyof ReportFilterState, string> = {
   from: 'from',

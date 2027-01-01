@@ -65,6 +65,20 @@ export function useReportCrops(seasonId: number | undefined, fieldId: string | u
   })
 }
 
+/** Hibrizii unei culturi pe toate sezoanele (T149). */
+export function useReportVarieties(cropId: number | undefined, fieldId: string | undefined) {
+  const initialized = useAuthStore((s) => s.initialized)
+  const accessToken = useAuthStore((s) => s.accessToken)
+
+  return useQuery({
+    queryKey: [...REPORTS_KEY, 'varieties', accessToken, cropId ?? 0, fieldId ?? ''],
+    queryFn: () => reportsExtraApi.compareVarieties(cropId, fieldId),
+    enabled: initialized && !!accessToken,
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  })
+}
+
 export function useEmailReportSummary() {
   return useMutation({
     mutationFn: (period: Pick<ReportFilters, 'from' | 'to'>) =>

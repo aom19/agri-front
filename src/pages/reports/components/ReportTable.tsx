@@ -26,6 +26,8 @@ export type ReportColumn<T> = {
 type ReportTableProps<T> = {
   title: string
   subtitle?: string
+  /** Butoane lângă export. */
+  action?: ReactNode
   columns: ReportColumn<T>[]
   rows: T[]
   rowKey: (row: T) => string | number
@@ -42,6 +44,7 @@ function cellToCsv(node: ReactNode): CsvCell {
 export default function ReportTable<T>({
   title,
   subtitle,
+  action,
   columns,
   rows,
   rowKey,
@@ -77,28 +80,30 @@ export default function ReportTable<T>({
             </Typography>
           )}
         </Box>
-        <Button
-          className="no-print"
-          size="small"
-          variant="outlined"
-          startIcon={<DownloadOutlined />}
-          onClick={handleExport}
-          disabled={rows.length === 0}
-          aria-label="Export CSV"
-          // pe telefon: compact și pe un singur rând, ca să nu crească lângă titlu
-          sx={{
-            flexShrink: 0,
-            whiteSpace: 'nowrap',
-            minWidth: 0,
-            px: { xs: 1, sm: 1.25 },
-            '& .MuiButton-startIcon': { mr: { xs: 0.5, sm: 1 } },
-          }}
-        >
-          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-            Export&nbsp;
-          </Box>
-          CSV
-        </Button>
+        <Stack className="no-print" direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+          {action}
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<DownloadOutlined />}
+            onClick={handleExport}
+            disabled={rows.length === 0}
+            aria-label="Export CSV"
+            // pe telefon: compact și pe un singur rând, ca să nu crească lângă titlu
+            sx={{
+              flexShrink: 0,
+              whiteSpace: 'nowrap',
+              minWidth: 0,
+              px: { xs: 1, sm: 1.25 },
+              '& .MuiButton-startIcon': { mr: { xs: 0.5, sm: 1 } },
+            }}
+          >
+            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+              Export&nbsp;
+            </Box>
+            CSV
+          </Button>
+        </Stack>
       </Stack>
       {/* pe telefon și tabletă rândurile sunt carduri, fără scroll intern */}
       <Box
