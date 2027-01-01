@@ -16,6 +16,7 @@ import {
   TextField,
 } from '@mui/material'
 import type { Resource } from '../../../api/resource.api'
+import { useCropVarieties } from '../../../hooks/useCrops'
 import { useCreateResource, useUpdateResource } from '../../../hooks/useResources'
 import {
   defaultUnitByCategory,
@@ -82,6 +83,15 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
     resource ? mapResourceToFormState(resource) : initialFormState
   )
   const [formErrors, setFormErrors] = useState<ResourceFormErrors>({})
+  // sămânța se poate lega de hibridul ei; un hibrid arhivat apare doar dacă e deja ales
+  const [varietyId, setVarietyId] = useState(
+    resource?.crop_variety_id ? String(resource.crop_variety_id) : ''
+  )
+  const { data: varieties } = useCropVarieties({ include_archived: true })
+  const varietyOptions = (varieties ?? []).filter(
+    (variety) => !variety.archived || variety.id === resource?.crop_variety_id
+  )
+  const isSeed = formState.category === 'seed'
   const submitting = createResource.isPending || updateResource.isPending
   const isCreate = resource == null
   const formUnit = resourceUnitLabel(formState.unit)
@@ -122,6 +132,7 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
       unit: values.unit,
       minimum_quantity: Number(values.minimumQuantity),
       notes: values.notes || null,
+      crop_variety_id: values.category === 'seed' && varietyId ? Number(varietyId) : null,
     }
 
     try {
@@ -205,6 +216,27 @@ function ResourceFormDialogContent({ resource, onClose, onCreated }: ResourceFor
               </FormHelperText>
             </FormControl>
           </Stack>
+
+          {isSeed && varietyOptions.length > 0 && (
+            <TextField
+              select
+              label="Hibrid / soi (opțional)"
+              value={varietyId}
+              onChange={(event) => setVarietyId(event.target.value)}
+              disabled={submitting}
+              helperText="Leagă sămânța de hibridul ei, ca stocul să apară în catalogul de culturi."
+              fullWidth
+              slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+            >
+              <MenuItem value="">Nelegată de un hibrid</MenuItem>
+              {varietyOptions.map((variety) => (
+                <MenuItem key={variety.id} value={String(variety.id)}>
+                  {variety.crop_name} · {variety.name}
+                  {variety.archived ? ' · arhivat' : ''}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
 
           <TextField
             label="Cantitate minimă"

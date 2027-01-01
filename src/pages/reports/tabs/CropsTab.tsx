@@ -7,6 +7,7 @@ import type {
   ReportCropStat,
   ReportFieldCropRow,
   ReportFilters,
+  ReportVarietyStat,
 } from '../../../api/reports.api'
 import { useReportCrops } from '../../../hooks/useReports'
 import ChartCard from '../components/ChartCard'
@@ -147,6 +148,25 @@ const cropColumns: ReportColumn<ReportCropStat>[] = [
   ...costColumns<ReportCropStat>((row) => row.planted_area_ha),
 ]
 
+/** Sinteza pe hibrizi: aceleași coloane ca pe cultură, cu hibridul după ea. */
+const varietyColumns: ReportColumn<ReportVarietyStat>[] = [
+  cropColumns[0],
+  {
+    key: 'variety',
+    label: 'Hibrid / soi',
+    render: (row) =>
+      row.variety_id == null ? (
+        <Typography component="span" sx={{ fontSize: 'inherit', color: 'text.secondary' }}>
+          Fără hibrid ales
+        </Typography>
+      ) : (
+        row.variety_name
+      ),
+    csv: (row) => row.variety_name,
+  },
+  ...cropColumns.slice(1),
+]
+
 const statusMeta: Record<string, { label: string; color: 'success' | 'default' | 'warning' }> = {
   open: { label: 'Deschisă', color: 'success' },
   closed: { label: 'Închisă', color: 'default' },
@@ -156,6 +176,12 @@ const statusMeta: Record<string, { label: string; color: 'success' | 'default' |
 const itemColumns: ReportColumn<ReportFieldCropRow>[] = [
   { key: 'field', label: 'Teren', render: (row) => row.field_name },
   { key: 'crop', label: 'Cultură', render: (row) => row.crop_name },
+  {
+    key: 'variety',
+    label: 'Hibrid / soi',
+    render: (row) => row.variety_name ?? '-',
+    csv: (row) => row.variety_name ?? '',
+  },
   {
     key: 'status',
     label: 'Stare',
@@ -508,6 +534,17 @@ export default function CropsTab({ filters }: CropsTabProps) {
         csvName="raport-culturi"
         maxHeight={320}
       />
+      {(data.by_variety ?? []).length > 0 && (
+        <ReportTable
+          title="Sinteză pe hibrizi și soiuri"
+          subtitle="Culturile la care s-a ales un hibrid în sezon, desfăcute pe hibrizi"
+          columns={varietyColumns}
+          rows={data.by_variety}
+          rowKey={(row) => `${row.crop_id}-${row.variety_id ?? 'none'}`}
+          csvName="raport-hibrizi"
+          maxHeight={360}
+        />
+      )}
       <ReportTable
         title="Culturi pe terenuri"
         subtitle="Producția și randamentul pe fiecare teren din sezon"

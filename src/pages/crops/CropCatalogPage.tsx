@@ -15,11 +15,12 @@ import {
 } from '@mui/material'
 import { cropsApi, type Crop } from '../../api/crops.api'
 import { ModalConfirmAction } from '../../components'
-import { CROPS_KEY, useDeleteCrop } from '../../hooks/useCrops'
+import { CROPS_KEY, useCrops, useDeleteCrop } from '../../hooks/useCrops'
 import { useHasPermission } from '../../hooks/usePermissions'
 import { useNotificationStore } from '../../store/notification.store'
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage'
 import CropDialog from './components/CropDialog'
+import CropVarietiesSection from './components/CropVarietiesSection'
 import Section from './components/Section'
 import { usePagedQuery } from '../../hooks/usePagedQuery'
 import { usePagination } from '../../hooks/usePagination'
@@ -37,6 +38,8 @@ export default function CropCatalogPage() {
     pagination.params
   )
   const crops = cropsPage?.items
+  // toate culturile (nepaginat), pentru filtrul și formularul de hibrizi
+  const { data: allCrops } = useCrops()
   const deleteCrop = useDeleteCrop()
   const [cropDialog, setCropDialog] = useState<{ open: boolean; crop: Crop | null }>({
     open: false,
@@ -65,8 +68,8 @@ export default function CropCatalogPage() {
           Catalog de culturi
         </Typography>
         <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
-          Culturile disponibile pentru atribuire pe terenuri. O cultură folosită pe un teren nu se
-          poate șterge.
+          Culturile disponibile pentru atribuire pe terenuri și hibrizii sau soiurile fiecăreia. O
+          cultură folosită pe un teren nu se poate șterge.
         </Typography>
       </Box>
 
@@ -138,6 +141,8 @@ export default function CropCatalogPage() {
         )}
         <TablePaginationBar pagination={pagination} total={cropsPage?.total} />
       </Section>
+
+      <CropVarietiesSection crops={allCrops ?? []} canWrite={canWrite} />
 
       <CropDialog
         open={cropDialog.open}

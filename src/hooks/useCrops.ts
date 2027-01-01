@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   cropsApi,
   type CropPayload,
+  type CropVarietyFilter,
+  type CropVarietyPayload,
   type FieldCropClosePayload,
   type FieldCropFilter,
   type FieldCropPayload,
@@ -11,6 +13,7 @@ import { useAuthStore } from '../store/auth.store'
 
 export const SEASONS_KEY = ['seasons']
 export const CROPS_KEY = ['crops']
+export const CROP_VARIETIES_KEY = ['crop-varieties']
 export const FIELD_CROPS_KEY = ['field-crops']
 
 function useAuthReady() {
@@ -39,6 +42,17 @@ export function useCrops() {
   })
 }
 
+/** Hibrizii și soiurile din catalog; implicit doar cei nearhivați. */
+export function useCropVarieties(filter: CropVarietyFilter = {}) {
+  const ready = useAuthReady()
+  return useQuery({
+    queryKey: [...CROP_VARIETIES_KEY, filter],
+    queryFn: () => cropsApi.getCropVarieties(filter),
+    enabled: ready,
+    staleTime: 60 * 1000,
+  })
+}
+
 export function useFieldCrops(filter: FieldCropFilter = {}) {
   const ready = useAuthReady()
   return useQuery({
@@ -54,6 +68,7 @@ function useInvalidateCrops() {
   return () => {
     queryClient.invalidateQueries({ queryKey: SEASONS_KEY })
     queryClient.invalidateQueries({ queryKey: CROPS_KEY })
+    queryClient.invalidateQueries({ queryKey: CROP_VARIETIES_KEY })
     queryClient.invalidateQueries({ queryKey: FIELD_CROPS_KEY })
     queryClient.invalidateQueries({ queryKey: ['reports'] })
     // lucrările afișează cultura: după închidere/redeschidere, lista lor se reîncarcă
@@ -106,6 +121,31 @@ export function useUpdateCrop() {
 export function useDeleteCrop() {
   const invalidate = useInvalidateCrops()
   return useMutation({ mutationFn: (id: number) => cropsApi.deleteCrop(id), onSuccess: invalidate })
+}
+
+export function useCreateCropVariety() {
+  const invalidate = useInvalidateCrops()
+  return useMutation({
+    mutationFn: (payload: CropVarietyPayload) => cropsApi.createCropVariety(payload),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateCropVariety() {
+  const invalidate = useInvalidateCrops()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: CropVarietyPayload }) =>
+      cropsApi.updateCropVariety(id, payload),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteCropVariety() {
+  const invalidate = useInvalidateCrops()
+  return useMutation({
+    mutationFn: (id: number) => cropsApi.deleteCropVariety(id),
+    onSuccess: invalidate,
+  })
 }
 
 export function useCreateFieldCrop() {

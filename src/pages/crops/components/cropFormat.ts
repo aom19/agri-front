@@ -9,3 +9,10 @@ export function toOptionalNumber(value: string): number | null {
   const parsed = Number(value.replace(',', '.'))
   return Number.isFinite(parsed) ? parsed : Number.NaN
 }
+
+/** „Rapiță · numele hibridului”, sau doar cultura când nu s-a ales niciun hibrid. */
+export function cropWithVariety(item: { crop_name: string; variety_name?: string | null }) {
+  return item.variety_name ? `${item.crop_name} · ${item.variety_name}` : item.crop_name
+}
+
+export const VARIETY_KIND_LABEL = { hybrid: 'Hibrid', variety: 'Soi' } as const

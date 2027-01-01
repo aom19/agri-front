@@ -202,6 +202,9 @@ export default function ResourceDetailPage() {
           </Stack>
           <Typography variant="body2" color="text.secondary">
             {resourceCategoryLabel(resource.category)} · unitate {unit}
+            {resource.crop_variety_name
+              ? ` · ${resource.crop_variety_crop} ${resource.crop_variety_name}`
+              : ''}
             {resource.notes ? ` · ${resource.notes}` : ''}
           </Typography>
         </Box>

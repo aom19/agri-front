@@ -133,6 +133,7 @@ describe('ResourcesPage – Stocuri', { timeout: 20000 }, () => {
     vi.mocked(resourceApi.updateResource).mockResolvedValue(diesel)
     vi.mocked(cropsApi.getFieldCrops).mockResolvedValue([])
     vi.mocked(cropsApi.getSeasons).mockResolvedValue([])
+    vi.mocked(cropsApi.getCropVarieties).mockResolvedValue([])
     vi.mocked(operatorApi.getAllOperators).mockResolvedValue([])
     vi.mocked(machineApi.getAllMachines).mockResolvedValue([])
     vi.mocked(stockMovementsApi.listPage).mockResolvedValue({
@@ -271,6 +272,7 @@ describe('ResourcesPage – Stocuri', { timeout: 20000 }, () => {
         unit: 'L',
         minimum_quantity: 3,
         notes: null,
+        crop_variety_id: null,
       })
     )
   })
@@ -296,6 +298,7 @@ describe('ResourcesPage – Stocuri', { timeout: 20000 }, () => {
         unit: 'L',
         minimum_quantity: 0,
         notes: null,
+        crop_variety_id: null,
       })
     )
     const movement = await screen.findByRole('dialog', { name: /Benzină/ })

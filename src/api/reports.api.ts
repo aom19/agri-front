@@ -309,6 +309,13 @@ export type ReportCropStat = CostBreakdown &
     cost_per_ha?: number | null
   }
 
+/** Sinteza unui hibrid în sezon; variety_id null adună terenurile culturii fără hibrid ales. */
+export type ReportVarietyStat = ReportCropStat & {
+  variety_id: number | null
+  variety_name: string
+  variety_kind: string
+}
+
 export type ReportSecondaryProduct = {
   resource_id: number
   resource_name: string
@@ -341,6 +348,8 @@ export type ReportCrops = {
       real_cost: number
     }
   by_crop: ReportCropStat[]
+  /** Culturile cu cel puțin un hibrid ales în sezon, desfăcute pe hibrizi. */
+  by_variety: ReportVarietyStat[]
   items: ReportFieldCropRow[]
 }
 

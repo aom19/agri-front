@@ -28,7 +28,10 @@ function daysLabel(days: number | null) {
 }
 
 function cropTooltip(properties: MapCropProperties): ParcelTooltip {
-  const lines = [properties.crop_name ?? 'Fără cultură în sezon', formatHa(properties.area_ha)]
+  const crop = properties.crop_name
+    ? [properties.crop_name, properties.variety_name].filter(Boolean).join(' · ')
+    : 'Fără cultură în sezon'
+  const lines = [crop, formatHa(properties.area_ha)]
   if (properties.days_since_seeding != null) {
     lines.push(`Semănat acum ${daysLabel(properties.days_since_seeding)}`)
   }
@@ -138,6 +141,9 @@ export default function MapCropsTab({
                       </Stack>
                     }
                   />
+                  {selected.variety_name && (
+                    <PanelRow label="Hibrid / soi" value={selected.variety_name} />
+                  )}
                   <PanelRow label="Semănat" value={formatIsoDay(selected.seeded_at)} />
                   <PanelRow label="De la semănat" value={daysLabel(selected.days_since_seeding)} />
                   <PanelRow label="Suprafață" value={formatHa(selected.area_ha)} />

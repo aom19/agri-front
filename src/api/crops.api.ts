@@ -41,6 +41,46 @@ export type CropPayload = {
   notes: string
 }
 
+export type CropVarietyKind = 'hybrid' | 'variety'
+
+/** Hibrid sau soi al unei culturi din catalog; pe un teren, într-un sezon, se seamănă unul singur. */
+export type CropVariety = {
+  id: number
+  crop_id: number
+  crop_name: string
+  yield_unit: string
+  name: string
+  kind: CropVarietyKind
+  producer: string
+  maturity_group: string
+  notes: string
+  /** Arhivat: rămâne în istoric, dar nu mai poate fi ales pe o cultură nouă. */
+  archived: boolean
+  archived_at?: string | null
+  /** Cum a mers pe terenuri, în toate sezoanele. */
+  field_crops_count: number
+  seasons_count: number
+  total_area_ha: number
+  avg_yield_per_ha?: number | null
+  /** Sămânța din stoc legată de hibrid. */
+  seed_resources: { resource_id: number; name: string; unit: string; quantity: number }[]
+  created_at: string
+  updated_at: string
+}
+
+export type CropVarietyPayload = {
+  /** Doar la creare: hibridul nu se mută la altă cultură. */
+  crop_id?: number
+  name: string
+  kind: CropVarietyKind
+  producer: string
+  maturity_group: string
+  notes: string
+  archived?: boolean
+}
+
+export type CropVarietyFilter = { crop_id?: number; include_archived?: boolean }
+
 /** Pe un teren e cel mult o cultură deschisă; lucrările noi merg implicit la ea. */
 export type FieldCropStatus = 'open' | 'closed' | 'compromised'
 
@@ -56,6 +96,10 @@ export type FieldCrop = {
   crop_id: number
   crop_name: string
   yield_unit: string
+  /** Hibridul sau soiul semănat, dacă a fost ales. */
+  variety_id?: number | null
+  variety_name?: string | null
+  variety_kind?: CropVarietyKind | null
   status: FieldCropStatus
   closed_at?: string | null
   planted_area_ha?: number | null
@@ -85,6 +129,7 @@ export type FieldCropPayload = {
   field_id: string
   season_id: number
   crop_id: number
+  variety_id?: number | null
   planted_area_ha?: number | null
   planted_at?: string | null
   harvested_at?: string | null
@@ -131,6 +176,21 @@ export const cropsApi = {
   updateCrop: (id: number, payload: CropPayload) =>
     api.patch<Crop>(`/crops/${id}`, payload).then((r) => r.data),
   deleteCrop: (id: number) => api.delete(`/crops/${id}`).then((r) => r.data),
+
+  getCropVarieties: (filter: CropVarietyFilter = {}) =>
+    api
+      .get<CropVariety[]>('/crop-varieties', {
+        params: {
+          crop_id: filter.crop_id || undefined,
+          include_archived: filter.include_archived ? 'true' : undefined,
+        },
+      })
+      .then((r) => r.data),
+  createCropVariety: (payload: CropVarietyPayload) =>
+    api.post<CropVariety>('/crop-varieties', payload).then((r) => r.data),
+  updateCropVariety: (id: number, payload: CropVarietyPayload) =>
+    api.patch<CropVariety>(`/crop-varieties/${id}`, payload).then((r) => r.data),
+  deleteCropVariety: (id: number) => api.delete(`/crop-varieties/${id}`).then((r) => r.data),
 
   getFieldCrops: (filter: FieldCropFilter = {}) =>
     api
