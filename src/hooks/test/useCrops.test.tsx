@@ -115,6 +115,7 @@ describe('useCrops', () => {
       ...allKeys,
       ['stock-movements'],
       ['resources'],
+      ['field-operations'],
     ])
     expect(cropsApi.updateSeason).toHaveBeenCalledWith(1, seasonPayload)
     expect(cropsApi.closeFieldCrop).toHaveBeenCalledWith(1, {

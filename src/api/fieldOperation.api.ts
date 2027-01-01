@@ -69,6 +69,19 @@ export type FieldOperationConflictParams = {
   planned_end_at?: string
 }
 
+/** Avertisment despre o lucrare față de cultura de pe teren; nu blochează salvarea (T151). */
+export type WorkCheck = { code: string; message: string }
+
+export type WorkCheckParams = {
+  field_id: string
+  field_crop_id?: number
+  operation_template_id?: number
+  operation_type?: string
+  area_ha?: number
+  planned_start_at: string
+  exclude_id?: number
+}
+
 /** O zi de lucru pe o lucrare (T60). */
 export type WorkSession = {
   id: number
@@ -313,6 +326,15 @@ export const fieldOperationsApi = {
   getConflicts: (params: FieldOperationConflictParams) =>
     api
       .get<FieldOperationConflict[]>('/field-operations/conflicts', { params })
+      .then((r) => r.data),
+
+  getChecks: (params: WorkCheckParams) =>
+    api.get<WorkCheck[]>('/field-operations/checks', { params }).then((r) => r.data),
+
+  /** Avertismentele unei lucrări salvate, ca și cum ar porni acum. */
+  getStartChecks: (id: number) =>
+    api
+      .get<WorkCheck[]>(`/field-operations/${id}/checks`, { params: { starting: true } })
       .then((r) => r.data),
 
   create: (payload: FieldOperationPayload) =>

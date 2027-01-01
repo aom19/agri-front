@@ -23,10 +23,11 @@ import { type OperationTypeValue } from '../../../schemas/operation.schema'
 import { operationTypeMenuItems } from '../../../components/operationTypeMenuItems'
 import type { FieldCrop } from '../../../api/crops.api'
 import { cropWithVariety } from '../../crops/components/cropFormat'
-import { useFieldOperationConflicts } from '../../../hooks/useFieldOperations'
+import { useFieldOperationConflicts, useWorkChecks } from '../../../hooks/useFieldOperations'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { toNumber } from '../completion.helpers'
-import { conflictParamsFromForm, describeConflict } from '../conflict.helpers'
+import { conflictParamsFromForm, describeConflict, workCheckParams } from '../conflict.helpers'
+import WorkChecksAlert from './WorkChecksAlert'
 import MissingCropAlert from './MissingCropAlert'
 import SeedPlan from './SeedPlan'
 import SupportCrewsEditor from './SupportCrewsEditor'
@@ -124,6 +125,23 @@ export default function FieldOperationForm({
   )
   const conflictParams = useDebouncedValue(conflictParamsNow, 400)
   const { data: conflicts } = useFieldOperationConflicts(conflictParams)
+  const workCheckParamsNow = useMemo(
+    () => (readOnly ? null : workCheckParams(state, operationId)),
+    // la fel ca mai sus, doar câmpurile care contează
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      readOnly,
+      operationId,
+      state.status,
+      state.field_id,
+      state.field_crop_id,
+      state.operation_template_id,
+      state.operation_type,
+      state.area_planned_ha,
+      state.planned_start_at,
+    ]
+  )
+  const { data: workChecks } = useWorkChecks(useDebouncedValue(workCheckParamsNow, 400))
 
   const selectedTemplate = useMemo(
     () =>
@@ -599,6 +617,8 @@ export default function FieldOperationForm({
             templateName={selectedTemplate?.name}
           />
         )}
+
+        {!readOnly && <WorkChecksAlert checks={workChecks} />}
 
         {conflictParams && conflicts && conflicts.length > 0 ? (
           <Alert severity="warning">

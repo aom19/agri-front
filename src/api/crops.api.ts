@@ -148,6 +148,20 @@ export type FieldCropClosePayload = {
   closed_at: string
   production_total?: number | null
   notes?: string | null
+  /** Ce se întâmplă cu lucrările planificate; obligatoriu dacă există vreuna (T151). */
+  open_works?: 'cancel' | 'keep'
+}
+
+/** O lucrare neanulată a unei culturi pe teren, cu cultura și hibridul template-ului (T151). */
+export type FieldCropWork = {
+  id: number
+  name: string
+  operation_type: string
+  status: 'planned' | 'in_progress' | 'completed'
+  planned_start_at?: string | null
+  template_crop_id?: number | null
+  template_variety_id?: number | null
+  template_variety_name: string
 }
 
 export type FieldCropFilter = {
@@ -209,6 +223,8 @@ export const cropsApi = {
   deleteFieldCrop: (id: number) => api.delete(`/field-crops/${id}`).then((r) => r.data),
   recordHarvest: (id: number) =>
     api.post<HarvestResult>(`/field-crops/${id}/harvest`).then((r) => r.data),
+  getFieldCropWorks: (id: number) =>
+    api.get<FieldCropWork[]>(`/field-crops/${id}/works`).then((r) => r.data),
   closeFieldCrop: (id: number, payload: FieldCropClosePayload) =>
     api.post<FieldCrop>(`/field-crops/${id}/close`, payload).then((r) => r.data),
   reopenFieldCrop: (id: number) =>

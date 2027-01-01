@@ -2,6 +2,7 @@ import type {
   ConflictResource,
   FieldOperationConflict,
   FieldOperationConflictParams,
+  WorkCheckParams,
 } from '../../api/fieldOperation.api'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
 import { toIsoOrNull, type FieldOperationFormState } from './formState'
@@ -73,5 +74,27 @@ export function conflictParamsFromForm(
     ...(operators ? { operator_id: operators } : {}),
     ...(machines ? { machine_id: machines } : {}),
     ...(implementsIds ? { implement_id: implementsIds } : {}),
+  }
+}
+
+/** Parametrii verificării față de cultura de pe teren; null până se aleg terenul, cultura și data. */
+export function workCheckParams(
+  state: FieldOperationFormState,
+  operationId?: number | null
+): WorkCheckParams | null {
+  if (state.status !== 'planned' && state.status !== 'in_progress') return null
+  const start = toIsoOrNull(state.planned_start_at)
+  if (!start || !state.field_id || !state.field_crop_id) return null
+  if (!state.operation_template_id && !state.operation_type) return null
+  const area = Number(state.area_planned_ha)
+  return {
+    field_id: state.field_id,
+    field_crop_id: Number(state.field_crop_id),
+    planned_start_at: start,
+    ...(state.operation_template_id
+      ? { operation_template_id: Number(state.operation_template_id) }
+      : { operation_type: state.operation_type }),
+    ...(area > 0 ? { area_ha: area } : {}),
+    ...(operationId ? { exclude_id: operationId } : {}),
   }
 }

@@ -156,6 +156,17 @@ export function useCreateFieldCrop() {
   })
 }
 
+/** Lucrările neanulate ale unei culturi pe teren; mereu proaspete, pentru că decid ce se poate salva. */
+export function useFieldCropWorks(id: number | null) {
+  const ready = useAuthReady()
+  return useQuery({
+    queryKey: [...FIELD_CROPS_KEY, 'works', id],
+    queryFn: () => cropsApi.getFieldCropWorks(id!),
+    enabled: ready && id != null,
+    staleTime: 0,
+  })
+}
+
 export function useUpdateFieldCrop() {
   const invalidate = useInvalidateCrops()
   return useMutation({
@@ -184,6 +195,8 @@ export function useCloseFieldCrop() {
       // o cultură compromisă își scoate recolta din stoc
       queryClient.invalidateQueries({ queryKey: ['stock-movements'] })
       queryClient.invalidateQueries({ queryKey: ['resources'] })
+      // lucrările planificate pot fi anulate odată cu închiderea
+      queryClient.invalidateQueries({ queryKey: ['field-operations'] })
     },
   })
 }

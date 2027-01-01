@@ -331,6 +331,15 @@ export default function OperationTemplatesPage() {
   }
 
   const isView = formMode === 'view'
+  // la un template pentru o cultură sau un hibrid apar doar semințele lor (T151); una aleasă deja
+  // rămâne în listă, ca greșeala să se vadă
+  const resourceOptions = (selectedId: number) =>
+    (resources ?? []).filter((r) => {
+      if (r.id === selectedId || r.crop_variety_id == null || !formState.cropId) return true
+      if (formState.cropVarietyId) return r.crop_variety_id === Number(formState.cropVarietyId)
+      const variety = (cropVarieties ?? []).find((v) => v.id === r.crop_variety_id)
+      return variety == null || variety.crop_id === Number(formState.cropId)
+    })
   // hibrizii culturii alese; cel arhivat apare doar dacă template-ul îl are deja
   const varietyOptions = (cropVarieties ?? []).filter(
     (variety) =>
@@ -773,7 +782,7 @@ export default function OperationTemplatesPage() {
                     disabled={submitting || isView}
                     size="small"
                   >
-                    {(resources ?? []).map((r) => (
+                    {resourceOptions(row.resource_id).map((r) => (
                       <MenuItem key={r.id} value={r.id}>
                         {r.name}
                       </MenuItem>
