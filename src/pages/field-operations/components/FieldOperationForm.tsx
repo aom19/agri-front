@@ -29,6 +29,7 @@ import { toNumber } from '../completion.helpers'
 import { conflictParamsFromForm, describeConflict, workCheckParams } from '../conflict.helpers'
 import WorkChecksAlert from './WorkChecksAlert'
 import MissingCropAlert from './MissingCropAlert'
+import PlannedStockAlert from './PlannedStockAlert'
 import SeedPlan from './SeedPlan'
 import SupportCrewsEditor from './SupportCrewsEditor'
 import PlannedWeather from './PlannedWeather'
@@ -464,6 +465,14 @@ export default function FieldOperationForm({
             template={selectedTemplate}
             crop={selectedCrop}
             areaHa={toNumber(state.area_planned_ha)}
+          />
+        ) : null}
+
+        {selectedTemplate?.resources?.length && !locked ? (
+          <PlannedStockAlert
+            template={selectedTemplate}
+            areaHa={toNumber(state.area_planned_ha)}
+            operationId={operationId}
           />
         ) : null}
 

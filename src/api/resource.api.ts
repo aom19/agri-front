@@ -77,6 +77,31 @@ function filterParams(filter: ResourceListFilter = {}) {
   )
 }
 
+/** Cât cer dintr-o resursă toate lucrările nefinalizate, față de stocul de acum (T153). */
+export type PlannedNeed = {
+  resource_id: number
+  resource_name: string
+  category: string
+  unit: string
+  stock: number
+  needed: number
+  /** Cât trebuie cumpărat; 0 dacă stocul ajunge. */
+  missing: number
+  works: number
+  /** Începutul primei lucrări pentru care stocul nu mai ajunge. */
+  short_from: string | null
+}
+
+export type PlannedNeedWork = {
+  operation_id: number
+  name: string
+  field_name: string
+  status: 'planned' | 'in_progress'
+  planned_start_at: string | null
+  quantity: number
+  covered: boolean
+}
+
 export const resourceApi = {
   /** O pagină de resurse, filtrată în API după categorie și text. */
   getResourcesPage: (params: ResourceListFilter & PageParams) =>
@@ -89,6 +114,16 @@ export const resourceApi = {
     api.get<CategoryCounts>('/resources/category-counts').then((r) => r.data),
 
   getStockSummary: () => api.get<StockSummary>('/resources/summary').then((r) => r.data),
+
+  getPlannedNeeds: (excludeOperationId?: number | null) =>
+    api
+      .get<PlannedNeed[]>('/resources/planned-needs', {
+        params: excludeOperationId ? { exclude_operation_id: excludeOperationId } : undefined,
+      })
+      .then((r) => r.data),
+
+  getPlannedNeedWorks: (resourceId: number) =>
+    api.get<PlannedNeedWork[]>(`/resources/${resourceId}/planned-works`).then((r) => r.data),
 
   getResourceById: (id: string) => api.get<Resource>(`/resources/${id}`).then((r) => r.data),
 

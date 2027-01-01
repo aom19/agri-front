@@ -29,6 +29,7 @@ import { resourceCategoryLabel } from '../../utils/resourceCategories'
 import { formatLei, formatMoney, formatStockQuantity } from '../../utils/stockMovements'
 import { historySeries } from '../../utils/stockHistory'
 import ChartCard from '../reports/components/ChartCard'
+import PlannedWorksTab from './components/PlannedWorksTab'
 import ResourceFormDialog from './components/ResourceFormDialog'
 
 const DETAIL_KEYS = ['tab', 'from', 'to'] as const
@@ -147,7 +148,7 @@ export default function ResourceDetailPage() {
   const { id } = useParams()
   const resourceId = Number(id)
   const { values, update } = useUrlFilters(DETAIL_KEYS)
-  const tab = values.tab === 'movements' ? 'movements' : 'evolution'
+  const tab = values.tab === 'movements' || values.tab === 'planned' ? values.tab : 'evolution'
   const canWrite = useHasPermission('resources:write')
   const {
     data: resource,
@@ -265,11 +266,12 @@ export default function ResourceDetailPage() {
 
       <Tabs
         value={tab}
-        onChange={(_, next: string) => update({ tab: next === 'movements' ? 'movements' : '' })}
+        onChange={(_, next: string) => update({ tab: next === 'evolution' ? '' : next })}
         sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
       >
         <Tab value="evolution" label="Evoluție" />
         <Tab value="movements" label="Mișcări" />
+        <Tab value="planned" label="Necesar" />
       </Tabs>
 
       {tab === 'evolution' ? (
@@ -283,6 +285,8 @@ export default function ResourceDetailPage() {
           </Card>
           <EvolutionTab resource={resource} from={values.from} to={values.to} />
         </Stack>
+      ) : tab === 'planned' ? (
+        <PlannedWorksTab resourceId={resource.id} unit={unit} />
       ) : (
         <StockJournal resourceId={resource.id} />
       )}
