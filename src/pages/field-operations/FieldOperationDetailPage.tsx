@@ -55,6 +55,7 @@ import { operationStatusLabel } from './status'
 import { estimatedWorkTime, formatHours, getOverdueMs } from './schedule'
 import { fuelPerHaLabel, fuelUsedLabel } from './fuel'
 import { formatDateTime, formatTime } from '../../utils/dateFormat'
+import WorkHarvestCard from './components/WorkHarvestCard'
 import WorkChecksAlert from './components/WorkChecksAlert'
 import OperationConflictChip from './components/OperationConflictChip'
 import WeatherWarningChip from './components/WeatherWarningChip'
@@ -287,6 +288,7 @@ export default function FieldOperationDetailPage() {
   const [startConfirmed, setStartConfirmed] = useState(false)
   const [selectedResource, setSelectedResource] = useState<ResourceDialogData | null>(null)
   const [fieldMapOpen, setFieldMapOpen] = useState(false)
+  const canWriteCrops = useHasPermission('crops:write')
   const [completeOpen, setCompleteOpen] = useState(false)
   const { data: startChecks } = useStartChecks(
     operation?.status === 'planned' ? operation.id : null
@@ -673,6 +675,10 @@ export default function FieldOperationDetailPage() {
               value={operation.area_planned_ha != null ? `${operation.area_planned_ha} ha` : '-'}
             />
           </Box>
+
+          {operation.status === 'completed' && canWriteCrops && (
+            <WorkHarvestCard operationId={operation.id} />
+          )}
 
           {crews.length > 1 && (
             <Paper

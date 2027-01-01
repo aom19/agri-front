@@ -222,3 +222,27 @@ export function useRecordHarvest() {
     },
   })
 }
+
+/** Producția unei lucrări de recoltat; null dacă lucrarea nu aduce recolta. */
+export function useWorkHarvest(operationId: number | null) {
+  const ready = useAuthReady()
+  return useQuery({
+    queryKey: [...FIELD_CROPS_KEY, 'work-harvest', operationId],
+    queryFn: () => cropsApi.getWorkHarvest(operationId!),
+    enabled: ready && operationId != null,
+  })
+}
+
+export function useRecordWorkHarvest() {
+  const invalidate = useInvalidateCrops()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { operationId: number; quantity: number; toStock: boolean }) =>
+      cropsApi.recordWorkHarvest(input.operationId, input.quantity, input.toStock),
+    onSuccess: () => {
+      invalidate()
+      queryClient.invalidateQueries({ queryKey: ['stock-movements'] })
+      queryClient.invalidateQueries({ queryKey: ['resources'] })
+    },
+  })
+}

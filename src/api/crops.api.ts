@@ -152,6 +152,20 @@ export type FieldCropClosePayload = {
   open_works?: 'cancel' | 'keep'
 }
 
+/** Producția legată de o lucrare care aduce recolta, în unitatea culturii (T152). */
+export type WorkHarvest = {
+  operation_id: number
+  field_crop_id: number
+  crop_name: string
+  unit: string
+  crop_status: FieldCropStatus
+  /** Trecută pe lucrare; null = încă nu. */
+  quantity: number | null
+  production_total: number | null
+  recorded_quantity: number
+  area_ha: number | null
+}
+
 /** O lucrare neanulată a unei culturi pe teren, cu cultura și hibridul template-ului (T151). */
 export type FieldCropWork = {
   id: number
@@ -223,6 +237,16 @@ export const cropsApi = {
   deleteFieldCrop: (id: number) => api.delete(`/field-crops/${id}`).then((r) => r.data),
   recordHarvest: (id: number) =>
     api.post<HarvestResult>(`/field-crops/${id}/harvest`).then((r) => r.data),
+  getWorkHarvest: (operationId: number) =>
+    api
+      .get<{ harvest: WorkHarvest | null }>(`/field-operations/${operationId}/harvest`)
+      .then((r) => r.data.harvest),
+  recordWorkHarvest: (operationId: number, quantity: number, toStock: boolean) =>
+    api
+      .post<{
+        harvest: WorkHarvest
+      }>(`/field-operations/${operationId}/harvest`, { quantity, to_stock: toStock })
+      .then((r) => r.data.harvest),
   getFieldCropWorks: (id: number) =>
     api.get<FieldCropWork[]>(`/field-crops/${id}/works`).then((r) => r.data),
   closeFieldCrop: (id: number, payload: FieldCropClosePayload) =>

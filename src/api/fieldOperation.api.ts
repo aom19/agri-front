@@ -1,3 +1,4 @@
+import type { WorkHarvest } from './crops.api'
 import { api } from './axios'
 import type { GeoJSONPolygon } from './fields.api'
 import type { OperationGroupValue, OperationTypeValue } from '../schemas/operation.schema'
@@ -185,6 +186,9 @@ export type FieldOperationCompletionPayload = {
   seed_resource_id?: number
   /** Hibridul sămânței îl înlocuiește pe cel ales pe cultură; doar cu drept pe culturi. */
   replace_variety?: boolean
+  /** La recoltat, producția lucrării, în unitatea culturii; doar cu drept pe culturi (T152). */
+  harvest_quantity?: number
+  harvest_to_stock?: boolean
 }
 
 export type ConsumptionEstimateItem = {
@@ -202,6 +206,8 @@ export type ConsumptionEstimate = {
   items: ConsumptionEstimateItem[]
   /** Doar la semănatul pe un teren cu cultură (T150). */
   seeding?: SeedingInfo
+  /** Doar la lucrările care aduc recolta (T152). */
+  harvest?: WorkHarvest
 }
 
 /** O sămânță care se poate semăna pe cultura lucrării; fără `variety_id` nu e legată de un hibrid. */
